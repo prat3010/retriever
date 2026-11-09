@@ -317,12 +317,12 @@ def test_fastapi_tuning_endpoints(client: TestClient) -> None:
     assert math_data["orpo_odds_ratio"] > 1.0
 
 
-def test_battery_35_registration() -> None:
-    """Verify Battery #35 continuous_preference_tuning is cataloged."""
+def test_battery_preference_tuning_registration() -> None:
+    """Verify continuous_preference_tuning is cataloged."""
     battery_svc = BatteryService()
     resp = battery_svc.get_platform_batteries()
 
-    assert resp.total_batteries >= 35
+    assert resp.total_batteries == 33
     battery = battery_svc.get_battery("continuous_preference_tuning")
     assert battery is not None
     assert battery.name == "Continuous DPO / ORPO Preference Tuning Pipeline"

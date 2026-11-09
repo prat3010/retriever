@@ -93,16 +93,10 @@ from src.adapters.ml.scikit_persona_classifier import (
     ScikitLeadPropensityScorer,
     ScikitPersonaClusterer,
 )
-from src.adapters.multicloud.health_probe_adapter import (
-    HttpMultiCloudHealthProbeAdapter,
-)
-from src.adapters.multicloud.libsql_replica_adapter import LibsqlReplicaAdapter
 from src.adapters.notification.logging_adapter import LoggingNotificationAdapter
 from src.adapters.sandbox.python_sandbox_adapter import (
     RestrictedPythonSandboxAdapter,
 )
-from src.adapters.scaffolding.code_scaffolder_adapter import CodeScaffolderAdapter
-from src.adapters.scaffolding.plugin_manager import PluginManager
 from src.adapters.security.encryption_adapter import Aes256FieldEncryptor
 from src.adapters.storage.local_storage import LocalStorage
 from src.adapters.storage.s3_storage import S3Storage
@@ -132,16 +126,10 @@ from src.domain.inference.citation_validator import CitationValidator
 from src.domain.inference.orchestrator import InferenceOrchestrator
 from src.domain.inference.prompt_builder import PromptBuilder
 from src.domain.integrations.slack_service import SlackService
-from src.domain.multicloud.failover_controller import FailoverController
-from src.domain.multicloud.libsql_replication_service import LibsqlReplicationService
 from src.domain.quota.quota_service import QuotaService
 from src.domain.retrieval.corrective_retrieval_service import CorrectiveRetrievalService
 from src.domain.retrieval.search_service import HybridSearchService
 from src.domain.rlm.engine import RlmExecutionEngine
-from src.domain.scaffolding.boundary_checker import AstBoundaryValidator
-from src.domain.scaffolding.metaprogrammer import AutonomousMetaprogrammer
-from src.domain.scaffolding.pr_generator import PullRequestGenerator
-from src.domain.scaffolding.requirement_analyzer import RequirementAnalyzer
 from src.domain.workflow.durable_engine import DurableWorkflowEngine
 
 
@@ -637,23 +625,6 @@ class Container:
         self._cache["durable_engine"] = dur_engine
         self._cache["durable_workflow_adapter"] = dur_adapter
 
-        # --- Milestone 97: Autonomous FDE Metaprogrammer & Self-Extending Capability Studio ---
-        ast_checker = AstBoundaryValidator()
-        req_analyzer = RequirementAnalyzer()
-        metaprog = AutonomousMetaprogrammer(
-            analyzer=req_analyzer, validator=ast_checker
-        )
-        pr_gen = PullRequestGenerator()
-        code_scaff = CodeScaffolderAdapter()
-        plugin_mgr = PluginManager(validator=ast_checker)
-
-        self._cache["boundary_checker"] = ast_checker
-        self._cache["requirement_analyzer"] = req_analyzer
-        self._cache["metaprogrammer"] = metaprog
-        self._cache["pr_generator"] = pr_gen
-        self._cache["code_scaffolder"] = code_scaff
-        self._cache["plugin_manager"] = plugin_mgr
-
         # --- Milestone 98: Sovereign Edge SQLite / Turso Vector Synchronization & Offline-First Edge Agent ---
         edge_delta_calc = EdgeDeltaCalculator()
         edge_ranker = EdgeFusionRanker()
@@ -668,17 +639,6 @@ class Container:
         self._cache["sqlite_edge_engine"] = sqlite_engine
         self._cache["edge_sync_adapter"] = edge_sync
         self._cache["edge_mutation_reconciler"] = edge_reconciler
-
-        # --- Milestone 99: Distributed Multi-Cloud Failover & Edge Turso LibSQL Replication ---
-        multicloud_controller = FailoverController()
-        multicloud_probe = HttpMultiCloudHealthProbeAdapter()
-        libsql_service = LibsqlReplicationService()
-        libsql_adapter = LibsqlReplicaAdapter(service=libsql_service)
-
-        self._cache["multicloud_failover_controller"] = multicloud_controller
-        self._cache["multicloud_health_probe_adapter"] = multicloud_probe
-        self._cache["libsql_replication_service"] = libsql_service
-        self._cache["libsql_replica_adapter"] = libsql_adapter
 
         # --- Milestone 100: Sovereign Edge Voice & Local Whisper / WebRTC Speech Synthesis ---
         from src.adapters.voice.speech_synthesis_adapter import SpeechSynthesisAdapter
@@ -710,28 +670,6 @@ class Container:
         self._cache["webrtc_signaling_adapter"] = webrtc_signal_adapter
         self._cache["voice_orchestrator"] = voice_orch
         self._cache["voice_stream_service"] = voice_stream_svc
-
-        # --- Milestone 101: Zero-Trust Micro-Enclave Encryption & Hardware KMS Remote Attestation ---
-        from src.adapters.security.enclave_adapter import HardwareEnclaveAdapter
-        from src.adapters.security.memory_sanitizer import EphemeralMemorySanitizer
-
-        mem_sanitizer = EphemeralMemorySanitizer(register_signals=True)
-        enclave_seed = (
-            settings.ENCLAVE_ROOT_SEED.encode()
-            if getattr(settings, "ENCLAVE_ROOT_SEED", None)
-            else None
-        )
-        enclave_adp = HardwareEnclaveAdapter(
-            master_seed=enclave_seed, memory_sanitizer=mem_sanitizer
-        )
-
-        self._cache["memory_sanitizer"] = mem_sanitizer
-        self._cache["enclave_adapter"] = enclave_adp
-
-        # --- Milestone 102: Autonomous Edge Fleet Swarm Mesh & P2P Gossip Replication ---
-        from src.adapters.swarm.gossip_mesh_adapter import GossipMeshAdapter
-
-        self._cache["swarm_mesh_adapter"] = GossipMeshAdapter()
 
         # --- Milestone 103: Universal Model Context Protocol (MCP) Server ---
         from src.adapters.mcp.battery_mcp_adapter import BatteryMcpAdapter
@@ -794,42 +732,6 @@ class Container:
         self._cache["schematic_extractor"] = schematic_extractor
         self._cache["multimodal_graph_service"] = multimodal_graph_service
 
-        # --- Milestone 115 & 116: Distributed MCP Mesh, Agent Federation & Load Balancing ---
-        from src.domain.mcp.federation_service import AgentFederationService
-        from src.domain.mcp.load_balancer_service import MeshLoadBalancerService
-        from src.domain.mcp.mesh_service import McpMeshService
-
-        mesh_service = McpMeshService(
-            local_node_id=os.getenv("RETRIEVER_MESH_NODE_ID", "node_cluster_primary"),
-            local_cluster_id=os.getenv(
-                "RETRIEVER_MESH_CLUSTER_ID", "cluster_us_primary"
-            ),
-            endpoint_url=os.getenv(
-                "RETRIEVER_MESH_ENDPOINT_URL", "http://localhost:8000"
-            ),
-            cluster_secret=os.getenv(
-                "RETRIEVER_MESH_SECRET", "retriever_mcp_mesh_internal_trust_key_v1"
-            ),
-        )
-        federation_service = AgentFederationService(mesh_service=mesh_service)
-        load_balancer_service = MeshLoadBalancerService(mesh_service=mesh_service)
-        self._cache["mcp_mesh_service"] = mesh_service
-        self._cache["agent_federation_service"] = federation_service
-        self._cache["mesh_load_balancer_service"] = load_balancer_service
-
-        # --- Vector Sharding & Raft Consensus (M117) ---
-        from src.domain.retrieval.vector_raft_sharding_service import (
-            VectorRaftShardingService,
-        )
-
-        vector_raft_sharding_service = VectorRaftShardingService(
-            cluster_id=os.getenv("RETRIEVER_CLUSTER_ID", "cluster_alpha"),
-            num_shards=int(os.getenv("RETRIEVER_NUM_SHARDS", "8")),
-            vnodes_per_shard=int(os.getenv("RETRIEVER_VNODES_PER_SHARD", "64")),
-            replication_factor=int(os.getenv("RETRIEVER_REPLICATION_FACTOR", "3")),
-        )
-        self._cache["vector_raft_sharding_service"] = vector_raft_sharding_service
-
         # --- ZKP Vector Attestation & Verifiable Grounding (M118) ---
         from src.adapters.security.zkp_attestation_adapter import (
             ZkpAttestationAdapter,
@@ -854,12 +756,6 @@ class Container:
         continuous_tuning_adapter = ContinuousTuningAdapter()
         self._cache["continuous_tuning_adapter"] = continuous_tuning_adapter
 
-        # --- Confidential Multi-Party Vector Computation (MPC) Privacy Enclaves (M121) ---
-        from src.adapters.security.mpc_enclave_adapter import MpcEnclaveAdapter
-
-        mpc_enclave_adapter = MpcEnclaveAdapter()
-        self._cache["mpc_enclave_adapter"] = mpc_enclave_adapter
-
         # --- Autonomous Continuous Benchmark & Regression Gatekeeper (M122) ---
         from src.adapters.eval.benchmark_gatekeeper_adapter import (
             BenchmarkGatekeeperAdapter,
@@ -873,44 +769,6 @@ class Container:
 
         got_planner_adapter = GoTPlannerAdapter()
         self._cache["got_planner_adapter"] = got_planner_adapter
-
-        # --- Sovereign Air-Gapped Appliance & Embedded Edge Engine (M127) ---
-        from src.adapters.appliance.hardware_vector_sealer import HardwareVectorSealer
-        from src.domain.abstractions.edge_sync import EdgeSearchRequest
-        from src.domain.appliance.airgap_sentinel import AirgapNetworkSentinel
-        from src.domain.appliance.appliance_manager import SovereignApplianceManager
-        from src.domain.appliance.voice_rag_engine import SovereignVoiceRAGEngine
-
-        hardware_vector_sealer = HardwareVectorSealer(
-            master_seed=enclave_seed,
-            memory_sanitizer=mem_sanitizer,
-        )
-        airgap_sentinel = AirgapNetworkSentinel()
-
-        sqlite_engine = self._cache.get("sqlite_edge_engine")
-
-        async def _appliance_search_bridge(tenant_id: str, query: str, top_k: int = 5):
-            if sqlite_engine:
-                req = EdgeSearchRequest(tenant_id=tenant_id, query=query, top_k=top_k)
-                return sqlite_engine.hybrid_search(req)
-            return []
-
-        sovereign_voice_rag_engine = SovereignVoiceRAGEngine(
-            transcription_service=self._cache.get("whisper_transcription_adapter"),
-            synthesis_service=self._cache.get("speech_synthesis_adapter"),
-            hybrid_search_fn=_appliance_search_bridge,
-        )
-
-        appliance_manager = SovereignApplianceManager(
-            vector_sealer=hardware_vector_sealer,
-            airgap_sentinel=airgap_sentinel,
-            voice_rag_engine=sovereign_voice_rag_engine,
-        )
-
-        self._cache["hardware_vector_sealer"] = hardware_vector_sealer
-        self._cache["airgap_sentinel"] = airgap_sentinel
-        self._cache["sovereign_voice_rag_engine"] = sovereign_voice_rag_engine
-        self._cache["appliance_manager"] = appliance_manager
 
     def reset(self) -> None:
         self._cache.clear()
@@ -998,29 +856,16 @@ durable_engine = container.durable_engine
 durable_workflow_adapter = container.durable_workflow_adapter
 serverless_gpu_client = container.serverless_gpu_client
 tenant_lora_repository = container.tenant_lora_repository
-boundary_checker = container.boundary_checker
-requirement_analyzer = container.requirement_analyzer
-metaprogrammer = container.metaprogrammer
-pr_generator = container.pr_generator
-code_scaffolder = container.code_scaffolder
-plugin_manager = container.plugin_manager
 edge_delta_calculator = container.edge_delta_calculator
 edge_fusion_ranker = container.edge_fusion_ranker
 sqlite_edge_engine = container.sqlite_edge_engine
 edge_sync_adapter = container.edge_sync_adapter
 edge_mutation_reconciler = container.edge_mutation_reconciler
-multicloud_failover_controller = container.multicloud_failover_controller
-multicloud_health_probe_adapter = container.multicloud_health_probe_adapter
-libsql_replication_service = container.libsql_replication_service
-libsql_replica_adapter = container.libsql_replica_adapter
 whisper_transcription_adapter = container.whisper_transcription_adapter
 speech_synthesis_adapter = container.speech_synthesis_adapter
 webrtc_signaling_adapter = container.webrtc_signaling_adapter
 voice_orchestrator = container.voice_orchestrator
-memory_sanitizer = container.memory_sanitizer
-enclave_adapter = container.enclave_adapter
 battery_mcp_adapter = container.battery_mcp_adapter
-swarm_mesh_adapter = container.swarm_mesh_adapter
 react_engine = container.react_engine
 smart_tool_router = container.smart_tool_router
 cognitive_memory = container.cognitive_memory
@@ -1030,17 +875,8 @@ operator_reconciler = container.operator_reconciler
 schematic_extractor = container.schematic_extractor
 multimodal_graph_service = container.multimodal_graph_service
 voice_stream_service = container.voice_stream_service
-mcp_mesh_service = container.mcp_mesh_service
-agent_federation_service = container.agent_federation_service
-mesh_load_balancer_service = container.mesh_load_balancer_service
-vector_raft_sharding_service = container.vector_raft_sharding_service
 zkp_attestation_adapter = container.zkp_attestation_adapter
 identity_federation_adapter = container.identity_federation_adapter
 continuous_tuning_adapter = container.continuous_tuning_adapter
-mpc_enclave_adapter = container.mpc_enclave_adapter
 benchmark_gatekeeper_adapter = container.benchmark_gatekeeper_adapter
 got_planner_adapter = container.got_planner_adapter
-hardware_vector_sealer = container.hardware_vector_sealer
-airgap_sentinel = container.airgap_sentinel
-sovereign_voice_rag_engine = container.sovereign_voice_rag_engine
-appliance_manager = container.appliance_manager

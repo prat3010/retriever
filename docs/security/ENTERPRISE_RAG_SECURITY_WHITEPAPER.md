@@ -79,6 +79,6 @@ Visitor logging on `retriever.run` adheres to strict EU General Data Protection 
 ## 5. Architectural Cross-References
 
 - **Security Architecture PRD:** [[Prateek_Website/docs/16_Security_and_Privacy|16. Security & Privacy Specification]]
-- **Confidential Enclaves:** [[SOVEREIGN_EDGE_SWARM_HANDBOOK|Sovereign Edge Swarm Handbook]]
+- **Cryptographic Grounding & Audit Chain:** [[docs/features/zkp-vector-attestation|ZKP Grounding Attestation]]
 - **Operational Runbook:** [[runbooks/RUNBOOK_GUARDRAILS_OPS|Runbook: Guardrails Operations]]
-- **Security Decisions:** [[Prateek_Website/docs/99_DECISIONS|ADR-30: Hexagonal Boundaries]] & [[Prateek_Website/docs/99_DECISIONS|ADR-35: Enclave KMS]]
+- **Security Decisions:** [[Prateek_Website/docs/99_DECISIONS|ADR-30: Hexagonal Boundaries]]

@@ -242,12 +242,12 @@ async def test_jev_crag_adapter_response_evaluation():
     assert decision.needs_re_retrieval is False
 
 
-def test_battery_service_registers_battery_42():
-    """Verify Battery #42 is registered in BatteryService inventory."""
+def test_battery_service_registers_battery_decision_plane():
+    """Verify System 1 decision plane is registered in BatteryService inventory."""
     service = BatteryService()
     resp = service.get_platform_batteries()
 
-    assert resp.total_batteries == 42
+    assert resp.total_batteries == 33
     battery = service.get_battery("system_one_fast_decision_plane")
     assert battery is not None
     assert battery.id == "system_one_fast_decision_plane"

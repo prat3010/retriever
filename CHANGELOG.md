@@ -4,6 +4,29 @@ All notable changes to the Retriever RAG backend platform will be documented in 
 
 ## [Unreleased]
 
+### Removed
+- **Nuclear Purge of In-Memory Simulation Subsystems (Authentic Engineering Realignment)**:
+  - Permanently removed 8 speculative, in-memory algorithmic simulations that violated our authentic production standards:
+    1. `vector_raft_sharding` (in-memory Raft hash ring without distributed networking)
+    2. `confidential_mpc_enclave` (in-memory Beaver triples with synthetic vector jitter)
+    3. `autonomous_swarm_mesh` (in-process dictionary gossip simulation)
+    4. `zero_trust_micro_enclave` (mocked enclave PCR0 byte slicing)
+    5. `sovereign_air_gapped_appliance` (standalone wrapper around SQLite without physical TPM sealing)
+    6. `multicloud_failover_libsql` (mocked Turso WAL frame counters)
+    7. `distributed_mcp_mesh` & `mesh_load_balancer` (in-memory peer dictionary routing)
+    8. `autonomous_fde_metaprogrammer` (speculative AST file synthesis)
+  - Purged all associated FastAPI router files (`routers/appliance.py`, `routers/mcp_mesh.py`, `routers/vector_sharding.py`, `routers/mpc.py`, `routers/scaffold.py`, `routers/multicloud.py`, `routers/enclave.py`, `routers/swarm.py`).
+  - Pruned dead domain services, abstractions, and adapters across `domain/mcp/`, `domain/appliance/`, `domain/multicloud/`, `domain/scaffolding/`, `adapters/swarm/`, `adapters/appliance/`, `adapters/multicloud/`, and `adapters/scaffolding/`.
+  - Removed dead web UI pages (`apps/web/src/app/(dashboard)/scaffold`, `multicloud`, and mock enclave buttons in `edge/page.tsx`).
+  - Deleted 9 dead Pytest suites and updated all platform battery tests to assert exactly 33 authentic platform batteries.
+
+### Changed
+- **Architectural Grounding & Battery Catalog Realignment**:
+  - Realigned the official platform battery catalog to **33 genuine, verified production engines** backed by authentic PostgreSQL 16 + pgvector, Celery, Docling OCR, ONNX ColBERT, and local Ollama embeddings.
+  - Rebranded Battery #26 to **"Cryptographic Grounding & Tamper-Proof Audit Chain"** (`zkp_vector_attestation`), grounding its algorithmic foundation in authentic deterministic binary Merkle inclusion proofs and Ed25519-signed Grounding Certificates.
+  - Rebranded Battery #22 to **"Multi-Model Dialectic Debate & Consensus"** (`multi_agent_swarm_quorum`), accurately reflecting its multi-LLM debate DAG and weighted quorum voting design.
+  - Re-indexed the roadmap and architecture knowledge graphs across Retriever, Portfolio, and Ecosystem Vault to mirror authentic production truth.
+
 ## [2.7.0] - 2026-09-28 - Milestone 129: Tenant AI Persona Engine & Enterprise Governance Policy Lock
 
 ### Added

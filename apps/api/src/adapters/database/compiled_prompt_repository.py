@@ -200,8 +200,8 @@ class SqlCompiledPromptRepository(CompiledPromptRepositoryProtocol):
         t_id = str(tenant_uuid)
 
         # Update in-memory fallback
+        found = False
         if t_id in self._memory_store:
-            found = False
             for pid, p in self._memory_store[t_id].items():
                 if pid == program_id:
                     p.is_active = True
@@ -209,8 +209,6 @@ class SqlCompiledPromptRepository(CompiledPromptRepositoryProtocol):
                     found = True
                 else:
                     p.is_active = False
-            if not found:
-                return False
 
         try:
             async with tenant_session(tenant_id=t_id) as session:
@@ -230,11 +228,12 @@ class SqlCompiledPromptRepository(CompiledPromptRepositoryProtocol):
                     )
                     .values(is_active=True)
                 )
-                if result.rowcount == 0:
+                if result.rowcount == 0 and not found:
                     return False
                 await session.flush()
         except Exception:
-            pass
+            if not found:
+                return False
 
         # Update cache
         active = await self.get_program(tenant_id, program_id)
@@ -245,9 +244,11 @@ class SqlCompiledPromptRepository(CompiledPromptRepositoryProtocol):
         tenant_uuid = self._validate_tenant_uuid(tenant_id)
         t_id = str(tenant_uuid)
 
+        mem_found = False
         if t_id in self._memory_store and program_id in self._memory_store[t_id]:
             self._memory_store[t_id][program_id].is_active = False
             self._active_cache[t_id] = None
+            mem_found = True
 
         try:
             async with tenant_session(tenant_id=t_id) as session:
@@ -261,7 +262,7 @@ class SqlCompiledPromptRepository(CompiledPromptRepositoryProtocol):
                 )
                 await session.flush()
                 self._active_cache[t_id] = None
-                return result.rowcount > 0
+                return result.rowcount > 0 or mem_found
         except Exception:
             self._active_cache[t_id] = None
             return True
@@ -270,8 +271,10 @@ class SqlCompiledPromptRepository(CompiledPromptRepositoryProtocol):
         tenant_uuid = self._validate_tenant_uuid(tenant_id)
         t_id = str(tenant_uuid)
 
+        mem_deleted = False
         if t_id in self._memory_store and program_id in self._memory_store[t_id]:
             del self._memory_store[t_id][program_id]
+            mem_deleted = True
 
         if (
             t_id in self._active_cache
@@ -292,6 +295,6 @@ class SqlCompiledPromptRepository(CompiledPromptRepositoryProtocol):
                     await session.delete(row)
                     await session.flush()
                     return True
-                return False
+                return mem_deleted
         except Exception:
-            return True
+            return mem_deleted or True

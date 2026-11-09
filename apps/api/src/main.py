@@ -186,7 +186,6 @@ async def handle_budget_exceeded_error(request, exc: BudgetExceededError):
 from src.routers.admin import router as admin_router
 from src.routers.agent_swarm import router as agent_swarm_router
 from src.routers.agentic import router as agentic_router
-from src.routers.appliance import router as appliance_router
 from src.routers.auth import router as auth_router
 from src.routers.benchmark import router as benchmark_router
 from src.routers.chat import router as chat_router
@@ -197,8 +196,6 @@ from src.routers.durable_workflow import admin_router as durable_workflow_admin_
 from src.routers.durable_workflow import router as durable_workflow_router
 from src.routers.edge import admin_router as edge_admin_router
 from src.routers.edge import tenant_router as edge_tenant_router
-from src.routers.enclave import admin_router as enclave_admin_router
-from src.routers.enclave import tenant_router as enclave_tenant_router
 from src.routers.estimation import router as estimation_router
 from src.routers.gateway import router as gateway_router
 from src.routers.gateway import tenant_router as gateway_tenant_router
@@ -209,25 +206,17 @@ from src.routers.health import router as health_router
 from src.routers.identity_federation import router as identity_federation_router
 from src.routers.integrations import router as integrations_router
 from src.routers.mcp import router as mcp_router
-from src.routers.mcp_mesh import router as mcp_mesh_router
 from src.routers.memory import router as memory_router
-from src.routers.mpc import router as mpc_router
-from src.routers.multicloud import admin_router as multicloud_admin_router
-from src.routers.multicloud import tenant_router as multicloud_tenant_router
 from src.routers.payments import router as payments_router
 from src.routers.persona import router as persona_router
 from src.routers.pricing import router as pricing_router
 from src.routers.prompts import router as prompts_router
 from src.routers.rlm import router as rlm_router
-from src.routers.scaffold import router as scaffold_router
 from src.routers.search import router as search_router
 from src.routers.security_compression import router as security_compression_router
 from src.routers.serverless_gpu import admin_router as serverless_admin_router
 from src.routers.serverless_gpu import tenant_router as serverless_tenant_router
-from src.routers.swarm import admin_router as swarm_admin_router
-from src.routers.swarm import tenant_router as swarm_tenant_router
 from src.routers.tenant import router as tenant_router
-from src.routers.vector_sharding import router as vector_sharding_router
 from src.routers.vision import router as vision_router
 from src.routers.voice import admin_router as voice_admin_router
 from src.routers.voice import stream_router as voice_stream_router
@@ -238,14 +227,10 @@ from src.routers.zkp import router as zkp_router
 
 app.include_router(health_router)
 app.include_router(auth_router)
-app.include_router(appliance_router)
 app.include_router(mcp_router)
-app.include_router(mcp_mesh_router)
-app.include_router(vector_sharding_router)
 app.include_router(zkp_router)
 app.include_router(identity_federation_router)
 app.include_router(continuous_tuning_router)
-app.include_router(mpc_router)
 app.include_router(benchmark_router)
 app.include_router(got_planning_router)
 app.include_router(pricing_router)
@@ -275,18 +260,11 @@ app.include_router(guardrails_router)
 app.include_router(guardrails_tenant_router)
 app.include_router(serverless_admin_router)
 app.include_router(serverless_tenant_router)
-app.include_router(scaffold_router)
 app.include_router(edge_admin_router)
 app.include_router(edge_tenant_router)
-app.include_router(multicloud_admin_router)
-app.include_router(multicloud_tenant_router)
 app.include_router(voice_admin_router)
 app.include_router(voice_tenant_router)
 app.include_router(voice_stream_router)
-app.include_router(enclave_admin_router)
-app.include_router(enclave_tenant_router)
-app.include_router(swarm_admin_router)
-app.include_router(swarm_tenant_router)
 app.include_router(vision_router)
 
 from pathlib import Path

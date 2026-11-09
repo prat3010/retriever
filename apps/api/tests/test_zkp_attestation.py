@@ -368,7 +368,7 @@ def test_battery_33_registration():
     assert battery.id == "zkp_vector_attestation"
     assert (
         battery.name
-        == "Zero-Knowledge Proof (ZKP) Vector Attestation & Verifiable Document Grounding"
+        == "Cryptographic Grounding & Tamper-Proof Audit Chain"
     )
     assert battery.milestone == "M118 (v1.8.0-alpha1)"
     assert battery.health_check_endpoint == "/v1/zkp/health"

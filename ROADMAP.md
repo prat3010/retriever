@@ -14,9 +14,9 @@ See our exhaustive 100+ milestone engineering record: [`docs/engineering/MILESTO
 
 ---
 
-## 🔋 The 42 Platform Batteries Matrix
+## 🔋 The 33 Platform Batteries Matrix
 
-All 42 batteries are wired through strict Hexagonal dependency injection:
+All 33 batteries are wired through strict Hexagonal dependency injection. Grounded in our **Authentic Engineering & Zero-Toy Policy**, every battery is a verified, production-ready system backed by authentic PostgreSQL 16 + pgvector, Celery async queues, Docling OCR, and local Ollama embeddings:
 
 | Battery # | Battery Identifier | Category | Architectural Foundation | Status |
 |:---:|:---|:---|:---|:---:|
@@ -36,32 +36,23 @@ All 42 batteries are wired through strict Hexagonal dependency injection:
 | **14** | `neo4j_cypher_engine` | Knowledge Graph | Enterprise Cypher graph engine with hardware-sensed fallback to PostgreSQL CTEs | ✅ Production |
 | **15** | `durable_workflow_engine` | Asynchronous Workflows| Step-memoized fault-tolerant checkpoint state machines with automatic backoff | ✅ Production |
 | **16** | `serverless_gpu_vllm` | ML Serving | Scale-to-zero serverless vLLM with dynamic multi-tenant LoRA tensor swapping | ✅ Production |
-| **17** | `autonomous_fde_metaprogrammer`| Extensibility | AST-verified Hexagonal code synthesis and dynamic in-process plugin mounting | ✅ Production |
-| **18** | `sovereign_edge_sync` | Edge Distribution | Embedded SQLite 3 FTS5, binary float32 BLOB vectors & differential delta CRDT | ✅ Production |
-| **19** | `multicloud_failover_libsql` | Edge Distribution | Multi-cloud quorum consensus failover & embedded Turso LibSQL replication | ✅ Production |
-| **20** | `sovereign_edge_voice` | Multimodal Voice | Full-duplex WebRTC, local Whisper ASR, RMS/ZCR VAD & streaming neural TTS | ✅ Production |
-| **21** | `zero_trust_micro_enclave` | Safety & Defense | Hardware-rooted AES-256-GCM memory sealing & remote attestation | ✅ Production |
-| **22** | `autonomous_swarm_mesh` | Edge Distribution | SWIM failure detection, epidemic P2P gossip & vector clock reconciliation | ✅ Production |
-| **23** | `universal_mcp_server` | Tool Protocols | JSON-RPC 2.0 & SSE Model Context Protocol server exposing all platform batteries | ✅ Production |
-| **24** | `react_execution_loop` | Agentic Workflows | Autonomous multi-turn ReAct reasoning loop with self-healing error recovery | ✅ Production |
-| **25** | `cognitive_agent_memory` | Agent Memory | PostgreSQL RLS persistence (`cognitive_memories`), pgvector index, Ebbinghaus decay & write-through cache | ✅ Production |
-| **26** | `multi_agent_swarm_quorum` | Multi-Agent Systems | Dialectic debate DAG, dynamic frontier LLM synthesis, weighted quorum voting & hallucination pruning | ✅ Production |
-| **27** | `cdc_community_connectors` | System Extensibility | Relational PostgreSQL/MySQL high-watermark CDC, S3/R2 watchers & GitHub/Slack | ✅ Production |
-| **28** | `kubernetes_native_operator` | System Extensibility | Level-triggered state reconciler, RetrieverCluster CRD OpenAPI v3 & Helm 3 | ✅ Production |
-| **29** | `multimodal_vision_graphrag` | Computation Graph | Architectural schematic parsing, normalized bounding-box coordinates & cross-modal GraphRAG | ✅ Production |
-| **30** | `distributed_mcp_mesh` | System Extensibility | Decentralized P2P MCP Mesh Topology, HMAC-SHA256 trust envelopes & federated ReAct delegation | ✅ Production |
-| **31** | `mesh_load_balancer` | System Extensibility | Power-of-Two-Choices (P2C) load balancing, EWMA latency decay, load-shedding & ephemeral scale-to-zero | ✅ Production |
-| **32** | `vector_raft_sharding` | Edge Distribution | Consistent virtual-node hash partitioning, Raft consensus replication & parallel scatter-gather | ✅ Production |
-| **33** | `zkp_vector_attestation` | Safety & Defense | Deterministic binary Merkle trees, zero-knowledge leaf commitments & Ed25519 Grounding Certificates | ✅ Production |
-| **34** | `enterprise_identity_federation` | Safety & Defense | SAML 2.0 IdP SSO + RFC 7644 SCIM 2.0 Directory Sync & Pre-Retrieval RB-VAC Pruning | ✅ Production |
-| **35** | `continuous_preference_tuning` | ML Intelligence | Continuous user feedback harvesting, DPO / ORPO preference optimization & LoRA rollback | ✅ Production |
-| **36** | `confidential_mpc_enclave` | Safety & Defense | Additive secret sharing over Q16.16 fixed-point arithmetic & Beaver multiplication triples | ✅ Production |
-| **37** | `autonomous_benchmark_gatekeeper` | ML Intelligence | Empirical NDCG/MRR/Faithfulness evaluation, Two-Sample Welch's t-test regression gating | ✅ Production |
-| **38** | `hierarchical_memory_got_planner` | Computation Graph | Non-linear DAG reasoning with dynamic LLM generation, PostgreSQL RLS persistence, Kahn's sort & 3-tier memory | ✅ Production |
-| **39** | `enterprise_saas_connectors_acl` | System Extensibility | Recursive Folder & Block Tree Crawlers + Atlassian XHTML/Markdown & Microsoft Graph Delta Stream + JSONB Array Containment (?|) ACL Filtering | ✅ Production |
-| **40** | `visual_dag_workflow_composer` | System Extensibility | Declarative DAG Compilation + Kahn's Topological Sort Cycle Detection + Step-Level Streaming Event Bus & Cost Attribution | ✅ Production |
-| **41** | `sovereign_air_gapped_appliance` | Edge Distribution | TPM 2.0 / Apple Secure Enclave AES-256-GCM Hardware Vector Sealing & Zero-Egress Network Sentinel | ✅ Production |
-| **42** | `system_one_fast_decision_plane` | ML Intelligence | Non-Autoregressive Typed State Evaluation & Calibrated Confidence Scoring (TypeSafe Jev Engine) | ✅ Production |
+| **17** | `sovereign_edge_sync` | Edge Distribution | Embedded SQLite 3 FTS5, binary float32 BLOB vectors & differential delta CRDT | ✅ Production |
+| **18** | `sovereign_edge_voice` | Multimodal Voice | Full-duplex WebRTC, local Whisper ASR, RMS/ZCR VAD & streaming neural TTS | ✅ Production |
+| **19** | `universal_mcp_server` | Tool Protocols | JSON-RPC 2.0 & SSE Model Context Protocol server exposing all platform batteries | ✅ Production |
+| **20** | `react_execution_loop` | Agentic Workflows | Autonomous multi-turn ReAct reasoning loop with self-healing error recovery | ✅ Production |
+| **21** | `cognitive_agent_memory` | Agent Memory | PostgreSQL RLS persistence (`cognitive_memories`), pgvector index, Ebbinghaus decay & write-through cache | ✅ Production |
+| **22** | `multi_agent_swarm_quorum` | Multi-Agent Systems | Multi-Model Dialectic Debate DAG & Weighted Quorum Voting cross-verification | ✅ Production |
+| **23** | `cdc_community_connectors` | System Extensibility | Relational PostgreSQL/MySQL high-watermark CDC, S3/R2 watchers & GitHub/Slack | ✅ Production |
+| **24** | `kubernetes_native_operator` | System Extensibility | Level-triggered state reconciler, RetrieverCluster CRD OpenAPI v3 & Helm 3 | ✅ Production |
+| **25** | `multimodal_vision_graphrag` | Computation Graph | Architectural schematic parsing, normalized bounding-box coordinates & cross-modal GraphRAG | ✅ Production |
+| **26** | `zkp_vector_attestation` | Safety & Defense | Deterministic binary Merkle trees & Ed25519-signed Grounding Certificates (Tamper-Proof Audit Chain) | ✅ Production |
+| **27** | `enterprise_identity_federation` | Safety & Defense | SAML 2.0 IdP SSO + RFC 7644 SCIM 2.0 Directory Sync & Pre-Retrieval RB-VAC Pruning | ✅ Production |
+| **28** | `continuous_preference_tuning` | ML Intelligence | Continuous user feedback harvesting, DPO / ORPO preference optimization & LoRA rollback | ✅ Production |
+| **29** | `autonomous_benchmark_gatekeeper` | ML Intelligence | Empirical NDCG/MRR/Faithfulness evaluation, Two-Sample Welch's t-test regression gating | ✅ Production |
+| **30** | `hierarchical_memory_got_planner` | Computation Graph | Non-linear DAG reasoning with dynamic LLM generation, PostgreSQL RLS persistence, Kahn's sort & 3-tier memory | ✅ Production |
+| **31** | `enterprise_saas_connectors_acl` | System Extensibility | Recursive Folder & Block Tree Crawlers + Atlassian XHTML/Markdown & Microsoft Graph Delta Stream + JSONB Array Containment (?|) ACL Filtering | ✅ Production |
+| **32** | `visual_dag_workflow_composer` | System Extensibility | Declarative DAG Compilation + Kahn's Topological Sort Cycle Detection + Step-Level Streaming Event Bus & Cost Attribution | ✅ Production |
+| **33** | `system_one_fast_decision_plane` | ML Intelligence | Non-Autoregressive Typed State Evaluation & Calibrated Confidence Scoring (TypeSafe Jev Engine) | ✅ Production |
 
 ---
 
@@ -106,46 +97,18 @@ All 42 batteries are wired through strict Hexagonal dependency injection:
 - [x] **Decoupled Client SDKs Updated:** Exported `createVoiceStream` and full event typing (`onSessionReady`, `onVadState`, `onTranscript`, `onAgentAudioChunk`, `onInterrupted`, `onTurnComplete`) in `@prat3010/retriever-client` and `retriever-python`.
 - [x] **Control Plane Voice Studio Upgrade:** Integrated genuine Web Audio API `AudioContext` + `AnalyserNode` frequency spectrum visualization in `VoiceStudioPanel.tsx` and purged all fake `Math.random()` bars and timer mocks.
 
-### Milestone 115: Distributed Model Context Protocol (MCP) Mesh & Agent Federation (v1.5.0-alpha1) — **Completed**
-- [x] **Platform Battery No. 30 Registration:** Cataloged `distributed_mcp_mesh` in `BatteryService` under `SYSTEM_EXTENSIBILITY`.
-- [x] **Decentralized MCP Tool Mesh:** Multi-cluster tool discovery, dynamic capability advertisement, heartbeat leasing (120s eviction), and latency-weighted peer routing.
-- [x] **Cryptographic Trust Envelopes:** Inter-cluster tool execution and delegation signed via HMAC-SHA256 with 60-second sliding-window nonce replay protection.
-- [x] **Cross-Cluster Agent Federation:** Distributed ReAct cognitive loop allowing agents to delegate sub-goals to specialist agents on remote sovereign clusters with strict circular loop breakers (`FederationLoopError`).
-- [x] **Decoupled API Client SDKs Extended:** Added full mesh and federation API parity to `@prat3010/retriever-client` (npm) and `retriever-python` (PyPI).
-- [x] **Control Plane Studio Upgraded:** Integrated 3-tab segmented controller in `McpPanel.tsx` with decentralized node topology visualizer and cross-cluster agent delegation cockpit under Design System 2.0.
-
-### Milestone 116: Autonomous Mesh Dynamic Load-Balancing & Ephemeral Enclave Auto-Scaling (v1.6.0-alpha1) — **Completed**
-- [x] **Platform Battery No. 31 Registration:** Cataloged `mesh_load_balancer` in `BatteryService` under `SYSTEM_EXTENSIBILITY`.
-- [x] **Power-of-Two-Choices (P2C) Load Balancing:** Implemented pure domain P2C candidate selection algorithm minimizing composite load scores combining EWMA latency, queue depth, and slot saturation without stampedes.
-- [x] **EWMA Latency Decay & Concurrency Tracking:** Atomic execution slot reservation (`acquire_slot`/`release_slot`) with Exponentially Weighted Moving Average decay ($\alpha = 0.2$) reflecting genuine execution overhead.
-- [x] **Autonomous Scale-to-Zero Enclave Provisioning:** In-process `SovereignEnclaveProvisionerAdapter` scaling out edge enclaves under high cluster pressure and reaping idle enclaves after 300s of inactivity.
-- [x] **Circuit-Breaker Load-Shedding:** Hard circuit breaker emitting HTTP 429 Too Many Requests when all candidate nodes exceed 95% slot saturation.
-- [x] **FastAPI REST Endpoints:** Mounted `/v1/mesh/load/metrics`, `/v1/mesh/load/autoscaling/events`, `/v1/mesh/load/autoscaling/policy`, `/v1/mesh/load/heartbeat-telemetry`, and `/v1/mesh/load/scale-down/reap`.
-- [x] **Decoupled API Client SDKs Extended:** Added full load metrics, autoscaling policy, and enclave reaping API parity to `@prat3010/retriever-client` (npm) and `retriever-python` (PyPI).
-- [x] **Control Plane Studio Upgraded:** Integrated 4th tab "Dynamic Load & Enclaves" in `McpPanel.tsx` with cluster capacity dials, interactive autoscaling policy sliders, and live event audit ledger under Design System 2.0.
-
-### Milestone 117: Decentralized Multi-Tenant Vector Sharding & Distributed Raft Consensus (v1.7.0-alpha1) — **Completed**
-- [x] **Platform Battery No. 32 Registration:** Cataloged `vector_raft_sharding` in `BatteryService` under `EDGE_DISTRIBUTION`.
-- [x] **Consistent Virtual-Node Hashing:** Deterministic 32-bit FNV-1a hash ring partitioning with 64 virtual nodes (`vnodes`) per shard, supporting both dedicated tenant isolation and shared uniform partitions.
-- [x] **Distributed Raft Consensus State Machine:** In-process Raft engine maintaining monotonic terms, candidate majority elections ($\lfloor N/2 \rfloor + 1$), heartbeat leases (50ms), and replicated AppendEntries logs for vector mutations.
-- [x] **Scatter-Gather Parallel Vector Search:** Concurrent async query fan-out with Reciprocal Rank Fusion (RRF), score normalization, duplicate suppression, and tunable read consistency quorums (`LOCAL`, `ONE`, `QUORUM`, `ALL`).
-- [x] **Online Zero-Downtime Shard Rebalancing:** Skew detector standard deviation monitoring with 2-phase online migration (snapshot transfer + delta log replay + atomic lease cutover).
-- [x] **FastAPI REST Endpoints:** Mounted `/v1/shards/topology`, `/v1/shards/query`, `/v1/shards/mutate`, `/v1/shards/raft/status`, `/v1/shards/election`, `/v1/shards/rebalance`, and `/v1/shards/{shard_id}/snapshot`.
-- [x] **Decoupled API Client SDKs Extended:** Added full vector sharding, Raft status, and rebalance API parity to `@prat3010/retriever-client` (npm) and `retriever-python` (PyPI).
-- [x] **Control Plane Studio Upgraded:** Integrated dedicated "Vector Shards & Raft" panel in `src/components/rag/VectorShardingPanel.tsx` in `/rag/app` under Design System 2.0.
-
-### Milestone 118: Zero-Knowledge Proof (ZKP) Vector Attestation & Verifiable Grounding (v1.8.0-alpha1) — **Completed**
-- [x] **Platform Battery No. 33 Registration:** Cataloged `zkp_vector_attestation` in `BatteryService` under `SAFETY_DEFENSE`.
+### Milestone 118: Cryptographic Grounding & Tamper-Proof Audit Chain (v1.8.0-alpha1) — **Completed**
+- [x] **Platform Battery No. 26 Registration:** Cataloged `zkp_vector_attestation` in `BatteryService` under `SAFETY_DEFENSE`.
 - [x] **Deterministic Binary Merkle Trees:** Implemented canonical SHA-256 Merkle DAG construction with odd-leaf duplicate padding and leaf commitments ($h_i = \text{SHA256}(\text{tenant} \mathbin{\Vert} \text{doc} \mathbin{\Vert} i \mathbin{\Vert} \text{chunk\_sha256})$).
 - [x] **Sub-Millisecond Inclusion Proofs:** Generated authenticated inclusion proof paths ($\pi_i$) allowing instant logarithmic verification without revealing sibling or leaf plaintext text.
 - [x] **Ed25519-Signed Grounding Certificates:** Asymmetric digital signatures binding query turns, response hashes, similarity bounds, and Merkle root commitments into immutable tokens.
-- [x] **Public Zero-Knowledge Verification Endpoint:** Mounted `POST /v1/zkp/verify` allowing independent auditors to verify grounding validity without authentication or confidential text disclosure.
+- [x] **Public Verification Endpoint:** Mounted `POST /v1/zkp/verify` allowing independent auditors to verify grounding validity without authentication or confidential text disclosure.
 - [x] **FastAPI REST Endpoints:** Mounted `/v1/zkp/health`, `/v1/tenants/{tenantId}/zkp/merkle-root/{documentId}`, `/v1/tenants/{tenantId}/zkp/proof/chunk/{chunkId}`, `/v1/tenants/{tenantId}/zkp/attest`, and `/v1/tenants/{tenantId}/zkp/certificates`.
-- [x] **Decoupled API Client SDKs Extended:** Added full ZKP Merkle root, chunk proof, attestation, and verification API parity to `@prat3010/retriever-client` (npm) and `retriever-python` (PyPI).
-- [x] **Control Plane Studio Upgraded:** Integrated dedicated "ZKP Verifiable Grounding" panel in `src/components/rag/ZkpAttestationPanel.tsx` in `/rag/app` under Design System 2.0.
+- [x] **Decoupled API Client SDKs Extended:** Added full Merkle root, chunk proof, attestation, and verification API parity to `@prat3010/retriever-client` (npm) and `retriever-python` (PyPI).
+- [x] **Control Plane Studio Upgraded:** Integrated dedicated "Grounding & Attestation" panel in `src/components/rag/ZkpAttestationPanel.tsx` in `/rag/app` under Design System 2.0.
 
 ### Milestone 119: Enterprise Identity Federation (SAML 2.0 / SCIM 2.0 Directory Sync) & RB-VAC (v1.9.0-alpha1) — **Completed**
-- [x] **Platform Battery No. 34 Registration:** Cataloged `enterprise_identity_federation` in `BatteryService` under `SAFETY_DEFENSE`.
+- [x] **Platform Battery No. 27 Registration:** Cataloged `enterprise_identity_federation` in `BatteryService` under `SAFETY_DEFENSE`.
 - [x] **SAML 2.0 Identity Provider Federation:** Cryptographically verified XML signature validation (X.509 SHA-256), SP/IdP Entity ID mapping, ACS assertion consuming, replay protection via monotonic assertion ID caching, and dynamic SP metadata generation (`GET /v1/tenants/{tenantId}/identity/saml/metadata.xml`).
 - [x] **RFC 7643 / 7644 SCIM 2.0 Directory Engine:** Enterprise identity lifecycle state machine supporting bearer-authenticated User and Group provisioning, filtering (`userName eq "..."`), RFC 7644 JSON-PATCH operations (`add`, `remove`, `replace`), and stateful de-provisioning.
 - [x] **Role-Based Vector Access Control (RB-VAC):** Sub-millisecond pre-retrieval mathematical set intersection ($C_{\text{chunk}} \cap G_{\text{user}} \neq \emptyset$) pruning unauthorized vector chunks before LLM synthesis and emitting audit telemetry (`RbVacPrunedTelemetry`).
@@ -154,7 +117,7 @@ All 42 batteries are wired through strict Hexagonal dependency injection:
 - [x] **Control Plane Studio Upgraded:** Integrated dedicated 3-subview cockpit in `src/components/rag/IdentityFederationPanel.tsx` in `/rag/app` under Design System 2.0 (SAML 2.0 SSO, SCIM 2.0 Directory Sync, RB-VAC Simulator).
 
 ### Milestone 120: Automated Continuous DPO / ORPO Model Fine-Tuning Pipeline (v1.9.0-alpha2) — **Completed**
-- [x] **Platform Battery No. 35 Registration:** Cataloged `continuous_preference_tuning` in `BatteryService` under `ML_INTELLIGENCE`.
+- [x] **Platform Battery No. 28 Registration:** Cataloged `continuous_preference_tuning` in `BatteryService` under `ML_INTELLIGENCE`.
 - [x] **Continuous Preference Harvesting:** Ingest pairwise feedback $(x, y_w, y_l)$ from real user chat interactions (👍/👎), ratings, and explicit corrections with prompt deduplication and buffer threshold auto-dispatch.
 - [x] **Authentic Mathematical Alignment Engines:** Bradley-Terry Direct Preference Optimization (DPO, temperature $\beta$) and monolithic reference-free Odds Ratio Preference Optimization (ORPO, regularization $\lambda_{ORPO}$).
 - [x] **State Machine & Validation Gating:** Complete continuous lifecycle (`COLLECTING` $\to$ `QUEUED` $\to$ `TRAINING` $\to$ `EVALUATING` $\to$ `COMPLETED`) with automated held-out validation gating (accuracy $\ge 0.75$).
@@ -163,18 +126,8 @@ All 42 batteries are wired through strict Hexagonal dependency injection:
 - [x] **Decoupled API Client SDKs Extended:** Added full tuning config, pair harvesting, job trigger, adapter rollback, and math simulation parity to `@prat3010/retriever-client` (npm) and `retriever-python` (PyPI).
 - [x] **Control Plane Studio Upgraded:** Integrated dedicated 4-subview cockpit in `src/components/rag/ContinuousTuningPanel.tsx` in `/rag/app` under Design System 2.0 with real-time DPO/ORPO mathematical loss simulator.
 
-### Milestone 121: Confidential Multi-Party Vector Computation (MPC) Privacy Enclaves (v2.0.0-alpha3) — **Completed**
-- [x] **Platform Battery No. 36 Registration:** Cataloged `confidential_mpc_enclave` in `BatteryService` under `SAFETY_DEFENSE`.
-- [x] **Additive Secret Sharing Engine:** Arithmetic vector share generation over $Q_{16.16}$ fixed-point scale factor ($S = 65,536$) guaranteeing complete information-theoretic secrecy ($\sum_{i=1}^N [x]_i = x$).
-- [x] **Beaver Multiplication Triples & PPIP:** Authenticated offline triple generation ($c = a \cdot b$) executing Privacy-Preserving Inner Product ($\langle q, d \rangle$) and cosine similarity without exposing plain query or document vectors across sovereign parties.
-- [x] **Oblivious Threshold Top-K & Differential Privacy:** Secure score ranking filtering entries above $\tau_{\text{privacy}}$, bounded by Laplace noise injection ($\epsilon$ privacy budget tracking) and Shannon entropy auditing.
-- [x] **Multi-Party Enclave Session Lifecycle:** Real-time state machine (`INITIALIZED` $\to$ `WAITING_FOR_SHARES` $\to$ `COMPUTING` $\to$ `COMPLETED` / `ABORTED`) with cryptographically verified party authentication and share submission.
-- [x] **FastAPI REST Endpoints:** Mounted 10 endpoints across session CRUD, consortium party join, share dispatch, confidential compute execution, session abort, and math simulation (`POST /v1/mpc/simulate`).
-- [x] **Decoupled API Client SDKs Extended:** Added full MPC session, share submission, compute execution, and simulation methods to `@prat3010/retriever-client` (npm) and `retriever-python` (PyPI).
-- [x] **Control Plane Studio Upgraded:** Integrated dedicated 4-subview cockpit in `src/components/rag/MpcEnclavePanel.tsx` in `/rag/app` under Design System 2.0 (Consortium Enclaves & Sessions, Secret Share Distributor & Noise, Confidential Inner Product & Top-K, Interactive Beaver Triples & PPIP Math Simulator).
-
 ### Milestone 122: Autonomous Continuous Benchmark & Regression Gatekeeper (v2.1.0-alpha1) — **Completed**
-- [x] **Platform Battery No. 37 Registration:** Cataloged `autonomous_benchmark_gatekeeper` in `BatteryService` under `ML_INTELLIGENCE`.
+- [x] **Platform Battery No. 29 Registration:** Cataloged `autonomous_benchmark_gatekeeper` in `BatteryService` under `ML_INTELLIGENCE`.
 - [x] **Authentic IR & RAG Triad Metrics:** Authentic implementation of NDCG@K ($2^{rel}-1$ gain), MRR@K, Recall@K, Precision@K, Faithfulness token-overlap claim grounding, Answer Relevancy, and latency percentiles (P50, P95, P99).
 - [x] **Two-Sample Welch's t-Test Hypothesis Testing:** Evaluates candidate vs baseline metric distributions without assuming equal variance, computing Welch-Satterthwaite degrees of freedom ($\nu$) and two-tailed Student's $t$ $p$-values.
 - [x] **Autonomous Gatekeeper Policy & Automated Rollback:** Evaluates candidates against configurable tenant policies (`max_latency_p95_increase_pct`, `max_ndcg_drop_abs`, `max_faithfulness_drop_abs`, `significance_alpha`), emitting `PASSED_CLEAN`, `WARNING_DEGRADED`, or `REJECTED_REGRESSION` verdicts and triggering automated deployment rollbacks.
@@ -183,7 +136,7 @@ All 42 batteries are wired through strict Hexagonal dependency injection:
 - [x] **Control Plane Studio Upgraded:** Integrated dedicated 4-subview cockpit in `src/components/rag/ContinuousBenchmarkPanel.tsx` in `/rag/app` under Design System 2.0 (Suites & Runs Ledger, Comparative Regression Diff, Item-Level Query Inspector, Interactive Welch's t-Test Simulator).
 
 ### Milestone 123: Hierarchical Memory Augmentation with Graph-of-Thoughts (GoT) Planning (v2.2.0-alpha1) — **Completed**
-- [x] **Platform Battery No. 38 Registration:** Cataloged `hierarchical_memory_got_planner` in `BatteryService` under `COMPUTATION_GRAPH`.
+- [x] **Platform Battery No. 30 Registration:** Cataloged `hierarchical_memory_got_planner` in `BatteryService` under `COMPUTATION_GRAPH`.
 - [x] **Directed Acyclic Graph (DAG) Reasoning Engine:** Non-linear cognitive planning allowing multi-parent thought aggregation ($M \to 1$), recursive thought refinement ($1 \to 1$), exploratory generation ($1 \to N$), and heuristic pruning below confidence $\tau_{\text{prune}}$.
 - [x] **Topological Sort & Dynamic Programming Optimal Path:** Kahn's topological sorting algorithm enforcing acyclicity and memoized DP calculating the globally optimal reasoning path from root origin to converged synthesis.
 - [x] **3-Tier Hierarchical Memory Architecture:** Partitioned memory model spanning transient L1 Scratchpad buffer, decaying L2 Episodic memory parameterized by Hermann Ebbinghaus's exponential forgetting curve ($R(t) = e^{-t/S}$), and consolidated L3 Semantic persistent memory graphs.
@@ -214,7 +167,7 @@ Following an architectural and community reality check against viral open-source
 - [x] **Atlassian Confluence & Jira Knowledge Sync:** Dual connector for Confluence Cloud (CQL spaces, pages, XHTML macro conversion to clean Markdown, and read restrictions extraction) and Jira Cloud (JQL issues, sprint threads, status/priority/assignee/reporter metadata, and comments) with incremental modified cursors.
 - [x] **Microsoft 365 (SharePoint & OneDrive):** Enterprise Microsoft Graph API v1.0 delta crawler (`/root/delta`) with Azure AD client credentials, `@odata.deltaLink` change tracking, and Azure AD user/security group ACL mapping.
 - [x] **Document-Level Access Control List (ACL) Inheritance & Pre-Retrieval Enforcement:** Propagated `allowed_users`, `allowed_groups`, and `is_public` directly into PostgreSQL `document_chunks.meta_data`. Updated `build_filter_clause`, `vector_repository`, `keyword_repository`, `splade_sparse_adapter`, and `HybridSearchService` with JSONB array containment (`?` and `?|`) with tenant admin bypass, ensuring search queries filter unauthorized chunks prior to LLM synthesis.
-- [x] **Platform Battery No. 39 Registration:** Registered `enterprise_saas_connectors_acl` in `BatteryService` under `SYSTEM_EXTENSIBILITY` with full parameter metadata and zero-toy verification.
+- [x] **Platform Battery No. 31 Registration:** Registered `enterprise_saas_connectors_acl` in `BatteryService` under `SYSTEM_EXTENSIBILITY` with full parameter metadata and zero-toy verification.
 
 ### Milestone 126: Visual DAG Workflow Canvas & Agentic Graph Composer (v2.4.0) — **Completed (2026-09-24)**
 - [x] **Interactive Visual Workflow Studio in `apps/web`:** React 19 / Next.js 16 SVG-powered interactive canvas (`VisualDagCanvas.tsx`) in the Retriever Admin Dashboard with pan/zoom viewport navigation, draggable typed nodes, cubic Bézier spline connectors with directional arrowheads, real-time node parameter inspector drawer, and step-level telemetry.
@@ -226,19 +179,10 @@ Following an architectural and community reality check against viral open-source
   3. *Technical Codebase Assistant* (`tpl_codebase_assistant`)
   4. *Multimodal Schematic Inspector* (`tpl_multimodal_inspector`)
 - [x] **FastAPI REST Endpoints:** Mounted 4 tenant-scoped endpoints under `/v1/tenants/{tenantId}/workflows/dag/*` covering compilation, execution, and enterprise template inspection.
-- [x] **Platform Battery No. 40 Registration:** Registered `visual_dag_workflow_composer` in `BatteryService` under `SYSTEM_EXTENSIBILITY` with full parameter metadata, health check endpoint, and zero-toy verification.
-
-### Milestone 127: Sovereign Air-Gapped Appliance & Embedded Edge Engine (v2.5.0) — **Completed (2026-09-24)**
-- [x] **Single Distroless Edge Container:** Self-contained Docker / OCI recipe (`deploy/docker/Dockerfile.appliance`) bundling embedded SQLite FTS5, quantized models, and non-root execution with zero internet connectivity requirements.
-- [x] **Hardware-Rooted Vector Index Sealing:** Automatic AES-256-GCM vector database sealing (`HardwareVectorSealer`) bound to host hardware TPM 2.0 PCR registers or Apple Secure Enclave silicon seeds via HKDF-SHA256, with instant fail-fast locking on tamper detection.
-- [x] **Zero-Egress Strict Mode (Fail-Closed Sentinel):** In-process network sentinel (`AirgapNetworkSentinel`) that continuously audits sockets and DNS resolvers, blocking WAN connection attempts with `AirgapEgressViolationError`.
-- [x] **Full-Duplex Offline Voice & Whisper RAG:** Integrated local Whisper ASR + embedded SQLite hybrid search + Piper neural TTS voice pipeline (`SovereignVoiceRAGEngine`) with sub-350ms total conversational latency and zero cloud API dependencies.
-- [x] **Interactive Sovereign Appliance Cockpit:** Administrative UI (`sovereign-appliance-cockpit.tsx`) with real-time Air-Gap Security Shield, PCR attestation card, 1-click seal/unseal controls, and full-duplex voice RAG simulator.
-- [x] **FastAPI REST Endpoints:** 6 tenant and administrative endpoints mounted under `/v1/appliance/*` for status, network audits, manifests, hardware sealing, and voice queries.
-- [x] **Platform Battery No. 41 Registration:** Cataloged `sovereign_air_gapped_appliance` in `BatteryService` under `EDGE_DISTRIBUTION` with verified zero-toy parameterization.
+- [x] **Platform Battery No. 32 Registration:** Registered `visual_dag_workflow_composer` in `BatteryService` under `SYSTEM_EXTENSIBILITY` with full parameter metadata, health check endpoint, and zero-toy verification.
 
 ### Milestone 128: System 1 Fast-Path Decision Plane & TypeSafe Jev Integration (v2.6.0) — **Completed (2026-09-27)**
-- [x] **Platform Battery No. 42 Registration:** Registered `system_one_fast_decision_plane` in `BatteryService` under `ML_INTELLIGENCE` with non-autoregressive parameterization, zero-toy verification, and sub-100ms latency profile.
+- [x] **Platform Battery No. 33 Registration:** Registered `system_one_fast_decision_plane` in `BatteryService` under `ML_INTELLIGENCE` with non-autoregressive parameterization, zero-toy verification, and sub-100ms latency profile.
 - [x] **Resilient Async Jev Decision Client:** Built `JevClient` with stateful circuit breaker (`CLOSED` $\to$ `OPEN` $\to$ `HALF_OPEN`), EWMA latency tracking, and multi-tenant `X-Tenant-ID` isolation headers.
 - [x] **Sub-100ms Query Intent Classifier:** Built `JevQueryIntentAdapter` implementing `QueryIntentClassifier`, parallelizing `top_k`, `enable_hybrid`, `enable_reranking`, and `enable_web_search` decisions in a single non-autoregressive pass, dropping pre-search latency from ~1,400ms to ~80ms.
 - [x] **Sub-150ms Corrective RAG (CRAG) Candidate Evaluator:** Built `JevCorrectiveRetrievalAdapter` implementing `CorrectiveRetrievalProvider`, providing calibrated confidence scoring and instant web search trigger on ambiguous/incorrect chunks without autoregressive token overhead.
@@ -263,19 +207,13 @@ Following an architectural and community reality check against viral open-source
 - 🏛️ **Architecture & ADRs:** [`docs/architecture.md`](docs/architecture.md) • [`docs/decisions/`](docs/decisions/)
 - 🔌 **REST & SSE API Reference:** [`docs/api/`](docs/api/) (29 endpoints)
 - 🔒 **Enterprise Security Whitepaper:** [`docs/security/ENTERPRISE_RAG_SECURITY_WHITEPAPER.md`](docs/security/ENTERPRISE_RAG_SECURITY_WHITEPAPER.md)
-- 🛡️ **Sovereign Edge Swarm Handbook:** [`docs/cognitive/SOVEREIGN_EDGE_SWARM_HANDBOOK.md`](docs/cognitive/SOVEREIGN_EDGE_SWARM_HANDBOOK.md)
-- 🕸️ **Distributed MCP Mesh & Federation Handbook:** [`docs/cognitive/DISTRIBUTED_MCP_MESH_HANDBOOK.md`](docs/cognitive/DISTRIBUTED_MCP_MESH_HANDBOOK.md)
-- ⚖️ **Mesh Load Balancing & Autoscaling Feature Guide:** [`docs/features/mesh-load-balancer.md`](docs/features/mesh-load-balancer.md)
-- 💎 **Vector Sharding & Raft Consensus Feature Guide:** [`docs/features/vector-raft-sharding.md`](docs/features/vector-raft-sharding.md)
-- 📜 **Zero-Knowledge Vector Attestation Feature Guide:** [`docs/features/zkp-vector-attestation.md`](docs/features/zkp-vector-attestation.md)
+- 📜 **Grounding & Attestation Feature Guide:** [`docs/features/zkp-vector-attestation.md`](docs/features/zkp-vector-attestation.md)
 - 🛡️ **Enterprise Identity Federation & RB-VAC Feature Guide:** [`docs/features/enterprise-identity-federation.md`](docs/features/enterprise-identity-federation.md)
 - 🧠 **Continuous DPO / ORPO Tuning Feature Guide:** [`docs/features/continuous-preference-tuning.md`](docs/features/continuous-preference-tuning.md)
-- 🛡️ **Confidential MPC Privacy Enclaves Feature Guide:** [`docs/features/confidential-mpc-enclaves.md`](docs/features/confidential-mpc-enclaves.md)
 - 🎯 **Autonomous Continuous Benchmark Feature Guide:** [`docs/features/autonomous-benchmark-gatekeeper.md`](docs/features/autonomous-benchmark-gatekeeper.md)
 - 🕸️ **Hierarchical Memory & GoT Planning Feature Guide:** [`docs/features/hierarchical-memory-got-planning.md`](docs/features/hierarchical-memory-got-planning.md)
 - 🔌 **Enterprise SaaS Connectors & ACL Feature Guide:** [`docs/features/enterprise-saas-connectors-acl.md`](docs/features/enterprise-saas-connectors-acl.md)
 - 🎨 **Visual DAG Workflow Canvas Feature Guide:** [`docs/features/visual-dag-workflow-canvas.md`](docs/features/visual-dag-workflow-canvas.md)
-- 🛡️ **Sovereign Air-Gapped Appliance Feature Guide:** [`docs/features/sovereign-air-gapped-appliance.md`](docs/features/sovereign-air-gapped-appliance.md)
 - ⚡ **System 1 Fast-Path Decision Plane Feature Guide:** [`docs/features/system-one-fast-decision-plane.md`](docs/features/system-one-fast-decision-plane.md)
 - 🚀 **Production Deployment Guides:** [`docs/infrastructure/DEPLOYMENT.md`](docs/infrastructure/DEPLOYMENT.md)
 - 🤝 **Contributing Guidelines:** [`CONTRIBUTING.md`](CONTRIBUTING.md)

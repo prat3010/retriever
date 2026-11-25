@@ -12,6 +12,7 @@ from src.domain.abstractions.connector import (
     ConnectorSyncState,
     DiscoveredDocument,
 )
+from src.domain.abstractions.io_ports import connect_pg_cdc
 
 logger = logging.getLogger(__name__)
 
@@ -64,9 +65,7 @@ class DatabaseCdcConnector(BaseConnector):
 
         try:
             if db_type == "postgresql":
-                import asyncpg
-
-                conn = await asyncpg.connect(
+                conn = await connect_pg_cdc(
                     host=host,
                     port=port,
                     user=user,
@@ -202,7 +201,7 @@ class DatabaseCdcConnector(BaseConnector):
             )
             return discovered_docs, new_state
 
-        # Live PostgreSQL CDC query via asyncpg
+        # Live PostgreSQL CDC query via CDC connection port
         host = cfg.get("host")
         port = int(cfg.get("port", 5432))
         user = cfg.get("user")
@@ -210,9 +209,7 @@ class DatabaseCdcConnector(BaseConnector):
         database = cfg.get("database")
 
         try:
-            import asyncpg
-
-            conn = await asyncpg.connect(
+            conn = await connect_pg_cdc(
                 host=host,
                 port=port,
                 user=user,

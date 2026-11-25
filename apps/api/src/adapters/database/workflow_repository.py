@@ -34,6 +34,10 @@ class SqlWorkflowRepository(IDurableWorkflowRepository):
         self._memory_executions: dict[str, dict[str, WorkflowExecutionRecord]] = {}
         # execution_id -> step_name -> WorkflowStepRecord
         self._memory_steps: dict[str, dict[str, WorkflowStepRecord]] = {}
+        # Track writes that bypassed DB persistence so healthy empty DB queries
+        # do not erroneously fall back to stale local caches in multi-worker prod.
+        self._unsaved_execution_ids: dict[str, set[str]] = {}
+        self._unsaved_step_exec_ids: set[str] = set()
 
     def _validate_tenant_uuid(self, tenant_id: str) -> uuid.UUID:
         try:
@@ -119,8 +123,12 @@ class SqlWorkflowRepository(IDurableWorkflowRepository):
                 )
                 session.add(row)
                 await session.commit()
+            self._unsaved_execution_ids.get(t_id, set()).discard(execution.execution_id)
         except Exception as err:
             logger.debug("Database write bypassed (in-memory mode): %s", err)
+            self._unsaved_execution_ids.setdefault(t_id, set()).add(
+                execution.execution_id
+            )
 
     async def get_execution(
         self, tenant_id: str, execution_id: str
@@ -267,8 +275,12 @@ class SqlWorkflowRepository(IDurableWorkflowRepository):
                 count_res = await session.execute(count_query)
                 total = count_res.scalar() or 0
 
-                records = [self._to_domain_execution(r) for r in rows]
-                return records, total
+                if not self._unsaved_execution_ids.get(t_id):
+                    records = [self._to_domain_execution(r) for r in rows]
+                    return records, total
+                if rows:
+                    records = [self._to_domain_execution(r) for r in rows]
+                    return records, total
         except Exception as err:
             logger.debug("Database list bypassed: %s", err)
 
@@ -333,9 +345,13 @@ class SqlWorkflowRepository(IDurableWorkflowRepository):
                             )
                             session.add(new_row)
                         await session.commit()
+                    self._unsaved_step_exec_ids.discard(exec_id)
                     break
+            else:
+                self._unsaved_step_exec_ids.add(exec_id)
         except Exception as err:
             logger.debug("Database step checkpoint bypassed: %s", err)
+            self._unsaved_step_exec_ids.add(exec_id)
 
     async def get_step_checkpoint(
         self, execution_id: str, step_name: str
@@ -375,7 +391,7 @@ class SqlWorkflowRepository(IDurableWorkflowRepository):
                         )
                         res = await session.execute(stmt)
                         rows = res.scalars().all()
-                        if rows:
+                        if execution_id not in self._unsaved_step_exec_ids or rows:
                             return [self._to_domain_step(r) for r in rows]
                     break
         except Exception as err:

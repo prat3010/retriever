@@ -1,6 +1,9 @@
 # ADR-019: Autonomous FDE Metaprogrammer & Self-Extending Capability Studio
 
-**Status:** Accepted  
+> [!WARNING] **Superseded / Purged Subsystem**
+> The FDE metaprogrammer (`M97`) and dynamic `/v1/plugins/*` synthesis subsystem referenced by this ADR were purged from the `retriever` runtime. Kept strictly as a historical architectural record.
+
+**Status:** Superseded (Purged from Runtime)  
 **Date:** 2026-09-05  
 **Deciders:** Core Engineering Team, Forward Deployed Engineers (FDE)  
 **Consulted:** System Architects, Multi-Tenancy Specialists, Security Auditors  

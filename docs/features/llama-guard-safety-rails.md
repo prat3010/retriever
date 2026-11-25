@@ -84,7 +84,7 @@ Llama Guard 3 classifies content according to the MLCommons standardized safety 
 - **Adapter:** `apps/api/src/adapters/guardrails/llama_guard_adapter.py`
 - **FastAPI Router:** `apps/api/src/routers/guardrails.py`
 - **Latency Profile:** $\sim 80\text{ms}$ classification evaluation.
-- **Health Check Endpoint:** `GET /v1/safety/guardrails/status`
+- **Health Check Endpoint:** `GET /v1/guardrails/templates`
 
 ---
 

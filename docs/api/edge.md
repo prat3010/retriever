@@ -20,7 +20,7 @@ invariants:
 
 #api #edge #sync #sqlite #vector #offline #retriever
 
-> **Authoritative REST API specification for Sovereign Edge Node registration, cryptographic sequence delta synchronization, offline mutation reconciliation, and standalone SQLite bundle exports (Platform Battery #18).**
+> **Authoritative REST API specification for Sovereign Edge Node registration, cryptographic sequence delta synchronization, offline mutation reconciliation, local edge vector search, and standalone SQLite bundle exports (Platform Battery #17).**
 
 ---
 
@@ -31,11 +31,11 @@ The Edge API facilitates bi-directional synchronization between the centralized 
 ```text
   [ Sovereign Edge Node ]                                [ Retriever Cloud API ]
             │                                                      │
-            │ 1. POST /v1/tenants/{id}/edge/nodes/register         │
+            │ 1. POST /v1/tenants/{tenantId}/edge/nodes/register    │
             ├─────────────────────────────────────────────────────►│ (Record Node & Watermark)
             │                                                      │
-            │ 2. POST /v1/tenants/{id}/edge/sync/pull              │
-            │    { "since_sequence": 1420 }                        │
+            │ 2. GET /v1/tenants/{tenantId}/edge/delta              │
+            │    ?since_sequence=1420                              │
             ├─────────────────────────────────────────────────────►│
             │◄─────────────────────────────────────────────────────┤
             │    { "chunks": [...], "latest_sequence": 1580,       │
@@ -43,7 +43,7 @@ The Edge API facilitates bi-directional synchronization between the centralized 
             │                                                      │
             │ 3. (Offline Operation - Local Mutations Queued)      │
             │                                                      │
-            │ 4. POST /v1/tenants/{id}/edge/sync/push              │
+            │ 4. POST /v1/tenants/{tenantId}/edge/mutations         │
             │    { "mutations": [ { "lamport_ts": 105, ... } ] }   │
             ├─────────────────────────────────────────────────────►│ (Reconcile via LWW)
 ```
@@ -116,9 +116,9 @@ The Edge API facilitates bi-directional synchronization between the centralized 
 * **Response (200 OK):** Returns confirmed `EdgeNodeMetadata`.
 
 ### 3.3 Pull Differential Delta
-* **Endpoint:** `POST /v1/tenants/{tenantId}/edge/sync/pull`
+* **Endpoint:** `GET /v1/tenants/{tenantId}/edge/delta`
 * **Auth:** `Authorization: Bearer <JWT_OR_TENANT_KEY>`
-* **Request Body:**
+* **Query Parameters / Params Example:**
 ```json
 {
   "node_id": "node_field_unit_01",
@@ -136,7 +136,7 @@ The Edge API facilitates bi-directional synchronization between the centralized 
     {
       "chunk_id": "d1e2f3a4-b5c6-7890-1234-567890abcdef",
       "sequence_num": 1421,
-      "content": "Zero-trust micro-enclave cryptographic parameters...",
+      "content": "Zero-trust PostgreSQL Row-Level Security (RLS) policy parameters...",
       "embedding_blob": "base64_encoded_float32_bytes...",
       "meta_data": { "category": "security" },
       "is_deleted": false
@@ -147,7 +147,7 @@ The Edge API facilitates bi-directional synchronization between the centralized 
 ```
 
 ### 3.4 Push Offline Mutations
-* **Endpoint:** `POST /v1/tenants/{tenantId}/edge/sync/push`
+* **Endpoint:** `POST /v1/tenants/{tenantId}/edge/mutations`
 * **Auth:** `Authorization: Bearer <JWT_OR_TENANT_KEY>`
 * **Request Body:**
 ```json
@@ -168,6 +168,10 @@ The Edge API facilitates bi-directional synchronization between the centralized 
 * **Response (200 OK):** Returns `EdgeSyncConflictResolution` detailing accepted vs. superseded mutations.
 
 ### 3.5 Download Standalone SQLite Bundle
-* **Endpoint:** `GET /v1/tenants/{tenantId}/edge/bundle`
+* **Endpoint:** `POST /v1/tenants/{tenantId}/edge/bundle` (`?download=true|false`)
+
+### 3.6 Execute Local Edge Hybrid Search
+* **Endpoint:** `POST /v1/tenants/{tenantId}/edge/search`
+* **Request Body (`EdgeSearchRequest`):** `query` (required), `query_embedding`, `top_k`, `alpha`, `use_hybrid`, `filters`.
 * **Auth:** `Authorization: Bearer <JWT_OR_TENANT_KEY>`
 * **Response (200 OK):** Returns binary stream with header `Content-Disposition: attachment; filename="tenant_{id}_edge.sqlite"`.

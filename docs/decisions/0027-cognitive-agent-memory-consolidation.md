@@ -15,7 +15,7 @@ In autonomous multi-turn ReAct agent systems, exploratory trajectories across co
 2. **Error Re-Occurrence:** Ephemeral tool failure recovery patterns (such as fixing a CSV delimiter mismatch or catching missing dict keys) are forgotten as soon as the session closes, forcing the agent to re-learn error recoveries repeatedly.
 3. **Linear Context Bloat:** Naively dumping raw historical traces into prompts exhausts context windows, dilutes attention, and degrades reasoning precision.
 
-To solve these challenges, Retriever introduced **Platform Battery #25: Cognitive Agent Memory Consolidation & Long-Horizon Experience Distillation** (`v0.92.0`, Milestone 108).
+To solve these challenges, Retriever introduced **Platform Battery #21: Cognitive Agent Memory Consolidation & Long-Horizon Experience Distillation** (`v0.92.0`, Milestone 108).
 
 ---
 
@@ -55,7 +55,7 @@ To solve these challenges, Retriever introduced **Platform Battery #25: Cognitiv
 
 ## 4. Decision Outcome
 
-Adopt Option 3. `CognitiveMemoryEngine` is implemented in `apps/api/src/domain/memory/engine.py` and mounted via `/api/v1/memory` in FastAPI, consumed by the SaaS Studio workspace via `MemoryPanel.tsx` in `Prateek_website`.
+Adopt Option 3. `CognitiveMemoryEngine` is implemented in `apps/api/src/domain/memory/engine.py` and mounted under `/v1/tenants/{tenantId}/memory/*` in FastAPI, consumed by TypeScript/Python SDKs and REST clients (`Prateek_website` `/rag/app` mounts 13 core tabs; a dedicated `MemoryPanel` UI tab remains planned).
 
 ### Positive Consequences
 - Agents learn from past sessions across the tenant workspace, eliminating redundant exploratory tool calls.
@@ -69,5 +69,4 @@ Adopt Option 3. `CognitiveMemoryEngine` is implemented in `apps/api/src/domain/m
 
 - Pure domain boundary asserted by `apps/api/tests/test_architecture.py`.
 - Zero-toy verification asserted by `apps/api/tests/test_zero_toy_invariants.py` and `scripts/audit_zero_toy.py`.
-- Complete unit and integration test suite passing in `apps/api/tests/test_memory.py` (8/8 passed).
-- Frontend Vitest suite passing in `src/components/rag/__tests__/MemoryPanel.test.tsx` (5/5 passed).
+- Complete unit and integration test suite passing in `apps/api/tests/test_memory.py` (8/8 passed) alongside PostgreSQL persistence verification in `apps/api/tests/test_cognitive_memory_persistence.py`.

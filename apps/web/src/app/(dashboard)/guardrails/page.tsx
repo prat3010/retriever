@@ -196,7 +196,7 @@ export default function GuardrailsAdminPage() {
           <Card className="border-border/60 bg-card/80 backdrop-blur-sm shadow-sm">
             <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
               <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Platform Battery #13
+                Platform Battery #14
               </CardTitle>
               <Cpu className="h-4 w-4 text-emerald-500" />
             </CardHeader>

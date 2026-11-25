@@ -303,7 +303,7 @@ async def test_vision_parser_adapter_dimensions():
 
 
 def test_multimodal_status_endpoint():
-    """Verify GET /v1/graph/multimodal/status returns 200 OK and Battery #29 details."""
+    """Verify GET /v1/graph/multimodal/status returns 200 OK and Battery #25 details."""
     response = client.get("/v1/graph/multimodal/status")
     assert response.status_code == 200
     data = response.json()

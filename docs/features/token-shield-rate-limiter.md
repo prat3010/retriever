@@ -68,7 +68,7 @@ Every response emitted through the limiter includes compliance headers:
 - **Frontend / Edge Mirror:** `Prateek_website/src/lib/rateLimit.ts`
 - **Supported Storage:** Upstash Redis REST / Redis TCP with local in-process `collections.OrderedDict` LRU fallback.
 - **Latency Profile:** $\sim 2\text{ms}$ evaluation overhead.
-- **Health Check Endpoint:** `GET /v1/telemetry/rate-limit/status`
+- **Health Check Endpoint:** `GET /v1/admin/tenants/{tenantId}/telemetry/live`
 
 ---
 

@@ -1,8 +1,8 @@
 # Product Roadmap (Retriever Backend)
 
-> 📌 **Open-Source Product Roadmap (SSoT):** For the platform roadmap and batteries matrix, see [`ROADMAP.md`](../../ROADMAP.md).
+> 📌 **Open-Source Product Roadmap (SSoT):** For the active platform roadmap and 33 canonical batteries matrix, see [`ROADMAP.md`](../../ROADMAP.md).
 > 
-> This document tracks the historical backend engineering milestones (M1–M123) for the Retriever AI engine.
+> This document tracks historical backend engineering milestones for the Retriever AI engine. *(Note: Pre-purge speculative/non-runtime milestones M97, M99, M101, M102, and M115–M117 were subsequently removed under the Zero-Toy Grounding Audit; see [`CHANGELOG.md`](../../CHANGELOG.md) `[Unreleased]`.)*
 
 ---
 
@@ -113,27 +113,27 @@
 | **M94** | NVIDIA NeMo Guardrails & Conversational Safety Rails | Colang conversational safety rails, factual topic grounding & scope enforcement | **Completed** (v0.79.0) |
 | **M95** | Durable Asynchronous Execution & AI Workflow Engine | Step-level memoization, resilient automatic retry backoff, and idempotent checkpoint state machines across distributed AI pipelines | **Completed** (v0.80.0) |
 | **M96** | Serverless GPU Serving & Custom vLLM / LoRA Pipeline | Modal / BentoML serverless GPU auto-scaling down to zero & dynamic LoRA swapping | **Completed** (Phase L / v0.81.0) |
-| **M97** | Autonomous FDE Metaprogrammer & Self-Extending Capability Studio | Natural language capability wizard, AST-verified Hexagonal code scaffolder & Platform Battery #17 | **Completed** (Phase L / v0.82.0) |
-| **M98** | Sovereign Edge SQLite / Turso Vector Synchronization & Offline-First Edge Agent | Embedded SQLite 3 FTS5, binary float32 BLOB vectors, differential delta sync & Platform Battery #18 | **Completed** (Phase M / v0.83.0) |
-| **M99** | Distributed Multi-Cloud Failover & Edge Turso LibSQL Replication | Active-active multi-cloud failover, LibSQL embedded replicas, quorum consensus & Platform Battery #19 | **Completed** (Phase M / v0.84.0) |
-| **M100** | Sovereign Edge Voice & Local Whisper / WebRTC Speech Synthesis | Full-duplex WebRTC, local Whisper ASR, RMS/ZCR VAD endpointing, streaming neural TTS & Platform Battery #20 | **Completed** (Phase M / v0.85.0) |
-| **M101** | Zero-Trust Micro-Enclave Encryption & Hardware KMS Remote Attestation | Hardware-rooted confidential computing (SGX/Nitro/TPM), AES-256-GCM memory sealing & attestation | **Completed** (Phase M / v0.86.0) |
-| **M102** | Autonomous Edge Fleet Swarm Mesh & P2P Gossip Replication | Decentralized P2P cluster discovery, epidemic anti-entropy replication & partition-healing | **Completed** (Phase M / v0.87.0) |
-| **M103** | Universal Model Context Protocol (MCP) Server & 20-Battery Tool Registry | Expose all 20 batteries as JSON-RPC 2.0 MCP tools (SSE/Stdio) for external frontier models & IDEs | **Completed** (Phase N / v0.88.0) |
-| **M104** | Autonomous Multi-Turn ReAct Tool Loop & Self-Healing Runtime | Dynamic cyclic Reason-Act-Observe loop, trace memory, self-correction on tool exceptions & cycle breakers | **Completed** (Phase N / v0.89.0) |
+| **M97** | Autonomous FDE Metaprogrammer & Self-Extending Capability Studio *(Archived / Purged)* | Removed during the Zero-Toy Grounding Audit (historical scaffolding retired) | **Archived / Purged** (Phase L / v0.82.0) |
+| **M98** | Sovereign Edge SQLite / Turso Vector Synchronization & Offline-First Edge Agent | Embedded SQLite 3 FTS5, binary float32 BLOB vectors, differential delta sync & Platform Battery #17 | **Completed** (Phase M / v0.83.0) |
+| **M99** | Distributed Multi-Cloud Failover & Edge Turso LibSQL Replication *(Archived / Purged)* | Removed during the Zero-Toy Grounding Audit (multi-cloud failover scaffolding retired) | **Archived / Purged** (Phase M / v0.84.0) |
+| **M100** | Sovereign Edge Voice & Local Whisper / WebRTC Speech Synthesis | Full-duplex WebRTC, local Whisper ASR, RMS/ZCR VAD endpointing, streaming neural TTS & Platform Battery #18 | **Completed** (Phase M / v0.85.0) |
+| **M101** | Zero-Trust Micro-Enclave Encryption & Hardware KMS Remote Attestation *(Archived / Purged)* | Hardware enclave / KMS attestation scaffolding removed during the Zero-Toy Grounding Audit | **Archived / Purged** (Phase M / v0.86.0) |
+| **M102** | Autonomous Edge Fleet Swarm Mesh & P2P Gossip Replication *(Archived / Purged)* | SWIM gossip / swarm mesh scaffolding removed during the Zero-Toy Grounding Audit | **Archived / Purged** (Phase M / v0.87.0) |
+| **M103** | Universal Model Context Protocol (MCP) Server & Battery Tool Registry | Expose Platform Batteries as JSON-RPC 2.0 MCP tools (SSE/Stdio) for external frontier models & IDEs (Battery #19) | **Completed** (Phase N / v0.88.0) |
+| **M104** | Autonomous Multi-Turn ReAct Tool Loop & Self-Healing Runtime | Dynamic cyclic Reason-Act-Observe loop, trace memory, self-correction on tool exceptions & cycle breakers (Battery #20) | **Completed** (Phase N / v0.89.0) |
 | **M105** | Smart Tool Gateway & Multi-Model Economic Orchestrator | Hybrid routing: mid-tier LLMs for routine tool calls, dynamic escalation to frontier models (GPT-6/Claude 3.7) | **Completed** (Phase N / v0.90.0) |
-| **M106** | Studio Tool Surface Cockpit & MCP Interactive Playbuilder | SaaS Studio & Admin command center, live ReAct trace visualizer, 1-click Claude/Cursor snippets | **Completed** (Phase N / v0.91.0) |
+| **M106** | Studio Tool Surface Cockpit & MCP Interactive Playbuilder | Admin command center, live ReAct trace visualizer, 1-click Claude/Cursor snippets | **Completed** (Phase N / v0.91.0) |
 | **M107** | Zero-Toy Invariant Enforcement & Fail-Fast Hardening | Forensic audit eradicating synthetic score boosts, dummy audio fallbacks, fake probe 200s, and fake document generators; automated static analysis linter (`audit_zero_toy.py`) | **Completed** (Phase N / v0.91.5) |
-| **M108** | Cognitive Agent Memory Consolidation & Long-Horizon Experience Distillation | Ebbinghaus decay retention, episodic/procedural memory synthesis, ReAct guidance injection & Battery #25 | **Completed** (Phase N / v0.92.0) |
-| **M109** | Multi-Agent Swarm Quorum & Dynamic Debate Consensus Engine | Dialectic debate DAG, weighted quorum voting, hallucination pruning & Battery #26 | **Completed** (Phase N / v0.93.0) |
+| **M108** | Cognitive Agent Memory Consolidation & Long-Horizon Experience Distillation | Ebbinghaus decay retention, episodic/procedural memory synthesis, ReAct guidance injection & Battery #21 | **Completed** (Phase N / v0.92.0) |
+| **M109** | Multi-Agent Swarm Quorum & Dynamic Debate Consensus Engine | Dialectic debate DAG, weighted quorum voting, hallucination pruning & Battery #22 | **Completed** (Phase N / v0.93.0) |
 | **M110** | Public Open-Source Launch & Decoupled SDKs | 1-line quickstart script, Docker Compose stack, @prat3010/retriever-client (npm) & retriever-python (PyPI) | **Completed** (Phase O / v1.0.0-rc1) |
-| **M111** | Community Connectors Ecosystem & Change-Data-Capture (CDC) Pipeline | Relational DB CDC (PostgreSQL/MySQL), S3/R2 object storage watcher, GitHub/Slack connectors & Battery #27 | **Completed** (Phase O / v1.1.0-alpha1) |
-| **M112** | Kubernetes Native Operator & Production Helm Charts | Official Production Helm 3 chart, RetrieverCluster CRD, level-triggered reconciler & Battery #28 | **Completed** (Phase O / v1.2.0-alpha1) |
-| **M113** | Multimodal Vision GraphRAG & Schematic Ingestion | Architectural schematic parsing, normalized bounding-box coordinates, cross-modal GraphRAG & Battery #29 | **Completed** (Phase O / v1.3.0-alpha1) |
+| **M111** | Community Connectors Ecosystem & Change-Data-Capture (CDC) Pipeline | Relational DB CDC (PostgreSQL/MySQL), S3/R2 object storage watcher, GitHub/Slack connectors & Battery #23 | **Completed** (Phase O / v1.1.0-alpha1) |
+| **M112** | Kubernetes Native Operator & Production Helm Charts | Official Production Helm 3 chart, RetrieverCluster CRD, level-triggered reconciler & Battery #24 | **Completed** (Phase O / v1.2.0-alpha1) |
+| **M113** | Multimodal Vision GraphRAG & Schematic Ingestion | Architectural schematic parsing, normalized bounding-box coordinates, cross-modal GraphRAG & Battery #25 | **Completed** (Phase O / v1.3.0-alpha1) |
 | **M114** | Real-time Audio Streaming & Low-Latency Full-Duplex WebRTC Voice Agent | Full-duplex WebSocket audio streaming, in-process VAD endpointing, conversational barge-in cancellation | **Completed** (Phase P / v1.4.0-alpha1) |
-| **M115** | Distributed Model Context Protocol (MCP) Mesh & Agent Federation | Decentralized P2P MCP Mesh, HMAC trust envelopes, agent federation & Battery #30 | **Completed** (Phase P / v1.5.0-alpha1) |
-| **M116** | Autonomous Mesh Dynamic Load-Balancing & Ephemeral Enclave Auto-Scaling | Power-of-Two-Choices (P2C), EWMA latency decay ($\alpha = 0.2$), scale-to-zero enclave provisioning, 95% load shedding & Battery #31 | **Completed** (Phase P / v1.6.0-alpha1) |
-| **M117** | Decentralized Multi-Tenant Vector Sharding & Distributed Raft Consensus | 32-bit FNV-1a consistent hash ring (64 vnodes/shard), Raft leader election & AppendEntries log replication, scatter-gather query with RRF rank fusion, 2-phase online rebalancing & Battery #32 | **Completed** (Phase P / v1.7.0-alpha1) |
+| **M115** | Distributed Model Context Protocol (MCP) Mesh & Agent Federation *(Archived / Purged)* | Inter-cluster MCP mesh scaffolding removed during the Zero-Toy Grounding Audit | **Archived / Purged** (Phase P / v1.5.0-alpha1) |
+| **M116** | Autonomous Mesh Dynamic Load-Balancing & Ephemeral Enclave Auto-Scaling *(Archived / Purged)* | Dynamic P2C mesh / ephemeral enclave scaffolding removed during the Zero-Toy Grounding Audit | **Archived / Purged** (Phase P / v1.6.0-alpha1) |
+| **M117** | Decentralized Multi-Tenant Vector Sharding & Distributed Raft Consensus *(Archived / Purged)* | Vector Raft sharding scaffolding removed during the Zero-Toy Grounding Audit | **Archived / Purged** (Phase P / v1.7.0-alpha1) |
 
 > 📌 **Platform Architecture & Roadmap:**  
 > - For the Master Platform Architecture Blueprint, see **[Architecture Design Blueprint](../architecture.md)**.
@@ -544,7 +544,7 @@
 
 **Acceptance Criteria:**
 - ✅ Queries on topics not in local documents (scores < 0.65) trigger Tavily web search.
-- ✅ Web results appear as `[Web: Title](url)` citations in the LLM prompt.
+- ✅ Web results appear as `` `[Web: Title](https://example.com)` `` citations in the LLM prompt.
 
 ---
 
@@ -1268,7 +1268,7 @@
 **Objective:** Productize Recursive Language Models into an interactive developer workspace studio.
 
 **Target Deliverables:**
-- **RLM Workspace Studio Tab** (`Prateek_website/src/app/rag/app/`, `RlmStudioPanel.tsx`): Dedicated UI tab (`/rag/app/rlm`) where users can watch the AI write and execute Python code to recursively inspect, filter, and summarize document vaults using `/v1/rlm`.
+- **RLM Sandbox API** (`apps/api/src/routers/rlm.py`): Backend RLM execution exposed via `POST /v1/tenants/{tenantId}/rlm/analyze` (Note: `Prateek_website/src/app/rag/app/page.tsx` mounts 13 core tabs without a separate `RlmStudioPanel.tsx`).
 
 ---
 
@@ -1549,7 +1549,7 @@
 - **Multi-Turn Scope Anchoring**: Conversational constraints ensuring LLM outputs stay strictly within tenant-defined business domain.
 - **Sub-20ms Fast-Path Input Rails**: Asynchronous input verification running concurrently with vector embedding generation.
 - **Post-Inference Factual Grounding**: Automated claim entailment verification cross-checking generated responses against retrieved context chunks.
-- **Platform Battery #13**: Registered in `BatteryService` catalog under `SAFETY_DEFENSE`.
+- **Platform Battery #14**: Registered `nemo_conversational_guardrails` in `BatteryService` catalog under `SAFETY_DEFENSE`.
 - **SaaS Studio Guardrails Panel**: Full-featured UI panel in `/rag/app` with live Colang flow editor, preset templates, real-time safety sandbox, and audit telemetry stream.
 - **Documentation & Conformance**: Complete REST API spec, Cognitive Deep-Dive, Runbook, ADR-016, and 100% passing tests (17 unit & conformance tests).
 
@@ -1587,7 +1587,9 @@
 
 ---
 
-### [Completed] Milestone 97: Autonomous FDE Metaprogrammer & Self-Extending Capability Studio (v0.82.0)
+### [Archived / Purged] Milestone 97: Autonomous FDE Metaprogrammer & Self-Extending Capability Studio (v0.82.0)
+
+> *(Note: Removed from active runtime in the Zero-Toy Grounding Audit; see `CHANGELOG.md`.)*
 
 **Objective:** Enable the platform to autonomously analyze user requirements, recommend existing batteries, and scaffold verified, production-grade Hexagonal architecture modules with static AST boundary gates and 1-click community PR generation.
 
@@ -1619,16 +1621,17 @@
 - **Differential Sequence Delta Generator & Standalone Bundler**: `edge_sync_adapter.py` extracting cloud pgvector records, generating watermarked sequence deltas (`since_sequence`), computing SHA-256 integrity checksums, and building 1-click standalone `.sqlite` database bundles.
 - **Lamport Clock Offline Mutation Reconciler**: `edge_mutation_reconciler.py` tracking offline mutations, resolving conflicts with Last-Write-Wins (LWW) and sequence ordering, and applying changes to cloud PostgreSQL (`ChatMessageFeedbackDb`).
 - **Database Models & Alembic Migration**: `EdgeNodeDb` and `EdgeSyncCheckpointDb` models with Alembic migration `k1l2m3n4o5p6_create_edge_sync_tables.py`.
-- **Platform Battery #18**: Registered `sovereign_edge_sync` (`Sovereign Edge SQLite & Vector Sync Engine`) in `BatteryService` under category `EDGE_DISTRIBUTION`.
+- **Platform Battery #17**: Registered `sovereign_edge_sync` (`Sovereign Edge SQLite & Vector Sync Engine`) in `BatteryService` under category `EDGE_DISTRIBUTION`.
 - **FastAPI Endpoints**: Mounted `/v1/admin/edge/overview` and tenant routes `/v1/tenants/{tenantId}/edge/nodes`, `/register`, `/delta`, `/bundle`, `/mutations`, `/search`.
-- **Retriever Web Admin & SaaS Studio UI**:
-  - `retriever/apps/web` at `/edge`: Overview metrics cards, node registry table, offline hybrid search simulator, and 1-click standalone `.sqlite` bundle exporter.
-  - `Prateek_website` at `/rag/app`: `EdgeSyncPanel.tsx` with Design System 2.0 dual-theme aesthetics, `<MagneticButton>`, `@number-flow/react` animated metrics, simulated network partition switch, and 100% Vitest coverage.
-- **Comprehensive Verification**: 100% test pass rate across backend Pytest suite (`test_edge_sync.py`, 13/13) and frontend Vitest suite (`EdgeSyncPanel.test.tsx`, 7/7). ADR-020 and feature guide documented.
+- **Retriever Web Admin UI**:
+  - `retriever/apps/web` at `/edge` (`apps/web/src/app/(dashboard)/edge/page.tsx`): Overview metrics cards, node registry table, offline hybrid search simulator, and 1-click standalone `.sqlite` bundle exporter.
+- **Comprehensive Verification**: Backend Pytest suite (`apps/api/tests/test_edge_sync.py`, 14/14). ADR-020 and feature guide documented.
 
 ---
 
-### [Completed] Milestone 99: Distributed Multi-Cloud Failover & Edge Turso LibSQL Replication (v0.84.0)
+### [Archived / Purged] Milestone 99: Distributed Multi-Cloud Failover & Edge Turso LibSQL Replication (v0.84.0)
+
+> *(Note: Removed from active runtime in the Zero-Toy Grounding Audit; see `CHANGELOG.md`.)*
 
 **Objective:** Deliver an active-active multi-cloud failover engine spanning Oracle Cloud, AWS, Fly.io, and Cloudflare Global Anycast, with quorum consensus, monotonic generation terms, circuit-breaker EWMA latency tracking, and embedded Turso LibSQL WAL replication.
 
@@ -1652,14 +1655,16 @@
 - **Streaming Neural Speech Synthesis**: `speech_synthesis_adapter.py` streaming PCM16 / Opus audio chunks in $\le 180\text{ms}$ per phoneme sentence, delivering sub-250ms TTFAB across Atlas, Nova, and Echo timbres.
 - **WebRTC Signaling Protocol**: `webrtc_signaling_adapter.py` orchestrating SDP offer/answer exchanges and trickle ICE candidate aggregation.
 - **PostgreSQL Isolation & Migrations**: Schema revision `m1n2o3p4q5r6` creating `voice_sessions` and `voice_turns` with Supabase Row-Level Security (RLS).
-- **Platform Battery #20**: Registered `sovereign_edge_voice` under `MULTIMODAL_COGNITION` in `BatteryService`.
-- **FastAPI Endpoints**: `/v1/admin/voice/telemetry` and tenant endpoints `/v1/tenants/{tenantId}/voice/*` (`session`, `signal`, `transcribe`, `synthesize`, `turn`).
-- **Operator Surfaces**: Admin Voice Cockpit at `/voice` and Client SaaS App Studio at `/rag/app` (`VoiceStudioPanel.tsx`) featuring real-time animated audio waveforms, VAD sensitivity slider, timbre selector, turn ledger, and offline simulation fallback.
-- **Comprehensive Verification**: 100% test pass rate across backend Pytest suite (`test_edge_voice.py`, 10/10) and frontend Vitest suite (`VoiceStudioPanel.test.tsx`, 7/7). ADR-022 and feature guide documented.
+- **Platform Battery #18**: Registered `sovereign_edge_voice` under `EDGE_DISTRIBUTION` in `BatteryService`.
+- **FastAPI Endpoints**: `/v1/admin/voice/telemetry` and tenant endpoints `/v1/tenants/{tenantId}/voice/*` (`session`, `signal`, `transcribe`, `synthesize`, `turn`, `stream/{sessionId}`).
+- **Operator Surfaces**: Admin Voice Cockpit at `apps/web/src/app/(dashboard)/voice/page.tsx` (`/voice`) featuring VAD sensitivity, timbre selector, and turn ledger (`Prateek_website` `/rag/app` runs 13 core tabs; a dedicated `VoiceStudioPanel` remains planned).
+- **Comprehensive Verification**: Backend Pytest suites pass across `test_edge_voice.py` (5/5) and `test_voice_streaming.py` (6/6). ADR-022 and feature guide documented.
 
 ---
 
-### [Completed] Milestone 101: Zero-Trust Micro-Enclave Encryption & Hardware KMS Remote Attestation (v0.86.0)
+### [Archived / Purged] Milestone 101: Zero-Trust Micro-Enclave Encryption & Hardware KMS Remote Attestation (v0.86.0)
+
+> *Archived Historical Entry:* This enclave/attestation subsystem and `/v1/admin/edge/attestation/*` / `edge/unseal` APIs were removed during the Zero-Toy Grounding Audit.
 
 **Objective:** Implement hardware-rooted confidential computing (Intel SGX, AMD SEV, AWS Nitro Enclaves, Apple Secure Enclave, TPM 2.0), AES-256-GCM memory sealing, and cryptographic remote attestation to guarantee physical device theft resistance and tamper-proof multi-tenant edge execution.
 
@@ -1680,7 +1685,9 @@
 
 ---
 
-### [Completed] Milestone 102: Autonomous Edge Fleet Swarm Mesh & P2P Gossip Replication (v0.87.0)
+### [Archived / Purged] Milestone 102: Autonomous Edge Fleet Swarm Mesh & P2P Gossip Replication (v0.87.0)
+
+> *Archived Historical Entry:* This SWIM gossip / swarm mesh subsystem and `/v1/admin/swarm/*` router were removed during the Zero-Toy Grounding Audit.
 
 **Phase M Closing Milestone:** Global Distributed Sovereign Edge & Multi-Cloud Resiliency (100% Completed)  
 **Status:** **Completed** (10/10 Pytest tests passed, 100% Hexagonal boundaries verified, 0 Zero-Toy violations)  
@@ -1754,17 +1761,16 @@
 
 ### [Completed] Milestone 106: Studio Tool Surface Cockpit & MCP Interactive Playbuilder (v0.91.0)
 
-**Status:** **Completed** (`McpPanel.tsx` in `Prateek_website`, 1-click snippets, live tool registry, and interactive test probe verified across 6/6 Vitest tests)  
-**Objective:** Productize the MCP tool surface and autonomous ReAct engine into dedicated, high-aesthetic operator interfaces in the SaaS App Studio (`/rag/app`) and Admin Dashboard (`/mcp`).
+**Status:** **Completed (Backend & Admin MCP)** (Backend `/v1/mcp/*` endpoints and standalone `@prat3010/retriever-mcp` server verified; `/rag/app` mounts `IntegrationsPanel.tsx` & `GatewayPanel.tsx` among its 13 core tabs)  
+**Objective:** Productize the MCP tool surface and autonomous ReAct engine into operator interfaces and developer API snippets.
 
 **Target Deliverables:**
-- **SaaS Studio Tool Surface Tab (`ToolsPanel.tsx` in `Prateek_website/src/components/rag/`)**:
-  - Live 20-battery tool status pills with active latency benchmarks and capability tags.
-  - Granular per-tool tenant toggle matrix (Enable/Disable specific batteries per client API key).
-  - Interactive ReAct Trace Inspector: Expandable step-by-step visual cards (`Thought` $\to$ `Tool: retriever_search` $\to$ `Observation` $\to$ `Tool: retriever_python` $\to$ `Final Synthesis`).
-  - 1-Click Universal MCP Setup Modal: Pre-configured JSON snippet generators for Claude Desktop, Cursor, and VS Code with 1-click clipboard copy.
-  - Live Economic Efficiency Gauge: `@number-flow/react` animated counter tracking token savings and mid-tier vs frontier model distribution.
-- **Admin Dashboard Global Tool Center (`retriever/apps/web` at `/mcp`)**: Fleet-wide MCP active session monitor, tool call frequency heatmap, error rate breakdown, and latency waterfall.
+- **API & Integration Surfaces (`Prateek_website/src/components/rag/`)**:
+  - `IntegrationsPanel.tsx`, `GatewayPanel.tsx`, and `DeveloperApiSection.tsx` for tenant config, MCP snippets, and economic gateway metrics (`ToolsPanel`/`McpPanel` standalone tabs are not mounted separately in `/rag/app`).
+  - Interactive ReAct Trace Inspector inside `ChatPanel.tsx`.
+  - 1-Click Universal MCP Setup snippets for Claude Desktop, Cursor, and VS Code.
+  - Live Economic Efficiency Gauge (`GatewayPanel.tsx`): `@number-flow/react` animated counter tracking token savings and mid-tier vs frontier model distribution.
+- **Admin Dashboard & MCP Package (`packages/retriever-mcp`)**: Standalone stdio MCP server and backend MCP telemetry/test-tool endpoints.
 - **Design System 2.0 Parity & Verification**: Full Azure (print graphic novel) and Noir (cyber-monospace) styling, `<MagneticButton>`, `<TiltCard>`, `<Portal>` modal safety, and 100% Vitest coverage.
 
 ### Milestone 107: Zero-Toy Invariant Enforcement & Fail-Fast Hardening across All Subsystems
@@ -1795,7 +1801,7 @@
 
 ### [Completed] Milestone 108: Cognitive Agent Memory Consolidation & Long-Horizon Experience Distillation (v0.92.0)
 
-**Status:** **Completed** (`memory.py`, `engine.py`, `POST /v1/tenants/{tenantId}/agentic/memory/consolidate`, `POST /v1/tenants/{tenantId}/agentic/memory/guidance`, `apps/api/tests/test_memory.py` 8/8 Pytest tests passed, `MemoryPanel.tsx` in `Prateek_website` verified with 5/5 Vitest tests)  
+**Status:** **Completed (Backend Battery #21 & SDKs)** (`memory.py`, `engine.py`, `/v1/tenants/{tenantId}/memory/*`, `apps/api/tests/test_memory.py` 8/8 Pytest tests passed; standalone `MemoryPanel.tsx` in `/rag/app` remains planned)  
 **Objective:** Eliminate amnestic re-exploration and repetitive tool errors across multi-turn autonomous ReAct agent sessions by consolidating execution traces into mathematically decaying episodic/procedural memory nodes that actively guide future sessions.
 
 **Completed Deliverables:**
@@ -1810,23 +1816,21 @@
   - Pre-loop experience guidance injection querying cognitive memory with candidate prompt.
   - Post-loop automated consolidation persisting distilled insight and tool sequences into tenant memory.
 - **FastAPI Endpoints (`src/routers/memory.py`)**:
-  - `GET /v1/tenants/{tenantId}/agentic/memory/stats`
-  - `GET /v1/tenants/{tenantId}/agentic/memory/nodes`
-  - `POST /v1/tenants/{tenantId}/agentic/memory/guidance`
-  - `POST /v1/tenants/{tenantId}/agentic/memory/consolidate`
-  - `DELETE /v1/tenants/{tenantId}/agentic/memory/nodes/{nodeId}`
-  - `POST /v1/tenants/{tenantId}/agentic/memory/prune`
-- **Frontend SaaS App Studio Integration (`Prateek_website`)**:
-  - `MemoryPanel.tsx` & `MemoryPanel.module.css` mounted in `/rag/app`.
-  - 4-stat metrics grid, Experience Distillation Simulator, and Consolidated Memory Explorer cards with `<TiltCard>` and `<MagneticButton>`.
+  - `GET /v1/tenants/{tenantId}/memory/stats`
+  - `GET /v1/tenants/{tenantId}/memory/nodes`
+  - `POST /v1/tenants/{tenantId}/memory/guidance`
+  - `POST /v1/tenants/{tenantId}/memory/consolidate`
+  - `DELETE /v1/tenants/{tenantId}/memory/nodes/{nodeId}`
+  - `POST /v1/tenants/{tenantId}/memory/prune`
+- **Client SDK Integration**: Exposed via `@prat3010/retriever-client` and `retriever-python` (Admin cognitive lab UI in `apps/web/src/components/tenant-cognitive-lab.tsx`; standalone `MemoryPanel.tsx` in `/rag/app` remains planned).
 - **Automated Verification**:
-  - 8/8 Pytest tests in `test_memory.py`, 30/30 suite tests passing, 5/5 Vitest tests in `MemoryPanel.test.tsx`, ADR-0027 documented.
+  - 8/8 Pytest tests in `test_memory.py` + PostgreSQL RLS persistence tests in `test_cognitive_memory_persistence.py`, ADR-0027 documented.
 
 ---
 
 ### [Completed] Milestone 109: Multi-Agent Swarm Quorum & Dynamic Debate Consensus Engine (v0.93.0)
 
-**Objective:** Implement Platform Battery #26: Multi-Agent Swarm Quorum & Dynamic Debate Consensus Engine, orchestrating specialized agent topologies (Planner, Forensic Auditor, Code Synthesizer, Skeptic/Critic) over a directed debate DAG, multi-round dialectic cross-examinations, weighted quorum voting, and automatic hallucination pruning.
+**Objective:** Implement Platform Battery #22: Multi-Agent Swarm Quorum & Dynamic Debate Consensus Engine, orchestrating specialized agent topologies (Planner, Forensic Auditor, Code Synthesizer, Skeptic/Critic) over a directed debate DAG, multi-round dialectic cross-examinations, weighted quorum voting, and automatic hallucination pruning.
 
 **Deliverables:**
 - **Hexagonal Domain Abstractions (`src/domain/abstractions/agent_swarm.py`)**:
@@ -1843,11 +1847,9 @@
   - `POST /v1/tenants/{tenantId}/agentic/swarm/debate/stream`: Real-time SSE streaming.
   - `GET /v1/tenants/{tenantId}/agentic/swarm/roles`: Lists registered role profiles.
   - `GET /v1/tenants/{tenantId}/agentic/swarm/stats`: Operational telemetry.
-- **Frontend SaaS Studio Integration (`Prateek_website`)**:
-  - `SwarmPanel.tsx` & `SwarmPanel.module.css` mounted in `/rag/app`.
-  - 4-stat metrics grid (`@number-flow/react`), persona cards, dialectic debate timeline, and hallucination pruning ledger.
+- **Client SDK Integration**: Exposed via `@prat3010/retriever-client` and `retriever-python` (dedicated `SwarmPanel.tsx` in `/rag/app` remains planned).
 - **Automated Verification**:
-  - 7/7 Pytest tests in `test_swarm_quorum.py`, 7/7 Vitest tests in `SwarmPanel.test.tsx`, ADR-0028 documented.
+  - 7/7 Pytest tests in `test_swarm_quorum.py` + dynamic debate tests in `test_swarm_dynamic_debate.py`, ADR-0028 documented.
 
 ---
 
@@ -1890,8 +1892,8 @@
   - Slack Connector synchronizing conversations and threaded discussions with user handles, formatted timestamps, and `ts` watermark cursors.
 - **Custom Ingestion Pipeline SDK (`apps/api/src/domain/abstractions/connector.py`, `registry.py`)**:
   - Standardized `BaseConnector` lifecycle, `BaseDocumentParser`, `@register_connector` decorator, and `GET /v1/admin/connectors/manifests` catalog endpoint.
-- **Platform Battery #27 Registration (`apps/api/src/domain/batteries/battery_service.py`)**:
-  - Registered `cdc_community_connectors` under `SYSTEM_EXTENSIBILITY` (27 platform batteries active).
+- **Platform Battery #23 Registration (`apps/api/src/domain/batteries/battery_service.py`)**:
+  - Registered `cdc_community_connectors` under `SYSTEM_EXTENSIBILITY`.
 - **Client SDKs Updated**:
   - Added connector management methods to `@prat3010/retriever-client` and `retriever-python`.
 
@@ -1916,40 +1918,45 @@
   - `GET /v1/admin/operator/clusters`: List all managed custom resources across namespaces.
   - `POST /v1/admin/operator/reconcile`: Trigger programmatic reconciliation cycle.
   - `POST /v1/admin/operator/clusters/{cluster_name}/backup`: Dispatch on-demand database & vector backup jobs.
-- **Platform Battery #28 Registration (`apps/api/src/domain/batteries/battery_service.py`)**:
-  - Registered `kubernetes_native_operator` under `SYSTEM_EXTENSIBILITY` (now 28 platform batteries).
+- **Platform Battery #24 Registration (`apps/api/src/domain/batteries/battery_service.py`)**:
+  - Registered `kubernetes_native_operator` under `SYSTEM_EXTENSIBILITY`.
 
 ### Milestone 113: Multimodal Vision GraphRAG & Schematic Ingestion (v1.3.0-alpha1) — **Completed**
 - **Schematic Vision Extraction**: Layout-aware architectural diagram parser extracting components, connector arrows, and normalized bounding boxes.
 - **Cross-Modal Graph Construction**: Interleaved multimodal GraphRAG connecting visual entities with text passages in dual PostgreSQL recursive CTE and Neo4j formats.
-- **Platform Battery #29 Registration**: Added `multimodal_vision_graphrag` under `COMPUTATION_GRAPH` (29 active platform batteries).
+- **Platform Battery #25 Registration**: Added `multimodal_vision_graphrag` under `COMPUTATION_GRAPH`.
 
 ### Milestone 114: Real-time Audio Streaming & Low-Latency Full-Duplex WebRTC Voice Agent (v1.4.0-alpha1) — **Completed**
 - **Full-Duplex Audio WebSocket Streaming**: Low-latency PCM16 audio streaming with server-side VAD turn endpointing.
 - **Conversational Barge-In Cancellation**: Real-time interruptibility canceling ongoing TTS stream upon user speech detection.
 - **Genuine Web Audio Spectrum**: Zero-mock client-side frequency spectrum analyzer visualizing voice waves.
 
-### Milestone 115: Distributed Model Context Protocol (MCP) Mesh & Agent Federation (v1.5.0-alpha1) — **Completed**
+### Milestone 115: Distributed Model Context Protocol (MCP) Mesh & Agent Federation (v1.5.0-alpha1) — **Archived / Purged**
+
+> *Archived Historical Entry:* Removed during the Zero-Toy Grounding Audit (`distributed_mcp_mesh` retired from `BatteryService`).
 - **Decentralized P2P MCP Mesh Topology**: Inter-cluster tool advertising, latency-weighted peer routing, and 120s heartbeat leases.
 - **Cryptographic Trust Envelopes**: HMAC-SHA256 authenticated RPC requests with 60-second sliding-window nonce replay protection.
 - **Federated ReAct Agent Delegation**: Cross-cluster agent task delegation with circular recursion loop breaker.
-- **Platform Battery #30 Registration**: Added `distributed_mcp_mesh` under `SYSTEM_EXTENSIBILITY` (30 active platform batteries).
+- **Historical Battery Registration**: Previously `distributed_mcp_mesh` (removed from the active 33-battery catalog).
 
-### Milestone 116: Autonomous Mesh Dynamic Load-Balancing & Ephemeral Enclave Auto-Scaling (v1.6.0-alpha1) — **Completed**
+### Milestone 116: Autonomous Mesh Dynamic Load-Balancing & Ephemeral Enclave Auto-Scaling (v1.6.0-alpha1) — **Archived / Purged**
+
+> *Archived Historical Entry:* Removed during the Zero-Toy Grounding Audit (`mesh_load_balancer` retired from `BatteryService`).
 - **Power-of-Two-Choices (P2C) Algorithm**: Random 2-candidate node sampling minimizing composite load score ($\text{EWMA} \times (1 + \text{queue}) \times (1 + \text{slot\_utilization})$).
 - **EWMA Latency Decay ($\alpha = 0.2$)**: Smooth execution duration tracking adapting to observed cluster performance.
 - **Autonomous Scale-to-Zero Enclave Provisioning**: `SovereignEnclaveProvisionerAdapter` dynamically spinning up edge enclaves under burst load and reaping idle enclaves after 300s.
 - **Circuit-Breaker Load-Shedding**: 95% slot saturation ceiling returning HTTP 429 to protect cluster stability.
-- **Platform Battery #31 Registration**: Added `mesh_load_balancer` under `SYSTEM_EXTENSIBILITY` (31 active platform batteries).
+- **Historical Battery Registration**: Previously `mesh_load_balancer` (removed from the active 33-battery catalog).
 
-### Milestone 117: Decentralized Multi-Tenant Vector Sharding & Distributed Raft Consensus (v1.7.0-alpha1) — **Completed**
+### Milestone 117: Decentralized Multi-Tenant Vector Sharding & Distributed Raft Consensus (v1.7.0-alpha1) — **Archived / Purged**
+
+> *Archived Historical Entry:* Removed during the Zero-Toy Grounding Audit (`vector_raft_sharding` and `/v1/shards/*` retired).
 - **Consistent Virtual-Node Hash Ring**: 32-bit FNV-1a hash ring with 64 virtual nodes per shard on a $[0, 2^{32}-1]$ integer circle with $O(\log N)$ binary search lookup.
 - **Distributed Raft Consensus State Machine**: Full Raft election lifecycle (Follower $\rightarrow$ Candidate $\rightarrow$ Leader), term monotonicity, majority voting ($\lfloor N/2 \rfloor + 1$), AppendEntries log replication, and write-quorum validation.
 - **Scatter-Gather Parallel Vector Retrieval**: Parallel multi-shard querying with local cosine similarity filtering and Reciprocal Rank Fusion (RRF, $k=60$) rank merging.
 - **Online 2-Phase Shard Rebalancing**: Zero-downtime 2-phase migration (`PREPARING` $\rightarrow$ delta sync $\rightarrow$ `SYNCHRONIZING` $\rightarrow$ cutover) for elastic scale-out and scale-in.
-- **FastAPI Endpoints & SDK Parity**: Mounted `/v1/shards/*` and extended `@prat3010/retriever-client` and `retriever-python`.
-- **SaaS Studio Cockpit**: Dedicated 4-subview control panel in `src/components/rag/VectorShardingPanel.tsx` under Design System 2.0.
-- **Platform Battery #32 Registration**: Added `vector_raft_sharding` under `EDGE_DISTRIBUTION` (32 active platform batteries).
+- **Historical FastAPI & UI Notes**: `/v1/shards/*` and the planned `VectorShardingPanel` were removed during the Zero-Toy Grounding Audit.
+- **Historical Battery Registration**: Previously `vector_raft_sharding` (removed from the active 33-battery catalog).
 
 ### Milestone 118: Zero-Knowledge Proof (ZKP) Vector Attestation & Verifiable Grounding (v1.8.0-alpha1) — **Completed**
 - **Deterministic Binary Merkle Trees**: In-process cryptographic DAG construction over document chunks with SHA-256 leaf commitments ($h_i = \text{SHA256}(\text{tenant} \mathbin{\Vert} \text{doc} \mathbin{\Vert} i \mathbin{\Vert} \text{chunk\_sha256})$), canonical odd-leaf padding, and immutable Merkle root calculation.
@@ -1957,18 +1964,18 @@
 - **Ed25519 Grounding Certificates**: Curve25519 digital signature envelope binding query text, response hash, cited chunk commitments, cosine similarity lower bounds, and root hash into verifiable attestation tokens.
 - **Public Zero-Knowledge Verification**: Mounted unauthenticated public endpoint `POST /v1/zkp/verify` allowing downstream clients and compliance auditors to verify grounding validity without sharing private corpora.
 - **FastAPI Endpoints & SDK Parity**: Mounted `/v1/zkp/health`, `/v1/tenants/{tenantId}/zkp/merkle-root/{documentId}`, `/v1/tenants/{tenantId}/zkp/proof/chunk/{chunkId}`, `/v1/tenants/{tenantId}/zkp/attest`, and `/v1/tenants/{tenantId}/zkp/certificates`. Decoupled client SDKs updated in `@prat3010/retriever-client` and `retriever-python`.
-- **SaaS Studio Cockpit**: Dedicated 3-subview control panel in `src/components/rag/ZkpAttestationPanel.tsx` in `/rag/app` under Design System 2.0 (Merkle Tree Explorer, Live Zero-Knowledge Verifier, Compliance Audit Ledger).
-- **Platform Battery #33 Registration**: Added `zkp_vector_attestation` under `SAFETY_DEFENSE` (33 active platform batteries).
+- **SaaS Studio Integration**: Backend APIs (`/v1/zkp/*`) and SDK methods are live; a dedicated `ZkpAttestationPanel` tab in `Prateek_website` `/rag/app` remains planned.
+- **Platform Battery #26 Registration**: Cataloged `zkp_vector_attestation` under `SAFETY_DEFENSE`.
 
 ### Milestone 119: Enterprise Identity Federation (SAML 2.0 / SCIM 2.0 Directory Sync) & RB-VAC (v1.9.0-alpha1) — **Completed**
 - **Hexagonal Domain Abstractions (`identity_federation.py`)**: Pure Python domain models (`SamlIdpConfig`, `SamlAssertionPayload`, `ScimUser`, `ScimGroup`, `ScimListResponse`, `AccessControlContext`, `RbVacCandidateChunk`, `RbVacPrunedTelemetry`, `RbVacSimulationResult`) and port protocol `IdentityFederationPort` with zero external vendor SDK or database imports.
-- **SAML 2.0 Identity Provider Federation Engine**: Standard XML digital signature validation (SHA-256 with canonicalization), SP Entity ID mapping, ACS assertion parsing, monotonic assertion ID replay suppression, and dynamic SP metadata generator (`GET /v1/tenants/{tenantId}/identity/saml/metadata.xml`).
+- **SAML 2.0 Identity Provider Federation Engine**: Standard XML digital signature validation (SHA-256 with canonicalization), SP Entity ID mapping, ACS assertion parsing, monotonic assertion ID replay suppression, and dynamic SP metadata generator (`GET /v1/tenants/{tenantId}/identity/saml/metadata`).
 - **RFC 7643 / 7644 SCIM 2.0 Directory Engine**: Full lifecycle directory synchronization for enterprise IdPs (Okta, Azure AD / Microsoft Entra ID, PingFederate) supporting bearer token authorization, User & Group schema parsing, complex filter expressions (`userName eq "..."`), RFC 7644 JSON-PATCH operations (`add`, `remove`, `replace`), and stateful de-provisioning.
 - **Role-Based Vector Access Control (RB-VAC)**: Sub-millisecond pre-retrieval mathematical set intersection ($C_{\text{chunk}} \cap G_{\text{user}} \neq \emptyset$) executed prior to LLM synthesis, pruning unauthorized vector chunks while emitting verifiable audit telemetry (`RbVacPrunedTelemetry`).
-- **FastAPI REST Endpoints**: Mounted 18 REST routes across SAML configuration, metadata, ACS validation, SCIM Users & Groups, ServiceProviderConfig, and RB-VAC simulation (`POST /v1/tenants/{tenantId}/identity/rbvac/simulate`).
+- **FastAPI REST Endpoints**: Mounted 19 REST routes across SAML configuration, metadata, ACS validation, SCIM Users & Groups, ServiceProviderConfig, and RB-VAC simulation (`POST /v1/tenants/{tenantId}/identity/rbvac/simulate`).
 - **Decoupled API Client SDKs Extended**: Added SAML, SCIM, and RB-VAC client methods to `@prat3010/retriever-client` (TypeScript) and `retriever-python` (Python).
-- **Platform Battery #34 Registration**: Cataloged `enterprise_identity_federation` in `BatteryService` under `SAFETY_DEFENSE` (now 34 active platform batteries).
-- **Control Plane Studio Cockpit**: Dedicated 3-subview cockpit in `src/components/rag/IdentityFederationPanel.tsx` in `/rag/app` under Design System 2.0 (SAML 2.0 SSO, SCIM 2.0 Directory Sync, RB-VAC Simulator).
+- **Platform Battery #27 Registration**: Cataloged `enterprise_identity_federation` in `BatteryService` under `SAFETY_DEFENSE`.
+- **Control Plane Studio Integration**: Backend SAML/SCIM/RB-VAC APIs and Admin Studio (`tenant-compliance.tsx`) governance are live; a dedicated `IdentityFederationPanel` tab in `/rag/app` remains planned.
 
 ### Milestone 120: Automated Continuous DPO / ORPO Model Fine-Tuning Pipeline (v1.9.0-alpha2) — **Completed**
 - **Hexagonal Domain Abstractions (`dpo_orpo_tuning.py`)**: Pure Python domain models (`PreferencePair`, `TuningHyperparameters`, `TuningLossStep`, `EvaluationGateResult`, `ContinuousTuningConfig`, `TuningJob`, `TuningMathSimulationResult`, `TuningObjective`, `TuningJobStatus`) and port protocol `ContinuousTuningPort` with strictly zero framework imports.
@@ -1978,8 +1985,8 @@
 - **LoRA Adapter Governance & Atomic Rollback**: Multi-tenant PEFT LoRA adapter versioning with zero-downtime hot promotion and 1-click atomic rollback to prior stable checkpoints.
 - **FastAPI REST Endpoints**: Mounted 12 REST endpoints across tuning config, preference buffer, job lifecycle, adapter promotion, rollback, and mathematical simulation (`POST /v1/tuning/math/simulate`).
 - **Decoupled API Client SDKs Extended**: Added full tuning config, pair harvesting, job trigger, adapter rollback, and math simulation parity to `@prat3010/retriever-client` (npm) and `retriever-python` (PyPI).
-- **Platform Battery #35 Registration**: Cataloged `continuous_preference_tuning` in `BatteryService` under `ML_INTELLIGENCE` (35 active platform batteries).
-- **Control Plane Studio Cockpit**: Dedicated 4-subview cockpit in `src/components/rag/ContinuousTuningPanel.tsx` in `/rag/app` under Design System 2.0 (Preference Dataset Curator, Continuous Training Jobs, Adapter Governance, DPO/ORPO Math Simulator).
+- **Platform Battery #28 Registration**: Cataloged `continuous_preference_tuning` in `BatteryService` under `ML_INTELLIGENCE`.
+- **Control Plane Studio Integration**: Backend tuning APIs and Admin Studio (`tenant-lora.tsx`) LoRA governance are live; a dedicated `ContinuousTuningPanel` tab in `/rag/app` remains planned.
 
 ---
 

@@ -19,7 +19,7 @@ However, traditional enterprise voice solutions suffer from four fatal architect
 3. **Bandwidth & Half-Duplex Clashing:** REST-based audio uploads force half-duplex walkie-talkie behavior. Users cannot naturally interrupt the assistant, and packet loss on cellular connections corrupts audio buffers.
 4. **Excessive Usage Billing:** Commercial third-party voice APIs charge steep per-minute or per-token fees ($0.06–$0.24 per minute of audio), multiplying operational costs for high-volume tenants.
 
-To solve this, Retriever required **Platform Battery #20: Sovereign Edge Voice & Local Whisper / WebRTC Speech Synthesis** (Milestone 100, `v0.85.0`).
+To solve this, Retriever required **Platform Battery #18: Sovereign Edge Voice & Local Whisper / WebRTC Speech Synthesis** (Milestone 100, `v0.85.0`).
 
 The platform required:
 - Full-duplex WebRTC peer sessions with SDP offer/answer signaling and trickle ICE candidate aggregation.
@@ -36,7 +36,7 @@ The platform required:
 - **Sub-250ms TTFAB Latency Target:** Time-to-First-Audio-Byte must remain under 250 milliseconds to enable fluid, natural human-agent conversation.
 - **Hexagonal Boundary Purity:** All voice entities (`VoiceSession`, `VoiceTurn`, `TranscriptionResult`, `SynthesizedAudioChunk`) and abstract protocols (`VoiceTranscriptionProtocol`, `SpeechSynthesisProtocol`, `WebRtcSignalingProtocol`) must reside strictly in `src/domain/abstractions/voice.py`, completely uncoupled from WebRTC C-bindings, PyAudio, or FastAPI routers.
 - **Robust Endpointing via Signal Processing:** Real-time VAD must determine accurate speech boundaries using lightweight mathematical audio energy metrics ($E_\text{RMS}$, ZCR) without requiring heavyweight neural networks on every audio packet.
-- **Full Operational Observability:** Provide complete telemetry (active sessions, audio frames processed, average turn turnaround, VAD events) across both the Retriever Admin Dashboard (`/voice`) and tenant SaaS App Studio (`/rag/app` -> Sovereign Edge Voice tab).
+- **Full Operational Observability:** Provide complete telemetry (active sessions, audio frames processed, average turn turnaround, VAD events) in the Retriever Admin Dashboard (`/voice`, `apps/web/src/app/(dashboard)/voice/page.tsx`) and tenant voice APIs (`/v1/tenants/{tenantId}/voice/*`; a dedicated `VoiceStudioPanel` tab in `Prateek_website` `/rag/app` remains planned).
 
 ---
 
@@ -61,7 +61,7 @@ The platform required:
 
 ## 4. Architectural Decision
 
-We decided to implement **Platform Battery #20 (`sovereign_edge_voice`)** under `src/domain/voice/` and `src/adapters/voice/`.
+We decided to implement **Platform Battery #18 (`sovereign_edge_voice`)** under `src/domain/voice/` and `src/adapters/voice/`.
 
 ### 4.1 Digital Signal Processing (DSP) & Voice Activity Detection (VAD)
 The `WhisperTranscriptionAdapter` analyzes 16kHz PCM16 audio frames using two lightweight mathematical metrics:
@@ -123,7 +123,7 @@ When releasing Retriever as a sovereign open-source voice platform, the deployme
 - **Absolute Sovereign Privacy:** Zero audio packets escape to external cloud providers.
 - **Sub-250ms Conversational Latency:** Natural dialogue flow without awkward cloud pauses.
 - **Zero Incremental API Costs:** No third-party billing per minute of audio.
-- **Rigorous Verification:** 10/10 backend tests (Pytest), 5/5 architecture tests, and 7/7 frontend Vitest tests pass with 100% success.
+- **Rigorous Verification:** Backend voice Pytest suites pass across `test_edge_voice.py` (5/5) and `test_voice_streaming.py` (6/6), alongside architecture boundary tests and SDK streaming support.
 - **Unified Operational Control:** Operators and tenants have immediate visibility into voice metrics and real-time audio waveforms.
 
 ### Negative / Trade-offs

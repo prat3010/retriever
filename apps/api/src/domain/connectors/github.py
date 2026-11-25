@@ -4,8 +4,6 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
-import httpx
-
 from src.domain.abstractions.connector import (
     BaseConnector,
     ConnectorConfig,
@@ -13,6 +11,7 @@ from src.domain.abstractions.connector import (
     ConnectorSyncState,
     DiscoveredDocument,
 )
+from src.domain.abstractions.io_ports import create_http_client
 
 logger = logging.getLogger(__name__)
 
@@ -65,7 +64,7 @@ class GitHubConnector(BaseConnector):
             return False
 
         try:
-            async with httpx.AsyncClient(timeout=8.0) as client:
+            async with create_http_client(timeout=8.0) as client:
                 res = await client.get(
                     f"{self.GITHUB_API_BASE}/repos/{repo}",
                     headers=self._get_headers(config),
@@ -172,7 +171,7 @@ class GitHubConnector(BaseConnector):
 
         # Live GitHub REST API extraction
         headers = self._get_headers(config)
-        async with httpx.AsyncClient(timeout=15.0) as client:
+        async with create_http_client(timeout=15.0) as client:
             if "issues" in sync_targets:
                 params = {
                     "state": "all",

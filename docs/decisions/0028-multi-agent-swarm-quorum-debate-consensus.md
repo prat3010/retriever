@@ -15,7 +15,7 @@ Single-agent reasoning engines (even multi-turn ReAct loops) suffer from inheren
 2. **Ungrounded Hallucinations:** Claims made without verified evidentiary backing can slip through unstructured conversations.
 3. **Absence of Weighted Quorum Consensus:** Competing candidate solutions lack formal mathematical consensus mechanics to resolve disputes with role-calibrated authority.
 
-To resolve these limitations, Retriever introduced **Platform Battery #26: Multi-Agent Swarm Quorum & Dynamic Debate Consensus Engine** (`v0.93.0`, Milestone 109).
+To resolve these limitations, Retriever introduced **Platform Battery #22: Multi-Agent Swarm Quorum & Dynamic Debate Consensus Engine** (`v0.93.0`, Milestone 109).
 
 ---
 
@@ -27,7 +27,7 @@ To resolve these limitations, Retriever introduced **Platform Battery #26: Multi
   $$V(A_k) = \frac{\sum_{i \in \text{Agents}} w_i \cdot c_{i,k} \cdot \mathbf{1}(\text{agree})}{\sum_{i \in \text{Agents}} w_i}$$
   where role weights reflect specialized authority (Forensic Auditor $w=1.4$, Adversarial Skeptic $w=1.3$, Code Synthesizer $w=1.2$, Strategic Planner $w=1.1$).
 - **Automated Hallucination Pruning:** Any claim failing factual verification during the Forensic Auditor's cross-examination is quarantined from the final ballot and archived into `hallucinations_pruned`.
-- **Pre-Loop Memory Priming & Post-Loop Trace Consolidation:** Dialectic debates consult Battery #25's `CognitiveMemoryEngine` to ingest relevant episodic guidance in Round 1, and automatically consolidate winning consensus traces upon reaching quorum.
+- **Pre-Loop Memory Priming & Post-Loop Trace Consolidation:** Dialectic debates consult Battery #21's `CognitiveMemoryEngine` to ingest relevant episodic guidance in Round 1, and automatically consolidate winning consensus traces upon reaching quorum.
 
 ---
 
@@ -42,4 +42,4 @@ Implemented `MultiAgentSwarmQuorumEngine` in `apps/api/src/domain/agentic/swarm/
 ### Positive Consequences
 - **Eliminates Confirmation Bias:** High-stakes tasks are thoroughly cross-examined from structural, evidentiary, algorithmic, and adversarial angles.
 - **Formal Quorum Verification:** Eliminates arbitrary tie-breaking; only candidate resolutions reaching the $\tau_{\text{quorum}}$ threshold are endorsed.
-- **Full Observability:** Live turn-by-turn SSE streaming powers the SaaS Studio `SwarmPanel.tsx` cockpit in `Prateek_website`.
+- **Full Observability:** Live turn-by-turn SSE streaming powers TypeScript/Python SDK clients and backend observability (dedicated `SwarmPanel` UI tab in `Prateek_website` `/rag/app` remains planned).

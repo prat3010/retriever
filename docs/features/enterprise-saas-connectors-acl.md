@@ -1,7 +1,7 @@
-# Turn-Key Enterprise SaaS Connectors & Document-Level ACL Inheritance (Platform Battery #39)
+# Turn-Key Enterprise SaaS Connectors & Document-Level ACL Inheritance (Platform Battery #31)
 
 ## 1. Overview
-The **Turn-Key Enterprise SaaS Connectors with Document-Level ACL Inheritance (Battery #39)** equips the Retriever engine with native, sovereign crawlers and synchronizers for ubiquitous enterprise productivity and knowledge suites:
+The **Turn-Key Enterprise SaaS Connectors with Document-Level ACL Inheritance (Battery #31)** equips the Retriever engine with native, sovereign crawlers and synchronizers for ubiquitous enterprise productivity and knowledge suites:
 1. **Google Workspace (Drive & Docs):** Recursive folder crawlers, OAuth 2.0 PKCE / Service Account JWT authorization, and Google Docs export conversion.
 2. **Notion Enterprise Workspace:** Recursive child page block extractors, rich table block (`table`, `table_row`) rendering to Markdown AST, and incremental `last_edited_time` cursor synchronization.
 3. **Atlassian Confluence Cloud:** Spaces, pages, and attachment sync with CQL search filtering, XHTML storage format macro conversion (code blocks, callouts, tables, task lists), and space/page read restriction mapping.

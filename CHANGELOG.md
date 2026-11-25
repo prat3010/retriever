@@ -284,7 +284,7 @@ All notable changes to the Retriever RAG backend platform will be documented in 
 - **Comprehensive Pytest Suite** (`apps/api/tests/test_durable_workflow.py`):
   - 10 unit & integration tests verifying step memoization, retries, replay, idempotency, tenant RLS isolation, Battery No. 15, and REST endpoints.
 - **Comprehensive Documentation**:
-  - Detailed REST API specification (`docs/api/DURABLE_WORKFLOWS_REST_API.md`).
+  - Detailed REST API specification (`docs/api/durable_workflow.md`).
   - Feature architecture deep-dive (`docs/features/durable-asynchronous-execution.md`).
   - Operational runbook (`docs/runbooks/RUNBOOK_DURABLE_WORKFLOWS.md`).
   - Architecture Decision Record (`docs/decisions/017-durable-asynchronous-execution.md`).
@@ -310,7 +310,7 @@ All notable changes to the Retriever RAG backend platform will be documented in 
 - **Comprehensive Pytest Suite** (`tests/test_nemo_guardrails.py`):
   - 8 new tests verifying Colang parsing, fast-path injection rejection, competitor shielding, flow steering, factual grounding, tenant isolation, and Hexagonal boundaries (17 passing tests with updated `test_batteries.py` and `test_architecture.py`).
 - **Comprehensive Documentation**:
-  - Detailed REST API specification (`docs/api/GUARDRAILS_REST_API.md`).
+  - Detailed REST API specification (`docs/api/guardrails.md`).
   - Cognitive architecture deep-dive (`docs/features/nemo-conversational-guardrails.md`).
   - Operational runbook (`docs/runbooks/RUNBOOK_GUARDRAILS_OPS.md`).
   - Architecture Decision Record (`docs/decisions/016-nemo-conversational-guardrails.md`).
@@ -344,10 +344,10 @@ All notable changes to the Retriever RAG backend platform will be documented in 
   - **Dual Build Bridging**: Enhanced root build script with automated artifact bridging (`npm run build --workspace=retriever-web && (rm -rf .next && cp -R apps/web/.next .next 2>/dev/null || true)`), guaranteeing 100% build compatibility whether Vercel projects target monorepo root (`/`) or dashboard subfolder (`apps/web`).
   - **Strict JSX Entity Linting**: Fixed unescaped JSX quotes in `apps/web/src/components/grounding-diff.tsx` for zero-warning ESLint pass.
 
-- **Milestone 72: Interactive RLM Python REPL Sandbox Studio** (`apps/api/src/domain/rlm/engine.py`, `apps/api/src/routers/rlm.py`, `Prateek_website/src/components/rag/RlmStudioPanel.tsx`, `apps/api/tests/test_rlm_engine.py`, `Prateek_website/src/components/rag/__tests__/RlmStudioPanel.test.tsx`):
+- **Milestone 72: Interactive RLM Python REPL Sandbox Engine** (`apps/api/src/domain/rlm/engine.py`, `apps/api/src/routers/rlm.py`, `apps/api/tests/test_rlm_engine.py`):
   - **Multi-Turn Adaptive RLM Engine**: Extended `analyze_repl_loop()` with error recovery, self-correcting script execution over multi-document vaults, and structured per-turn AST trace reporting (`code`, `stdout`, `result`, `is_error`, `execution_time_ms`).
-  - **Design System 2.0 Studio Overhaul**: Completely overhauled `RlmStudioPanel.tsx` with zero hardcoded dark palette drift, dual-theme Azure/Noir contrast tokens, multi-turn tab viewer, copy actions, and telemetry pills.
-  - **Comprehensive Test Suite**: Added backend multi-turn tests in `test_rlm_engine.py` (533 unit tests passing in retriever) and Vitest suite in `RlmStudioPanel.test.tsx` (351 frontend unit tests passing).
+  - **RLM API Exposure**: Exposed `/v1/tenants/{tenantId}/rlm/analyze` for programmatic document traversal (Note: `Prateek_website` `/rag/app` mounts 13 core client tabs without a standalone `RlmStudioPanel.tsx`).
+  - **Test Suite**: Verified backend multi-turn tests in `apps/api/tests/test_rlm_engine.py`.
 - **Milestone 71: Corrective RAG (CRAG) & Agentic Reflection Loop Engine** (`apps/api/src/domain/retrieval/document_refiner.py`, `apps/api/src/domain/retrieval/corrective_retrieval_service.py`, `apps/api/src/adapters/cognitive/corrective_retrieval_adapter.py`, `apps/api/src/routers/chat.py`, `apps/api/tests/test_crag_reflection.py`):
   - **3-Branch CRAG State Machine**: Evaluates pre-generation candidate retrieval confidence, deterministic routing to `CORRECT` (fine-grained sentence-level document refinement), `AMBIGUOUS` (query reformulation + supplementary web search evidence fusion), or `INCORRECT` (suppression of ungrounded internal chunks + web search fallback).
   - **Pure Domain `DocumentRefiner`**: Decomposes retrieved multi-paragraph documents into atomic propositions, filtering out irrelevant boilerplate while preserving entity references and code blocks.
@@ -385,7 +385,7 @@ All notable changes to the Retriever RAG backend platform will be documented in 
 
 ### Fixed
 - **Multi-Strategy Supabase SSO JWT Validation Fix** (`apps/api/src/adapters/api/security.py`, `apps/api/src/config.py`): Added multi-tier token validation supporting symmetric `HS256` secrets (`SUPABASE_JWT_SECRET` / `SUPABASE_SERVICE_ROLE_KEY`), `RS256` JWKS RSA parsing, and automatic fallback verification via Supabase Auth REST API (`GET /auth/v1/user`), eliminating `401 SSO Token validation failed: Not an RSA key` exceptions for authenticated users.
-- **Guest Demo API Key & Security Context Caching Fix** (`apps/api/src/adapters/api/security.py`, `apps/api/src/adapters/database/inference_repository.py`, `src/components/rag/ChatPanel.tsx`): Seeded `ret_live_GuestAccessKey2026.ReadOnlyChat` guest API key into production database to eliminate 8s OIDC JWKS lookup timeouts, cached resolved `UserContext` on `request.state` to prevent duplicate DB key validations per request, fast-pathed `create_session` DB queries, and added `isStartingSession` loading indicator to the frontend Start Session button.
+- **Guest Demo API Key & Security Context Caching Fix** (`apps/api/src/adapters/api/security.py`, `apps/api/src/adapters/database/inference_repository.py`, `src/components/rag/ChatPanel.tsx`): Seeded `[REDACTED_GUEST_DEMO_KEY]` guest API key into production database (subsequently moved to server-side proxy in ADR 50) to eliminate 8s OIDC JWKS lookup timeouts, cached resolved `UserContext` on `request.state` to prevent duplicate DB key validations per request, fast-pathed `create_session` DB queries, and added `isStartingSession` loading indicator to the frontend Start Session button.
 - **SSE Streaming Uncaught Exception & Citation Buffering Fix** (`apps/api/src/routers/chat.py`, `src/adapters/cognitive/routing_provider.py`, `src/domain/inference/prompt_builder.py`): Wrapped stream loops in explicit `try...except Exception:` blocks emitting `event: "error"` SSE payloads, fixed inverted string comparison in citation buffering logic (`"source".startswith(...)`), hardened provider failover to catch all network/API exceptions, and added default system prompt fallback strings in `PromptBuilder`.
 - **Next.js 16 proxy migration** (`apps/web/src/proxy.ts`): renamed the `middleware` export to `proxy`, unblocking `next build` (Turbopack) which failed with "Proxy is missing expected function export name". Auth-guard behavior (cookie check + backend `/v1/admin/verify-key` validation with 5-min validated cookie cache) is unchanged.
 - **Vercel Monorepo Workspace Build Fix** (`package.json`, `vercel.json`): Fixed npm workspace target name in root `package.json` scripts (`--workspace=retriever-web` instead of `--workspace=apps/web`) and included `packages/*` in workspace definitions, resolving Vercel CLI `npm error No workspaces found` deployment failures.

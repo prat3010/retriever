@@ -102,7 +102,7 @@ When $s \to 1.0$ (short path length), the traffic pattern is flagged as an acute
   - `contamination`: 0.05
   - `entropy_threshold`: 0.82
 - **Latency Profile:** $\sim 4\text{ms}$ inference evaluation.
-- **Health Check Endpoint:** `GET /v1/telemetry/sentinel/status`
+- **Health Check Endpoint:** `GET /v1/admin/telemetry/anomalies`
 
 ---
 

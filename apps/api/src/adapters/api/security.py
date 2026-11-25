@@ -28,9 +28,15 @@ _UUID_RE = re.compile(
 api_key_header = APIKeyHeader(name="Authorization", auto_error=False)
 identity_provider = SqlIdentityProvider()
 
-# In-memory JWKS cache with TTL
+# In-memory JWKS cache with TTL and emergency kill-switch denylist (covers JWTs & API keys)
 _jwks_cache: dict[str, tuple[float, dict]] = {}
 _JWKS_CACHE_TTL_SECONDS = 3600.0
+_revoked_token_hashes: set[str] = set()
+
+
+def reset_revoked_tokens() -> None:
+    """Clear in-memory kill-switch revocations (used between test runs)."""
+    _revoked_token_hashes.clear()
 
 _SLUG_MAP: dict[str, str] = {
     "fin_audit": "b0d64742-d5e9-425f-a6ca-57eb003cf2be",
@@ -82,6 +88,13 @@ async def get_current_user(
     clean_token = token
     if token.lower().startswith("bearer "):
         clean_token = token[7:]
+
+    token_hash = hashlib.sha256(clean_token.encode("utf-8")).hexdigest()
+    if token_hash in _revoked_token_hashes:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Credential has been revoked due to a tenancy boundary violation.",
+        )
 
     # 1. Try validating as internal API key
     try:
@@ -326,14 +339,18 @@ async def verify_tenant_isolation(
 
     Triggers the Tenancy Breach Kill-Switch on mismatches.
     """
-    if not user_context.tenant_id or user_context.tenant_id == "*":
+    if user_context.tenant_id == "*" and "admin" in user_context.roles:
         return
 
     target_id = (
         _SLUG_MAP.get(tenantId, tenantId) if not _UUID_RE.match(tenantId) else tenantId
     )
 
-    if user_context.tenant_id != target_id:
+    if (
+        not user_context.tenant_id
+        or user_context.tenant_id == "*"
+        or user_context.tenant_id != target_id
+    ):
         log_payload = {
             "level": "FATAL",
             "incident": "CRITICAL_SECURITY_BREACH",
@@ -346,12 +363,13 @@ async def verify_tenant_isolation(
             extra={"security_incident": log_payload},
         )
 
-        # Invalidate key immediately if token is available
+        # Invalidate API key and/or JWT immediately if token is available
         if token:
             clean_token = token
             if token.lower().startswith("bearer "):
                 clean_token = token[7:]
             key_hash = hashlib.sha256(clean_token.encode("utf-8")).hexdigest()
+            _revoked_token_hashes.add(key_hash)
             await identity_provider.revoke_api_key_by_hash(key_hash)
 
         raise TenantIsolationViolationError(

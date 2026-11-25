@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue.svg)](pyproject.toml)
 [![PostgreSQL](https://img.shields.io/badge/postgresql-16%20%2B%20pgvector-336791.svg)](https://github.com/pgvector/pgvector)
-[![Tests](https://img.shields.io/badge/tests-passed%20%E2%9C%93-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/tests-passed%20%E2%9C%93-brightgreen.svg)](apps/api/tests/)
 [![Architecture](https://img.shields.io/badge/architecture-hexagonal-green.svg)](#-architecture)
 
 **A fast, local-first retrieval engine replacing the fragmented LangChain + Pinecone + LiteLLM stack.**  

@@ -1,10 +1,13 @@
 # 0030. Distributed Model Context Protocol (MCP) Mesh & Agent Federation
 
 Date: 2026-09-15  
-Status: Accepted  
+Status: Superseded (Purged from Runtime)  
 Deciders: Prateek Sharma, Platform Architecture Team  
 Milestone: Milestone 115 (`v1.5.0-alpha1`)  
-Platform Battery: #30 (`distributed_mcp_mesh`)
+Platform Battery: Previously #30 (`distributed_mcp_mesh` — removed from active 33-battery runtime)
+
+> [!WARNING] **Superseded ADR**
+> The `/v1/mesh/*` federation and micro-enclave endpoints described in this ADR were purged during runtime de-bloating. Retained solely for architectural history.
 
 ---
 

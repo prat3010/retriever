@@ -1,6 +1,6 @@
 # Enterprise Identity Federation & Role-Based Vector Access Control (RB-VAC)
 
-> **Platform Battery:** #34 (`enterprise_identity_federation`)  
+> **Platform Battery:** #27 (`enterprise_identity_federation`)  
 > **Category:** `SAFETY_DEFENSE`  
 > **Milestone:** M119 (`v1.9.0-alpha1`)  
 > **Health Check Endpoint:** `GET /v1/identity/health`  
@@ -15,12 +15,12 @@ The **Enterprise Identity Federation & RB-VAC** engine bridges corporate Identit
 ┌────────────────────────────────────────────────────────────────────────┐
 │                   ENTERPRISE IDENTITY & SSO (SAML 2.0)                 │
 │                                                                        │
-│   Okta / Entra ID ──► XML Assertion ──► /v1/identity/saml/acs ──► JIT  │
-│                       (X.509 Signed)    (Extract Badges)         Auth  │
+│   Okta / Entra ID ──► XML ──► /v1/tenants/{id}/identity/saml/acs ──► JIT │
+│                       (X.509)   (Extract Badges)                     Auth│
 ├────────────────────────────────────────────────────────────────────────┤
 │                 AUTOMATED DIRECTORY SYNC (SCIM 2.0 RFC 7644)           │
 │                                                                        │
-│   HR / IT Directory ──► REST Webhook ──► /v1/scim/v2/Users & /Groups   │
+│   HR / IT Directory ──► Webhook ──► /v1/scim/v2/tenants/{id}/Users     │
 │   (New Hire / Term)     (Bearer Auth)    (Instant Deprovisioning)      │
 ├────────────────────────────────────────────────────────────────────────┤
 │            ROLE-BASED VECTOR ACCESS CONTROL (RB-VAC) PRE-FILTERING     │
@@ -58,7 +58,7 @@ The **Enterprise Identity Federation & RB-VAC** engine bridges corporate Identit
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/v1/identity/health` | Battery #34 operational status probe |
+| `GET` | `/v1/identity/health` | Battery #27 operational status probe |
 | `POST` | `/v1/tenants/{id}/identity/saml/config` | Configure tenant SAML IdP metadata |
 | `GET` | `/v1/tenants/{id}/identity/saml/config` | Retrieve tenant SAML configuration |
 | `GET` | `/v1/tenants/{id}/identity/saml/metadata` | Export Service Provider SAML XML metadata |

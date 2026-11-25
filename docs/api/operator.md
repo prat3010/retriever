@@ -20,7 +20,7 @@ invariants:
 
 #api #operator #kubernetes #helm #crd #cloudnative #retriever
 
-> **Authoritative REST API specification for Kubernetes Operator controller status, CRD cluster reconciliation, declarative specification enforcement, and automated database/vector backup dispatches (Platform Battery #28).**
+> **Authoritative REST API specification for Kubernetes Operator controller status, CRD cluster reconciliation, declarative specification enforcement, and automated database/vector backup dispatches (Platform Battery #24).**
 
 ---
 
@@ -45,7 +45,7 @@ The Operator API allows platform administrators to programmatically observe and 
              │◄────────────────────────────────────────────────────────┤
              │    { "phase": "Running", "ready_replicas": 5 }          │
              │                                                         │
-             │ 3. POST /v1/admin/operator/clusters/prod/backup         │
+             │ 3. POST /v1/admin/operator/clusters/{cluster_name}/backup│
              ├────────────────────────────────────────────────────────►│ (Dispatch k8s Job)
              │◄────────────────────────────────────────────────────────┤
              │    { "status": "Accepted", "job_id": "job-backup-..." } │

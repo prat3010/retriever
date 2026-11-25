@@ -242,6 +242,25 @@ Returns updated `AgentExecutionResult` containing either the final completed syn
 
 ---
 
+### 2.6 Stream ReAct Agent Execution (SSE)
+- **HTTP Method:** `POST`
+- **Path:** `/v1/tenants/{tenantId}/agentic/stream`
+- **Authentication:** `X-Admin-Master-Key`
+- **Request Body (`ReActStreamRequest`):** `prompt` (required), `max_turns`, `timeout_seconds`, `allowed_tools`, `enable_dynamic_tool_subsetting`, `max_active_tools`, `max_observation_chars`.
+
+### 2.7 Classify Agent Task Complexity (Economic Tool Gateway)
+- **HTTP Method:** `POST`
+- **Path:** `/v1/tenants/{tenantId}/agentic/gateway/classify`
+- **Authentication:** `X-Admin-Master-Key`
+- **Request Body (`ClassifyComplexityRequest`):** `query` (required), `allowed_tools`.
+
+### 2.8 Inspect Agentic Economic Ledger
+- **HTTP Method:** `GET`
+- **Path:** `/v1/tenants/{tenantId}/agentic/gateway/ledger`
+- **Authentication:** `X-Admin-Master-Key`
+
+---
+
 ## 🔗 Related Architecture & Cross-References
 - [Cognitive Deep-Dive: LangGraph Orchestration](../cognitive/agentic_workflows_and_repl.md)
 - [Operational Runbook: LangGraph Agentic Engine](../runbooks/RUNBOOK_LANGGRAPH_AGENTIC_ORCHESTRATION.md)

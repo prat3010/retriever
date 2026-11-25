@@ -98,7 +98,7 @@ classDiagram
 Tests a user-provided LLM API key against the provider's upstream health API before saving.
 
 - **HTTP Method:** `POST`
-- **Path:** `/v1/tenants/{tenantId}/validate-key`
+- **Path:** `/v1/config/validate-key`
 - **Request Body:**
 ```json
 {
@@ -165,6 +165,35 @@ Updates the master system prompt for the tenant workspace. If the prompt has bee
   "detail": "Master system prompt is locked by cluster administrator policy."
 }
 ```
+
+---
+
+### 2.5 Global & Tenant Configuration Endpoints
+
+| Method | Path | Auth | Request Body / Notes | Status |
+|:---|:---|:---|:---|:---|
+| `GET` | `/v1/config/global` | `X-Admin-Master-Key` | Retrieve platform global default configuration | `200`, `422` |
+| `PUT` | `/v1/config/global` | `X-Admin-Master-Key` | `TenantConfiguration` | `200`, `422` |
+| `GET` | `/v1/tenants/{tenantId}/config` | Tenant Auth | Fetch tenant workspace configuration | `200`, `422` |
+| `PUT` | `/v1/tenants/{tenantId}/config` | Tenant Auth | `TenantConfiguration` | `200`, `422` |
+| `POST` | `/v1/tenants/{tenantId}/api-keys` | Tenant Auth | `CreateApiKeyRequest` (`name`, `role`, `expires_in_days`) | `201`, `422` |
+| `GET` | `/v1/tenants/{tenantId}/batteries` | Tenant Auth | Active Platform Batteries for tenant | `200`, `422` |
+
+### 2.6 Semantic Cache, Analytics, Knowledge Graph & Scoping Endpoints
+
+| Method | Path | Auth | Request Body / Params | Status |
+|:---|:---|:---|:---|:---|
+| `GET` | `/v1/tenants/{tenantId}/cache/stats` | `X-Admin-Master-Key` | Semantic cache hit/miss stats | `200`, `422` |
+| `POST` | `/v1/tenants/{tenantId}/cache/purge` | `X-Admin-Master-Key` | Flush tenant semantic cache | `200`, `422` |
+| `GET` | `/v1/tenants/{tenantId}/clusters/knowledge-gaps` | Tenant Auth | Detect corpus coverage gaps | `200`, `422` |
+| `POST` | `/v1/tenants/{tenantId}/clusters/topics` | Tenant Auth | Optional `TopicClusteringRequest` | `200`, `422` |
+| `POST` | `/v1/tenants/{tenantId}/embeddings/project` | `X-Admin-Master-Key` | Optional `EmbeddingProjectionRequest` | `200`, `422` |
+| `GET` | `/v1/tenants/{tenantId}/evaluations/summary` | `X-Admin-Master-Key` | Online evaluation aggregate metrics | `200`, `422` |
+| `GET` | `/v1/tenants/{tenantId}/graph` | `X-Admin-Master-Key` | Tenant Knowledge Graph summary | `200`, `422` |
+| `POST` | `/v1/tenants/{tenantId}/graph/query` | `X-Admin-Master-Key` | `GraphQueryRequest` (`entity`, `query`, `max_hops`) | `200`, `422` |
+| `DELETE` | `/v1/tenants/{tenantId}/graph/triples/{tripleId}` | `X-Admin-Master-Key` | Remove single graph triple | `200`, `422` |
+| `POST` | `/v1/tenants/{tenantId}/intent/classify` | `X-Admin-Master-Key` | `ClassifyIntentRequest` (`prompt`, `model`) | `200`, `422` |
+| `GET` | `/v1/tenants/{tenantId}/telemetry/anomalies` | Tenant Auth | `?risk_level=&status=&limit=&offset=` | `200`, `422` |
 
 ---
 

@@ -98,7 +98,7 @@ graph LR
 
 ### Admin Dashboard: Onboarding a New Client
 
-The onboarding wizard at [/onboard](<../../apps/web/src/app/(dashboard)/onboard/page.tsx>) has **3 steps**:
+The onboarding wizard at `/onboard` (`apps/web/src/app/%28dashboard%29/onboard/page.tsx`) has **3 steps**:
 
 ```
 Step 1: Tenant Details          Step 2: API Key              Step 3: Credentials
@@ -180,23 +180,23 @@ Since there is only one Retriever instance (`http://localhost:8000`), asking use
 | # | Location | Issue | Fix |
 |---|----------|-------|-----|
 | 5 | [main.py](../../apps/api/src/main.py) | **2,250-line god file.** Houses all route handlers, inline business logic, and utility functions in a single file. | Split into FastAPI routers: `tenant_routes.py`, `document_routes.py`, `chat_routes.py`, `admin_routes.py`, etc. |
-| 6 | [RagInterface.tsx]() | Heavy use of `any` type (6 `eslint-disable` comments). `results`, `docs`, and `doc` all untyped. | Define interfaces: `SearchResult`, `DocumentMeta`, `SearchResponse`. |
+| 6 | `RagInterface.tsx` (historically refactored into panels) | Heavy use of `any` type (6 `eslint-disable` comments). `results`, `docs`, and `doc` all untyped. | Define interfaces: `SearchResult`, `DocumentMeta`, `SearchResponse`. |
 | 7 | [rag-client.ts](../../../Prateek_website/src/lib/rag-client.ts) | `uploadDocument` and `deleteDocument` bypass the shared `request<T>()` method and duplicate `fetch` + header logic. | Refactor to use `request<T>()` consistently, or extract a shared `buildHeaders()`. |
 | 8 | [auth.ts:7-9](../../apps/web/src/store/auth.ts#L7-L9) | **Module-level side effect**: `initialKey` reads `sessionStorage` and cookies at module parse time, before React hydration. Import at top-level before `create` from zustand. | Move initialization inside a lazy initializer or `onRehydrate` callback. |
 | 9 | [login/page.tsx:12](../../apps/web/src/app/login/page.tsx#L12) | `API_BASE` duplicated — also defined in [api.ts:3](../../apps/web/src/lib/api.ts#L3). | Import from `api.ts` instead of redeclaring. |
-| 10 | [onboard/page.tsx:22](<../../apps/web/src/app/(dashboard)/onboard/page.tsx#L22>) | Same `API_BASE` duplication again. | Import from `api.ts`. |
-| 11 | [RagInterface.tsx:90](#L90) | Default config hardcodes `tenantId: "00000000-..."` and `userId: "a8b819bb-..."`. These are production data leaks, not sensible defaults. | Start with empty strings. |
+| 10 | [onboard/page.tsx:22](../../apps/web/src/app/%28dashboard%29/onboard/page.tsx#L22) | Same `API_BASE` duplication again. | Import from `api.ts`. |
+| 11 | `RagInterface.tsx` (historically L90) | Default config hardcodes `tenantId: "00000000-..."` and `userId: "a8b819bb-..."`. These are production data leaks, not sensible defaults. | Start with empty strings. |
 | 12 | [sidebar.tsx](../../apps/web/src/components/sidebar.tsx#L37-L40) | Logout calls `clearKey()` (which already clears the cookie in [auth.ts:28](../../apps/web/src/store/auth.ts#L28)), then separately clears the cookie again. Redundant. | Remove the duplicate cookie clear from sidebar. |
 | 13 | [proxy.ts](../../apps/web/src/proxy.ts) | The admin proxy only checks if `admin_key` cookie or header *exists* — it doesn't validate the key is correct. Any non-empty string bypasses the redirect. | Validate against the backend or add a signed cookie. |
 | 14 | [tenant-users.tsx](../../apps/web/src/components/tenant-users.tsx) | User list doesn't show the internal `userId` — only `externalId` and `displayName`. Admins need the internal UUID to give to clients. | Add a "User ID" column or a copy-to-clipboard action. |
-| 15 | [onboard/page.tsx:216](<../../apps/web/src/app/(dashboard)/onboard/page.tsx#L216>) | Curl example uses hardcoded `X-User-ID: user_123` which is a placeholder, not a real user. | Either create a user during onboarding and use the real ID, or remove this misleading example. |
+| 15 | [onboard/page.tsx:216](../../apps/web/src/app/%28dashboard%29/onboard/page.tsx#L216) | Curl example uses hardcoded `X-User-ID: user_123` which is a placeholder, not a real user. | Either create a user during onboarding and use the real ID, or remove this misleading example. |
 | 16 | [providers.ts](../../apps/web/src/lib/providers.ts#L19) | Gemini default model is `gemini-1.5-flash`, which is outdated. | Update to `gemini-2.5-flash` or make it configurable. |
 
 ### 🟢 Deferred / Minor
 
 | # | Location | Issue |
 |---|----------|-------|
-| 17 | [RagInterface.tsx:7-14](#L7-L14) | Deferred features list (markdown rendering, session history, stop button, keyboard shortcuts) is reasonable. These are clearly marked and not blocking. |
+| 17 | `RagInterface.tsx` (historically L7-L14) | Deferred features list (markdown rendering, session history, stop button, keyboard shortcuts) is reasonable. These are clearly marked and not blocking. |
 | 18 | [rag.module.css:129](../../../Prateek_website/src/components/rag/rag.module.css#L129) | `max-height: 400px` on chat container may feel cramped on large screens. Consider `min(60vh, 600px)`. |
 | 19 | [use-tenants.ts:29-33](../../apps/web/src/hooks/use-tenants.ts#L29-L33) | `useAllTenants` fetches with `?limit=1000` — not paginated. Will break at scale. |
 
@@ -390,7 +390,7 @@ The [ROADMAP.md](../../ROADMAP.md) tracks 30 milestones. M1–M25 are completed.
 **Why (layman):** Right now, when you onboard a client, they get 3 out of 4 things they need (URL, tenant ID, API key), but not the user ID. They can't actually use the system until you manually go create a user in a different tab. That's like giving someone a hotel room key but not telling them the room number.
 
 **How:**
-- Add a step between "API Key" and "Done" in [onboard/page.tsx](<../../apps/web/src/app/(dashboard)/onboard/page.tsx>)
+- Add a step between "API Key" and "Done" in [onboard/page.tsx](../../apps/web/src/app/%28dashboard%29/onboard/page.tsx)
 - Auto-create a default user with the tenant name as display name
 - Show the user ID in the final credentials card
 - Update the curl examples to use the real user ID

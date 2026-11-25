@@ -44,13 +44,13 @@ $$\Delta = \frac{\frac{1}{|D_{val}|} \sum_{j \in D_{val}} \mathcal{M}(y_j^*, P_{
 sequenceDiagram
     autonumber
     participant Admin as Admin / API Client
-    participant Router as /v1/prompts/compile
+    participant Router as /v1/tenants/{tenantId}/prompts/compile
     participant Adapter as DSPyCompilerAdapter
     participant DB as Postgres (compiled_prompt_programs)
     participant PB as PromptBuilder
     participant User as Chat Inference Query
 
-    Admin->>Router: POST /v1/prompts/compile
+    Admin->>Router: POST /v1/tenants/{tenantId}/prompts/compile
     Router->>Adapter: compile_prompt(request, train_data, val_data)
     Adapter->>Adapter: Evaluate Baseline Prompt Score
     Adapter->>Adapter: Run BootstrapFewShot / MIPROv2 Teleprompter

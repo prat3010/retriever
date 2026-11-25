@@ -1,10 +1,10 @@
-# System 1 Fast-Path Decision Plane & TypeSafe Jev Integration (Platform Battery #42)
+# System 1 Fast-Path Decision Plane & TypeSafe Jev Integration (Platform Battery #33)
 
 **Milestone:** M128 (v2.6.0)  
 **Status:** Production Ready  
 **Category:** ML Intelligence & Cognitive Acceleration  
 **Latency Profile:** <100ms (Query Intent) / <150ms (CRAG Candidate Verification)  
-**Platform Battery:** #42 (`system_one_fast_decision_plane`)
+**Platform Battery:** #33 (`system_one_fast_decision_plane`)
 
 ---
 
@@ -17,7 +17,7 @@ In typical RAG pipelines:
 2. **Post-Retrieval Verification (Corrective RAG - CRAG):** Evaluating whether retrieved context chunks are `CORRECT`, `AMBIGUOUS`, or `INCORRECT` requires generating dozens of JSON tokens, introducing another **2,000ms–3,500ms delay**.
 3. **Parse Fragility & Cost:** Autoregressive models frequently emit formatting artifacts (markdown code fences, trailing commas) causing intermittent JSON deserialization failures, while costing **\$1.50–\$5.00 per million tokens**.
 
-Inspired by Daniel Kahneman's cognitive dual-process theory (*Thinking, Fast and Slow*), **Battery #42: `system_one_fast_decision_plane`** introduces a high-speed, non-autoregressive decision layer powered by **TypeSafe AI's Jev model**. Rather than generating text token-by-token, Jev evaluates typed question schemas against unstructured context in a single parallel pass, delivering calibrated decisions in **under 100ms** at **\$0.042 per million input tokens** (with output tokens free).
+Inspired by Daniel Kahneman's cognitive dual-process theory (*Thinking, Fast and Slow*), **Battery #33: `system_one_fast_decision_plane`** introduces a high-speed, non-autoregressive decision layer powered by **TypeSafe AI's Jev model**. Rather than generating text token-by-token, Jev evaluates typed question schemas against unstructured context in a single parallel pass, delivering calibrated decisions in **under 100ms** at **\$0.042 per million input tokens** (with output tokens free).
 
 ---
 
@@ -28,7 +28,7 @@ Incoming User Query
          │
          ▼
  ┌──────────────────────────────────────────────────────────────────┐
- │ SYSTEM 1 FAST-PATH DECISION PLANE (TypeSafe Jev / Battery #42)   │
+ │ SYSTEM 1 FAST-PATH DECISION PLANE (TypeSafe Jev / Battery #33)   │
  │ • Non-Autoregressive Evaluation (70ms – 100ms)                   │
  │ • In-Process Circuit Breaker (CLOSED / OPEN / HALF_OPEN)         │
  └─────────────────┬────────────────────────────────────────────────┘
@@ -100,7 +100,7 @@ All System 1 components conform strictly to Retriever's Hexagonal Architecture, 
 Add the following environment variables to your `.env` file to activate the System 1 Decision Plane:
 
 ```bash
-# TypeSafe AI Jev Engine Settings (Battery #42)
+# TypeSafe AI Jev Engine Settings (Battery #33)
 JEV_API_KEY=your_typesafe_jev_api_key_here
 JEV_BASE_URL=https://api.typesafe.ai/v1
 SYSTEM_ONE_DECISION_ENGINE=auto
@@ -136,4 +136,4 @@ pytest apps/api/tests/test_system_one_jev_decision.py -v
 * `test_jev_crag_adapter_ambiguous_triggers_web_search`: Ensures `AMBIGUOUS` classification instantly triggers web search escalation.
 * `test_jev_crag_adapter_empty_candidates_fast_path`: Confirms zero-latency short-circuit on empty retrieval candidates.
 * `test_jev_crag_adapter_response_evaluation`: Validates answer grounding against retrieved snippets.
-* `test_battery_service_registers_battery_42`: Asserts Battery #42 registration, metadata, and zero-toy verification in `BatteryService`.
+* `test_battery_service_registers_battery_decision_plane`: Asserts Battery #33 registration, metadata, and zero-toy verification in `BatteryService`.

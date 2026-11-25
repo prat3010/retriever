@@ -5,24 +5,20 @@ chunks, and enforces token budget limits via compression.
 Depends only on domain abstractions — no infrastructure imports.
 """
 
-import tiktoken
-
 from src.domain.abstractions.exceptions import PromptTemplateNotFoundError
 from src.domain.abstractions.inference import (
     ChatMessage,
     PromptTemplateRegistry,
 )
+from src.domain.abstractions.tokenizer import get_tokenizer
 from src.domain.inference.dspy_abstractions import CompiledPromptRepositoryProtocol
 
 CONTEXT_HEADER = "Here is the relevant context for answering (all chunks are equally important, order does not indicate priority):"
 CONTEXT_TEMPLATE = "[Source: {chunk_id}] {content}"
 
 
-_TIKTOKEN_ENCODING = tiktoken.get_encoding("cl100k_base")
-
-
 def _estimate_tokens(text: str) -> int:
-    return max(1, len(_TIKTOKEN_ENCODING.encode(text)))
+    return max(1, len(get_tokenizer("cl100k_base").encode(text)))
 
 
 class PromptBuilder:

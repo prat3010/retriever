@@ -655,7 +655,7 @@ export function VisualDagCanvas({ tenantId }: VisualDagCanvasProps) {
         </div>
 
         <div className="text-[11px] text-muted-foreground">
-          Platform Battery #40 Active • Kahn Cycle Detection Guaranteed
+          Platform Battery #32 Active • Kahn Cycle Detection Guaranteed
         </div>
       </div>
     </div>

@@ -1,79 +1,53 @@
 ---
 id: Retriever_API_v1_pricing
-title: "API Specification: Dynamic Pricing & Catalog Engine (/v1/pricing)"
+title: "API Specification: Dynamic Pricing & Catalog Engine (/v1/config/pricing)"
 tier: 4_api_gateway
 platform: retriever
 tags:
   - api/pricing
-  - commerce/catalog
+  - catalog/plans
   - platform/retriever
-blast_radius: MEDIUM
-security_auth: PUBLIC
-invariants:
-  - "Pricing figures MUST match single source of truth across INR and USD tiers."
+blast_radius: LOW
+security_auth: PUBLIC_READ_ADMIN_WRITE
 ---
 
-# API Specification: Dynamic Pricing & Catalog Engine (`/v1/pricing`)
+# API Specification: Dynamic Pricing & Catalog Engine
 
-#api #pricing #catalog #plans #retriever
-
-> **Authoritative specification for public SaaS tier pricing catalogs, currency resolution (INR/USD), and admin price overrides.**
+> **Authoritative specification for public SaaS tier discovery and admin pricing catalog updates (`apps/api/src/routers/pricing.py`).**
 
 ---
 
-## 1. Pricing Catalog Tiers
+## 1. Default Pricing Catalog Tiers
 
-Retriever provides 3 standard multi-tenant subscription tiers:
-
-| Tier ID | Plan Name | Monthly INR | Monthly USD | Document Quota | Token Quota / mo | Features Included |
-|:---|:---|:---:|:---:|:---:|:---:|:---|
-| `tier_starter` | **Starter** | ₹999 | $19 | 50 docs | 500,000 | Hybrid Search, BM25, Standard SSE |
-| `tier_pro` | **Pro** | ₹2,999 | $49 | 500 docs | 5,000,000 | Hybrid Search, Reranking, GraphRAG, Citations |
-| `tier_enterprise`| **Enterprise**| ₹9,999 | $149 | Unlimited | Unlimited | RLM REPL, Consensus Debate, Custom VPC |
+| Plan Name | INR Monthly | USD Monthly | Workspaces | Document Quota | Monthly Queries |
+|:---|:---|:---|:---|:---|:---|
+| **Starter** | ₹1,999 | $29 | 1 | 20 docs (~50MB) | 1,000 |
+| **Pro** | ₹5,999 | $79 | 5 | 100 docs (~500MB) | 5,000 |
+| **Business** | ₹14,999 | $199 | Unlimited | 500 docs (~2.5GB) | 20,000 |
 
 ---
 
 ## 2. API Endpoints
 
-### 2.1 Get Public Pricing Plans
+### 2.1 Get Public Pricing Config
 
 - **HTTP Method:** `GET`
-- **Path:** `/v1/pricing`
-- **Authentication:** Public
-- **Query Parameters:** `currency` (`INR` or `USD`)
-- **Response Schema (`200 OK`):**
-```json
-{
-  "currency": "USD",
-  "plans": [
-    {
-      "planId": "tier_starter",
-      "name": "Starter",
-      "price": 19,
-      "billingPeriod": "monthly",
-      "features": [
-        "50 Documents",
-        "500k Tokens / month",
-        "Hybrid Search & Citations"
-      ]
-    },
-    {
-      "planId": "tier_pro",
-      "name": "Pro",
-      "price": 49,
-      "billingPeriod": "monthly",
-      "features": [
-        "500 Documents",
-        "5M Tokens / month",
-        "GraphRAG & Neural Reranker"
-      ]
-    }
-  ]
-}
-```
+- **Path:** `/v1/config/pricing`
+- **Authentication:** Public (no API key required)
+- **Responses:** `200 OK` (returns `inr` and `usd` plan blocks from `ConfigurationDb` or `DEFAULT_PRICING`).
+
+### 2.2 Update Pricing Config (Admin)
+
+- **HTTP Method:** `PUT`
+- **Path:** `/v1/admin/config/pricing`
+- **Authentication:** `X-Admin-Master-Key: <ADMIN_MASTER_KEY>`
+- **Request Body (`UpdatePricingRequest`):**
+  - `pricing` (`object`, required): Complete INR and USD pricing JSON map.
+- **Responses:** `200 OK`, `422 Unprocessable Entity`
 
 ---
 
-## 🔗 Related Architecture & Cross-References
-- [Payments & Billing Specification](payments.md)
-- [Commercial Billing Integration](../integrations/commercial_billing_integration.md)
+## Related Architecture & Cross-References
+
+- [Commercial Payments API](payments.md)
+- [Admin Control Plane API](admin.md)

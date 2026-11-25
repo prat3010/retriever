@@ -1,14 +1,14 @@
 # Sovereign Edge Voice, Local Whisper ASR & WebRTC Speech Synthesis
 
 **Milestone:** M100 (v0.85.0)  
-**System Layer:** Multimodal Cognition & Sovereign Edge Audio (Platform Battery #20)  
+**System Layer:** Multimodal Cognition & Sovereign Edge Audio (Platform Battery #18)  
 **Architecture:** Hexagonal Domain Protocols + Local Whisper ASR + RMS/ZCR VAD Endpointing + WebRTC Signaling + Streaming Neural TTS  
 
 ---
 
 ## 1. Executive Summary
 
-Milestone 100 delivers **Platform Battery #20: `sovereign_edge_voice`**, inaugurating the multimodal conversational speech tier of the Retriever cognitive platform.
+Milestone 100 delivers **Platform Battery #18: `sovereign_edge_voice`**, inaugurating the multimodal conversational speech tier of the Retriever cognitive platform.
 
 Prior to Milestone 100, interacting with Retriever was strictly text-oriented (REST chat, SSE streaming, document uploads). Adding voice typically forces enterprises into a severe compromise: streaming sensitive microphone audio to public cloud APIs (OpenAI Realtime, ElevenLabs, Google Speech), introducing severe compliance violations (HIPAA, GDPR, NDA breach), 1200ms+ turn turnaround latencies, and high per-minute metering.
 
@@ -18,7 +18,7 @@ Milestone 100 eliminates this compromise by introducing:
 3. **Full-Duplex WebRTC Peer Sessions:** Bidirectional SDP offer/answer signaling with trickle ICE candidates, supporting natural barge-in and human speech interruptions.
 4. **Lightweight Mathematical VAD Endpointing:** Energy-based Voice Activity Detection using Root-Mean-Square ($E_{\text{RMS}}$) and Zero-Crossing Rate (ZCR) signal analysis for zero-latency speech boundary detection.
 5. **PostgreSQL Multi-Tenant Session Isolation:** Database-backed sessions and turn tracking with Row-Level Security (RLS) under Alembic migration revision `m1n2o3p4q5r6`.
-6. **Unified Dual-Surface Dashboards:** Complete observability, live waveform visualizers, VAD sensitivity tuning, and turn ledgers in both the Retriever Admin Dashboard (`/voice`) and SaaS App Studio (`/rag/app` -> Sovereign Edge Voice tab).
+6. **Admin Voice Cockpit & SDK Streaming:** Complete observability, turn tracking, and VAD diagnostics in the Retriever Admin Dashboard (`/voice`, `apps/web/src/app/(dashboard)/voice/page.tsx`) alongside real-time WebSocket streaming in `@prat3010/retriever-client` and `retriever-python` (a dedicated `VoiceStudioPanel` tab in `Prateek_website` `/rag/app` remains planned).
 
 ---
 
@@ -268,7 +268,7 @@ CREATE POLICY tenant_voice_turns_isolation ON public.voice_turns
 
 ### 6.1 Current Development & Staging Phase
 - **Backend Anchor:** Runs on Oracle Cloud VPS (`YOUR_SERVER_IP`) using quantized Whisper models and streaming neural synthesis.
-- **Client Offline Simulation:** When testing without a physical microphone or in headless Vitest environments, `VoiceStudioPanel` and the TypeScript SDK execute authentic DSP calculations and latency profiling in-memory, ensuring zero flaky tests.
+- **Client Offline Simulation:** When testing without a physical microphone or in headless Vitest environments, the TypeScript SDK executes deterministic WebSocket frame and latency assertions in-memory without relying on brittle audio hardware.
 
 ### 6.2 Open-Source Public Release Roadmap
 When releasing Retriever for general public open-source distribution:
@@ -291,14 +291,8 @@ The implementation is verified by two comprehensive automated test suites:
    - Database model persistence and cascade deletion.
    - FastAPI tenant session, signal, turn, and admin telemetry endpoints.
    - Hexagonal boundary isolation (`tests/test_architecture.py`).
-   - **Result:** 10/10 tests passed (100%).
+   - **Result:** 5/5 tests in `apps/api/tests/test_edge_voice.py`.
 
-2. **Vitest Frontend Test Suite (`src/components/rag/__tests__/VoiceStudioPanel.test.tsx`):**
-   - Hidden state conditional unmounting.
-   - Header, badges, and telemetry card rendering via `@number-flow/react`.
-   - WebRTC session creation and SDP signaling dispatch.
-   - VAD sensitivity slider and voice timbre select handling.
-   - Streaming speech synthesis trigger.
-   - Conversational turn simulation with TTFAB latency chip verification.
-   - Offline fallback simulation mode.
-   - **Result:** 7/7 tests passed (100%).
+2. **WebSocket Streaming Backend Test Suite (`apps/api/tests/test_voice_streaming.py`):**
+   - Bi-directional PCM16 audio chunk ingestion, VAD speech endpointing, barge-in interruption, and streaming TTS emission via `/v1/tenants/{tenantId}/voice/stream/{sessionId}`.
+   - **Result:** 6/6 tests in `apps/api/tests/test_voice_streaming.py` (alongside Admin Studio voice cockpit at `apps/web/src/app/(dashboard)/voice/page.tsx`; dedicated `VoiceStudioPanel` in `/rag/app` remains planned).

@@ -160,3 +160,12 @@ When the circuit is `OPEN`, requests automatically fail over to `DeterministicLo
 - [Query Intelligence & Intent](query_intelligence.md)
 - [Database Schema & Vector Partitions](../infrastructure/database_and_schemas.md)
 - [TypeScript Client SDK](../integrations/typescript_sdk.md)
+
+---
+
+## **Related Architecture & Cross-References**
+
+- [Search API Specification](../api/search.md)
+- [Query Intelligence & CRAG](query_intelligence.md)
+- [Chunking & Vision OCR](chunking_and_parsing.md)
+- [Database Vector Partitions](../infrastructure/database_and_schemas.md)

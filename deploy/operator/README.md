@@ -2,7 +2,7 @@
 
 Custom Cloud-Native Kubernetes Operator for declarative lifecycle management, automated rollouts, and disaster recovery of **Retriever Cognitive Clusters**.
 
-Registered as **Platform Battery #28 (`kubernetes_native_operator`)** in the Retriever capabilities catalog.
+Registered as **Platform Battery #24 (`kubernetes_native_operator`)** in the Retriever capabilities catalog.
 
 ---
 

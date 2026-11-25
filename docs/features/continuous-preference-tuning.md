@@ -1,6 +1,6 @@
 # Continuous DPO / ORPO Model Fine-Tuning Pipeline
 
-> **Platform Battery:** #35 (`continuous_preference_tuning`)  
+> **Platform Battery:** #28 (`continuous_preference_tuning`)  
 > **Category:** `ML_INTELLIGENCE`  
 > **Milestone:** M120 (`v1.9.0-alpha2`)  
 > **Health Check Endpoint:** `GET /v1/tuning/health`  

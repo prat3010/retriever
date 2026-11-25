@@ -16,7 +16,7 @@ As Retriever expanded to enterprise and industrial deployments, clients increasi
 3. **Data Sovereignty & Air-Gapped Compliance:** Strict jurisdictional compliance (e.g. EU GDPR sovereign borders, healthcare HIPAA air-gapped enclaves, defense ITAR constraints) forbids egress of raw vectorized embeddings or sensitive documents to public cloud infrastructure.
 4. **Heavy Edge Daemon Fragility:** Running separate client-side vector database daemons (such as Milvus, Qdrant, or Pinecone local agents) on edge machines (e.g. Raspberry Pi, iPad, field laptops, Point-of-Sale terminals) incurs high memory footprints (>500MB), complex process supervisors, and fragile cross-compilation hurdles.
 
-To solve this, Retriever required **Platform Battery #18: Sovereign Edge SQLite / Turso Vector Synchronization & Offline-First Edge Agent**.
+To solve this, Retriever required **Platform Battery #17: Sovereign Edge SQLite Vector Synchronization & Offline-First Edge Agent**.
 
 The platform needed:
 - A self-contained, in-process edge storage engine requiring **zero external daemons**.
@@ -200,7 +200,7 @@ When an edge node creates entities offline (such as user message feedback or fie
 - **Air-Gapped Deployment:** Operations teams can download a single `.sqlite` file from the Admin Dashboard and transfer it via secure USB to air-gapped environments.
 - **Zero Cloud Egress:** Client data never leaves the sovereign boundary in air-gapped mode.
 - **Extremely Lightweight:** Zero background daemon processes, zero Docker containers on client machines.
-- **Platform Battery #18 Registered:** Standardized discovery via `/v1/admin/batteries` under category `EDGE_DISTRIBUTION`.
+- **Platform Battery #17 Registered:** Standardized discovery via `/v1/admin/platform/batteries` under category `EDGE_DISTRIBUTION`.
 
 ### 5.2 Negative Consequences & Mitigations
 - *Vector Scale Ceiling:* In-process NumPy cosine matrix multiplication is optimal up to $\approx 50,000$ chunks ($<10\text{ms}$). For edge devices indexing millions of chunks, approximate nearest neighbors (such as `sqlite-vss` or hierarchical k-means quantization) will be introduced in future sub-milestones.
@@ -210,7 +210,5 @@ When an edge node creates entities offline (such as user message feedback or fie
 
 ## 6. Verification and Test Results
 
-- **Backend Pytest Suite:** `tests/test_edge_sync.py` passed **13/13 tests** in 3.78 seconds.
-- **Web Admin Dashboard Build:** `retriever/apps/web` compiled with **0 errors**, hosting `/edge` route.
-- **Client Web Studio Vitest Suite:** `Prateek_website` passed **7/7 tests** in 505ms.
-- **Full Production Next.js 16 Build:** Clean compilation with **0 TypeScript errors** across 50 static/dynamic routes.
+- **Backend Pytest Suite:** `apps/api/tests/test_edge_sync.py` passes **14/14 tests**.
+- **Web Admin Dashboard Build:** `retriever/apps/web` compiles cleanly, hosting `/edge` (`apps/web/src/app/(dashboard)/edge/page.tsx`).

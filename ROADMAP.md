@@ -20,20 +20,20 @@ All 33 batteries are wired through strict Hexagonal dependency injection. Ground
 
 | Battery # | Battery Identifier | Category | Architectural Foundation | Status |
 |:---:|:---|:---|:---|:---:|
-| **1** | `dense_vector_hnsw` | Core Retrieval | pgvector HNSW cosine indexing with dynamic dimensionality (768, 1536, 3072) | ✅ Production |
-| **2** | `sparse_lexical_bm25` | Core Retrieval | True dual-channel concurrent full-text search with English stemming, GIN indexing & RRF fusion | ✅ Production |
+| **1** | `bm25_sparse_retrieval` | Core Retrieval | True dual-channel concurrent full-text search with English stemming, GIN indexing & Okapi BM25 Stage-2 ranking | ✅ Production |
+| **2** | `pgvector_hnsw_dense` | Core Retrieval | pgvector HNSW cosine indexing with dynamic dimensionality (768, 1536, 3072) and RRF fusion | ✅ Production |
 | **3** | `colbert_maxsim_reranker` | Late Interaction | ONNX FastEmbed neural late-interaction (`colbert-ir/colbertv2.0`) & MaxSim matrix scoring with term fallback | ✅ Production |
-| **4** | `docling_ocr_parser` | Multimodal Ingestion | Vision layout parsing, markdown table reconstruction, bounding-box citations | ✅ Production |
-| **5** | `rlm_repl_sandbox` | Code Execution | Recursive Language Model document synthesis with sandboxed Python REPL | ✅ Production |
-| **6** | `graphrag_topology` | Graph Reasoning | Dual-engine GraphRAG with Neo4j Cypher and PostgreSQL recursive CTEs | ✅ Production |
-| **7** | `isolation_forest_sentinel` | ML Operations | Scikit-Learn unsupervised behavioral profiling with automated token-quarantine | ✅ Production |
-| **8** | `quantile_effort_regressor` | ML Operations | Gradient boosted quantile regressors ($P_{10}, P_{50}, P_{90}$) for software effort | ✅ Production |
-| **9** | `zero_cookie_persona_clusterer`| ML Operations | Unsupervised KMeans buyer intent clustering with conversion propensity | ✅ Production |
-| **10** | `edge_token_shield` | Rate Limiting | Distributed Redis sliding-window token throttling with resilient SSE reconnections | ✅ Production |
-| **11** | `llama_guard_safety` | LLM Safety | Llama Guard 3 prompt injection filtering and zero-trust PII redaction | ✅ Production |
-| **12** | `longllmlingua_compressor` | Token Optimization | Perplexity-directed prompt compression removing up to 70% of filler tokens | ✅ Production |
-| **13** | `nemo_conversational_guardrails`| Conversational Safety| NVIDIA NeMo Colang multi-turn topical moderation and jailbreak prevention | ✅ Production |
-| **14** | `neo4j_cypher_engine` | Knowledge Graph | Enterprise Cypher graph engine with hardware-sensed fallback to PostgreSQL CTEs | ✅ Production |
+| **4** | `docling_layout_ocr` | Multimodal Ingestion | Vision layout parsing, markdown table reconstruction, bounding-box citations | ✅ Production |
+| **5** | `rlm_python_repl` | Code Execution | Recursive Language Model document synthesis with sandboxed Python REPL | ✅ Production |
+| **6** | `graphrag_hdbscan_clustering` | Graph Reasoning | HDBSCAN semantic community detection and dual-engine GraphRAG summarization | ✅ Production |
+| **7** | `neo4j_cypher_graph` | Knowledge Graph | Enterprise Cypher graph engine with hardware-sensed fallback to PostgreSQL CTEs | ✅ Production |
+| **8** | `isolation_forest_sentinel` | ML Operations | Scikit-Learn unsupervised behavioral profiling with automated token-quarantine | ✅ Production |
+| **9** | `quantile_effort_regressor` | ML Operations | Gradient boosted quantile regressors ($P_{10}, P_{50}, P_{90}$) for software effort | ✅ Production |
+| **10** | `kmeans_persona_classifier` | ML Operations | Unsupervised KMeans buyer intent clustering with conversion propensity | ✅ Production |
+| **11** | `token_shield_rate_limiter` | Rate Limiting | Distributed Redis sliding-window token throttling with resilient SSE reconnections | ✅ Production |
+| **12** | `llama_guard_safety_rails` | LLM Safety | Llama Guard 3 prompt injection filtering and zero-trust PII redaction | ✅ Production |
+| **13** | `longllmlingua_compression` | Token Optimization | Perplexity-directed prompt compression removing up to 70% of filler tokens | ✅ Production |
+| **14** | `nemo_conversational_guardrails`| Conversational Safety| NVIDIA NeMo Colang multi-turn topical moderation and jailbreak prevention | ✅ Production |
 | **15** | `durable_workflow_engine` | Asynchronous Workflows| Step-memoized fault-tolerant checkpoint state machines with automatic backoff | ✅ Production |
 | **16** | `serverless_gpu_vllm` | ML Serving | Scale-to-zero serverless vLLM with dynamic multi-tenant LoRA tensor swapping | ✅ Production |
 | **17** | `sovereign_edge_sync` | Edge Distribution | Embedded SQLite 3 FTS5, binary float32 BLOB vectors & differential delta CRDT | ✅ Production |
@@ -61,8 +61,8 @@ All 33 batteries are wired through strict Hexagonal dependency injection. Ground
 ### Milestone 110: Public Open-Source Launch (v1.0.0-rc1) — **Completed**
 - [x] **Public GitHub Repositories:** Both [`retriever`](https://github.com/prat3010/retriever) and [`Prateek_website`](https://github.com/prat3010/Prateek_website) published public with Apache 2.0 open-source licensing.
 - [x] **1-Line Quickstart Script:** `curl -fsSL https://get.retriever.run | bash` with automated environment sensing (Apple Silicon MPS / NVIDIA CUDA / CPU) and 1-click Docker Compose launch.
-- [x] **Decoupled API Client SDKs:** Standalone `@prat3010/retriever-client` on npm (TypeScript/ESM/CJS) and `retriever-python` on PyPI (Sync/Async) covering all 38 platform batteries.
-- [x] **Hacker News & X Launch:** Complete 38-battery open-source collateral, release notes, and community benchmarks.
+- [x] **Decoupled API Client SDKs:** Standalone `@prat3010/retriever-client` on npm (TypeScript/ESM/CJS) and `retriever-python` on PyPI (Sync/Async) covering all 33 canonical platform batteries.
+- [x] **Hacker News & X Launch:** Complete 33-battery open-source collateral, release notes, and community benchmarks.
 
 ### Milestone 111: Community Connectors Ecosystem (v1.1.0-alpha1) — **Completed**
 - [x] **Enterprise Data Connectors:**
@@ -71,18 +71,18 @@ All 33 batteries are wired through strict Hexagonal dependency injection. Ground
   - GitHub repository markdown docs, issues, and pull request sync with `since` cursor tracking (`GitHubConnector`).
   - Slack channel history and thread aggregation connector with timestamp cursor tracking (`SlackConnector`).
 - [x] **Custom Ingestion Pipeline SDK:** Standardized `BaseConnector` lifecycle, `BaseDocumentParser`, `@register_connector` decorator for dynamic third-party extensions, and `GET /v1/admin/connectors/manifests`.
-- [x] **Platform Battery No. 27 Registration:** Cataloged `cdc_community_connectors` in `BatteryService` under `SYSTEM_EXTENSIBILITY`.
+- [x] **Platform Battery No. 23 Registration:** Cataloged `cdc_community_connectors` in `BatteryService` under `SYSTEM_EXTENSIBILITY`.
 - [x] **Decoupled Client SDKs Updated:** Added connector management methods to `@prat3010/retriever-client` and `retriever-python`.
 
 ### Milestone 112: Kubernetes Native Operator & Helm Charts (v1.2.0-alpha1) — **Completed**
 - [x] **Official Production Helm 3 Chart:** Highly configurable Helm chart in `deploy/helm/retriever/` orchestrating multi-replica FastAPI pods, Next.js Web Studio, HPA v2, Ingress with cert-manager TLS, PostgreSQL 16 + pgvector StatefulSet, and Redis 7.
 - [x] **Kubernetes Custom Resource Definition (CRD):** `RetrieverCluster` (`retriever.run/v1alpha1`) with comprehensive OpenAPI v3 schema validation, subresources (`status`, `scale`), and `kubectl get rc` printer columns.
 - [x] **Level-Triggered Cluster Reconciler:** Hexagonal reconciler managing state transitions (`Pending` $\rightarrow$ `Provisioning` $\rightarrow$ `Running`), rolling upgrades on image tag changes, GPU accelerator node affinity/tolerations, and automated database backup jobs.
-- [x] **Platform Battery No. 28 Registration:** Cataloged `kubernetes_native_operator` in `BatteryService` under `SYSTEM_EXTENSIBILITY`.
+- [x] **Platform Battery No. 24 Registration:** Cataloged `kubernetes_native_operator` in `BatteryService` under `SYSTEM_EXTENSIBILITY`.
 - [x] **Admin Cluster Management APIs:** `GET /v1/admin/operator/status`, `GET /v1/admin/operator/clusters`, `POST /v1/admin/operator/reconcile`, and `POST /v1/admin/operator/clusters/{cluster_name}/backup`.
 
 ### Milestone 113: Multimodal Vision GraphRAG & Schematic Ingestion (v1.3.0-alpha1) — **Completed**
-- [x] **Platform Battery No. 29 Registration:** Cataloged `multimodal_vision_graphrag` in `BatteryService` under `COMPUTATION_GRAPH`.
+- [x] **Platform Battery No. 25 Registration:** Cataloged `multimodal_vision_graphrag` in `BatteryService` under `COMPUTATION_GRAPH`.
 - [x] **Architectural Schematic Parsing Engine:** Pure domain `SchematicExtractor` parsing SVG XML layouts, binary image headers, flow patterns, and directional connectors with protocols.
 - [x] **Normalized Coordinate Geometry:** `BoundingBox` validation ensuring strict $[0.0, 1.0]$ bounds, IoU math, and architectural ontology classification (`api_gateway`, `database`, `microservice`, `queue`, `client_app`, `cache`, `storage`, `auth_service`).
 - [x] **Cross-Modal Knowledge Graph Traversal:** Multi-hop graph search linking visual layout components to textual documentation chunks with verifiable visual citations (`[Schematic: ... | Box: ... | "..."]`).
@@ -95,7 +95,7 @@ All 33 batteries are wired through strict Hexagonal dependency injection. Ground
 - [x] **Continuous 20ms PCM16 Ingestion & VAD Endpointing:** Real-time RMS & ZCR voice activity detection and automatic speech endpointing (400ms silence threshold) eliminating manual click-to-stop.
 - [x] **Conversational Barge-In / Interruption Engine:** Instant cancellation of server-side synthesis tasks upon user speech detection ($\ge 3$ frames = 60ms) emitting an `interrupted` event and resetting state to `LISTENING`.
 - [x] **Decoupled Client SDKs Updated:** Exported `createVoiceStream` and full event typing (`onSessionReady`, `onVadState`, `onTranscript`, `onAgentAudioChunk`, `onInterrupted`, `onTurnComplete`) in `@prat3010/retriever-client` and `retriever-python`.
-- [x] **Control Plane Voice Studio Upgrade:** Integrated genuine Web Audio API `AudioContext` + `AnalyserNode` frequency spectrum visualization in `VoiceStudioPanel.tsx` and purged all fake `Math.random()` bars and timer mocks.
+- [x] **Admin Dashboard Voice Cockpit (`apps/web`):** Delivered sovereign edge voice console at `apps/web/src/app/(dashboard)/voice/page.tsx` backed by `/v1/tenants/{tenantId}/voice/*` and `/v1/admin/voice/telemetry` (note: `Prateek_website/src/app/rag/app/page.tsx` currently mounts 13 core client tabs without a standalone `VoiceStudioPanel.tsx`).
 
 ### Milestone 118: Cryptographic Grounding & Tamper-Proof Audit Chain (v1.8.0-alpha1) — **Completed**
 - [x] **Platform Battery No. 26 Registration:** Cataloged `zkp_vector_attestation` in `BatteryService` under `SAFETY_DEFENSE`.
@@ -105,16 +105,16 @@ All 33 batteries are wired through strict Hexagonal dependency injection. Ground
 - [x] **Public Verification Endpoint:** Mounted `POST /v1/zkp/verify` allowing independent auditors to verify grounding validity without authentication or confidential text disclosure.
 - [x] **FastAPI REST Endpoints:** Mounted `/v1/zkp/health`, `/v1/tenants/{tenantId}/zkp/merkle-root/{documentId}`, `/v1/tenants/{tenantId}/zkp/proof/chunk/{chunkId}`, `/v1/tenants/{tenantId}/zkp/attest`, and `/v1/tenants/{tenantId}/zkp/certificates`.
 - [x] **Decoupled API Client SDKs Extended:** Added full Merkle root, chunk proof, attestation, and verification API parity to `@prat3010/retriever-client` (npm) and `retriever-python` (PyPI).
-- [x] **Control Plane Studio Upgraded:** Integrated dedicated "Grounding & Attestation" panel in `src/components/rag/ZkpAttestationPanel.tsx` in `/rag/app` under Design System 2.0.
+- [ ] **Control Plane SaaS Studio Panel:** Backend APIs and SDK methods are live; a dedicated `ZkpAttestationPanel` tab in `Prateek_website` `/rag/app` (currently 13 active tabs) remains planned.
 
 ### Milestone 119: Enterprise Identity Federation (SAML 2.0 / SCIM 2.0 Directory Sync) & RB-VAC (v1.9.0-alpha1) — **Completed**
 - [x] **Platform Battery No. 27 Registration:** Cataloged `enterprise_identity_federation` in `BatteryService` under `SAFETY_DEFENSE`.
-- [x] **SAML 2.0 Identity Provider Federation:** Cryptographically verified XML signature validation (X.509 SHA-256), SP/IdP Entity ID mapping, ACS assertion consuming, replay protection via monotonic assertion ID caching, and dynamic SP metadata generation (`GET /v1/tenants/{tenantId}/identity/saml/metadata.xml`).
+- [x] **SAML 2.0 Identity Provider Federation:** Cryptographically verified XML signature validation (X.509 SHA-256), SP/IdP Entity ID mapping, ACS assertion consuming, replay protection via monotonic assertion ID caching, and dynamic SP metadata generation (`GET /v1/tenants/{tenantId}/identity/saml/metadata`).
 - [x] **RFC 7643 / 7644 SCIM 2.0 Directory Engine:** Enterprise identity lifecycle state machine supporting bearer-authenticated User and Group provisioning, filtering (`userName eq "..."`), RFC 7644 JSON-PATCH operations (`add`, `remove`, `replace`), and stateful de-provisioning.
 - [x] **Role-Based Vector Access Control (RB-VAC):** Sub-millisecond pre-retrieval mathematical set intersection ($C_{\text{chunk}} \cap G_{\text{user}} \neq \emptyset$) pruning unauthorized vector chunks before LLM synthesis and emitting audit telemetry (`RbVacPrunedTelemetry`).
-- [x] **FastAPI REST Endpoints:** Mounted 18 endpoints across SAML configuration/metadata/ACS, SCIM Users/Groups/ServiceConfiguration, and RB-VAC evaluation simulations (`POST /v1/tenants/{tenantId}/identity/rbvac/simulate`).
+- [x] **FastAPI REST Endpoints:** Mounted 19 endpoints across SAML configuration/metadata/ACS, SCIM Users/Groups/ServiceConfiguration, and RB-VAC evaluation simulations (`POST /v1/tenants/{tenantId}/identity/rbvac/simulate`).
 - [x] **Decoupled API Client SDKs Extended:** Added SAML, SCIM, and RB-VAC methods to `@prat3010/retriever-client` (npm) and `retriever-python` (PyPI).
-- [x] **Control Plane Studio Upgraded:** Integrated dedicated 3-subview cockpit in `src/components/rag/IdentityFederationPanel.tsx` in `/rag/app` under Design System 2.0 (SAML 2.0 SSO, SCIM 2.0 Directory Sync, RB-VAC Simulator).
+- [ ] **Control Plane SaaS Studio Panel:** Backend SAML/SCIM/RB-VAC APIs and Admin Studio `tenant-compliance.tsx` governance are live; a dedicated `IdentityFederationPanel` tab in `Prateek_website` `/rag/app` remains planned.
 
 ### Milestone 120: Automated Continuous DPO / ORPO Model Fine-Tuning Pipeline (v1.9.0-alpha2) — **Completed**
 - [x] **Platform Battery No. 28 Registration:** Cataloged `continuous_preference_tuning` in `BatteryService` under `ML_INTELLIGENCE`.
@@ -124,7 +124,7 @@ All 33 batteries are wired through strict Hexagonal dependency injection. Ground
 - [x] **LoRA Adapter Governance & Hot Rollback:** Parameter-efficient LoRA adapter versioning with zero-downtime hot promotion and 1-click atomic rollback to prior checkpoints.
 - [x] **FastAPI REST Endpoints:** Mounted 12 REST endpoints across tuning config, preference buffer, job lifecycle, adapter promotion, rollback, and mathematical simulation (`POST /v1/tuning/math/simulate`).
 - [x] **Decoupled API Client SDKs Extended:** Added full tuning config, pair harvesting, job trigger, adapter rollback, and math simulation parity to `@prat3010/retriever-client` (npm) and `retriever-python` (PyPI).
-- [x] **Control Plane Studio Upgraded:** Integrated dedicated 4-subview cockpit in `src/components/rag/ContinuousTuningPanel.tsx` in `/rag/app` under Design System 2.0 with real-time DPO/ORPO mathematical loss simulator.
+- [ ] **Control Plane SaaS Studio Panel:** Backend tuning APIs and Admin Studio (`tenant-lora.tsx`) LoRA visibility are live; a dedicated `ContinuousTuningPanel` tab in `Prateek_website` `/rag/app` remains planned.
 
 ### Milestone 122: Autonomous Continuous Benchmark & Regression Gatekeeper (v2.1.0-alpha1) — **Completed**
 - [x] **Platform Battery No. 29 Registration:** Cataloged `autonomous_benchmark_gatekeeper` in `BatteryService` under `ML_INTELLIGENCE`.
@@ -133,7 +133,7 @@ All 33 batteries are wired through strict Hexagonal dependency injection. Ground
 - [x] **Autonomous Gatekeeper Policy & Automated Rollback:** Evaluates candidates against configurable tenant policies (`max_latency_p95_increase_pct`, `max_ndcg_drop_abs`, `max_faithfulness_drop_abs`, `significance_alpha`), emitting `PASSED_CLEAN`, `WARNING_DEGRADED`, or `REJECTED_REGRESSION` verdicts and triggering automated deployment rollbacks.
 - [x] **FastAPI REST Endpoints:** Mounted 8 endpoints under `/v1/benchmarks/*` and `/v1/tenants/{tenant_id}/benchmarks/*` for suites, runs, gate evaluation, and mathematical simulation.
 - [x] **Decoupled API Client SDKs Extended:** Added full benchmark suite, run, gate evaluation, and math simulation methods to `@prat3010/retriever-client` (npm) and `retriever-python` (PyPI).
-- [x] **Control Plane Studio Upgraded:** Integrated dedicated 4-subview cockpit in `src/components/rag/ContinuousBenchmarkPanel.tsx` in `/rag/app` under Design System 2.0 (Suites & Runs Ledger, Comparative Regression Diff, Item-Level Query Inspector, Interactive Welch's t-Test Simulator).
+- [ ] **Control Plane SaaS Studio Panel:** Backend benchmark gatekeeper APIs and Admin Studio evaluation panels are live; a dedicated `ContinuousBenchmarkPanel` tab in `Prateek_website` `/rag/app` remains planned.
 
 ### Milestone 123: Hierarchical Memory Augmentation with Graph-of-Thoughts (GoT) Planning (v2.2.0-alpha1) — **Completed**
 - [x] **Platform Battery No. 30 Registration:** Cataloged `hierarchical_memory_got_planner` in `BatteryService` under `COMPUTATION_GRAPH`.
@@ -143,7 +143,7 @@ All 33 batteries are wired through strict Hexagonal dependency injection. Ground
 - [x] **Cognitive Graph Distillation:** Distills converged reasoning DAGs into contracted semantic knowledge nodes with empirical contraction ratio reporting ($C = 1 - |V_{\text{distilled}}| / |V_{\text{raw}}|$).
 - [x] **FastAPI REST Endpoints:** Mounted 9 REST endpoints under `/v1/got/*` and `/v1/tenants/{tenantId}/got/*` covering plan CRUD, transformations, autonomous execution loops, memory inspection, distillation, and simulation.
 - [x] **Decoupled API Client SDKs Extended:** Added full GoT plan, step, aggregate, execution, memory, distillation, and simulation parity to `@prat3010/retriever-client` (npm) and `retriever-python` (PyPI).
-- [x] **Control Plane Studio Upgraded:** Integrated dedicated 4-subview cockpit in `src/components/rag/GotPlanningPanel.tsx` in `/rag/app` under Design System 2.0 (Graph Topology DAG Canvas, Hierarchical Memory Pyramid L1/L2/L3, Thought Transformation Ledger, Interactive GoT & Aggregation Math Simulator).
+- [ ] **Control Plane SaaS Studio Panel:** Backend GoT APIs and Admin Studio (`tenant-cognitive-lab.tsx`) are live; a dedicated `GotPlanningPanel` tab in `Prateek_website` `/rag/app` remains planned.
 
 
 ### Milestone 124: Agent-Native Enterprise Modernization & Resilient Dual-Channel Architecture (v2.3.0-alpha1) — **Completed**
@@ -170,7 +170,7 @@ Following an architectural and community reality check against viral open-source
 - [x] **Platform Battery No. 31 Registration:** Registered `enterprise_saas_connectors_acl` in `BatteryService` under `SYSTEM_EXTENSIBILITY` with full parameter metadata and zero-toy verification.
 
 ### Milestone 126: Visual DAG Workflow Canvas & Agentic Graph Composer (v2.4.0) — **Completed (2026-09-24)**
-- [x] **Interactive Visual Workflow Studio in `apps/web`:** React 19 / Next.js 16 SVG-powered interactive canvas (`VisualDagCanvas.tsx`) in the Retriever Admin Dashboard with pan/zoom viewport navigation, draggable typed nodes, cubic Bézier spline connectors with directional arrowheads, real-time node parameter inspector drawer, and step-level telemetry.
+- [x] **Interactive Visual Workflow Studio in `apps/web`:** React 19 / Next.js 16 SVG-powered interactive canvas (`visual-dag-canvas.tsx`) in the Retriever Admin Dashboard with pan/zoom viewport navigation, draggable typed nodes, cubic Bézier spline connectors with directional arrowheads, real-time node parameter inspector drawer, and step-level telemetry.
 - [x] **Declarative Workflow Compiler & Kahn's Cycle Detection:** Built `DAGWorkflowCompiler` implementing Kahn's topological sort algorithm, cycle isolation with explicit `CyclicWorkflowError` raising, level-based parallel stage partitioning for concurrent sub-branch execution, and variable input-output contract verification.
 - [x] **Real-Time Step-by-Step Execution Stepper & Token Cost Attribution:** Built `DAGWorkflowExecutor` supporting concurrent topological stage execution, authentic node actions (input, hybrid retrieval, regex PII guardrails, context compression, string template prompts, LLM synthesis, faithfulness evaluator, conditional router), and step-level token cost attribution ($/token rate tables).
 - [x] **Pre-Configured Enterprise Template Library:** Integrated 4 production templates into `src/domain/workflow/templates.py`:
@@ -205,7 +205,7 @@ Following an architectural and community reality check against viral open-source
 ## 📚 Technical Documentation Hub
 
 - 🏛️ **Architecture & ADRs:** [`docs/architecture.md`](docs/architecture.md) • [`docs/decisions/`](docs/decisions/)
-- 🔌 **REST & SSE API Reference:** [`docs/api/`](docs/api/) (29 endpoints)
+- 🔌 **REST & SSE API Reference:** [`docs/api/`](docs/api/) (266 OpenAPI paths / 306 operations across 34 routers + WebSocket & static widget routes)
 - 🔒 **Enterprise Security Whitepaper:** [`docs/security/ENTERPRISE_RAG_SECURITY_WHITEPAPER.md`](docs/security/ENTERPRISE_RAG_SECURITY_WHITEPAPER.md)
 - 📜 **Grounding & Attestation Feature Guide:** [`docs/features/zkp-vector-attestation.md`](docs/features/zkp-vector-attestation.md)
 - 🛡️ **Enterprise Identity Federation & RB-VAC Feature Guide:** [`docs/features/enterprise-identity-federation.md`](docs/features/enterprise-identity-federation.md)
@@ -218,3 +218,12 @@ Following an architectural and community reality check against viral open-source
 - 🚀 **Production Deployment Guides:** [`docs/infrastructure/DEPLOYMENT.md`](docs/infrastructure/DEPLOYMENT.md)
 - 🤝 **Contributing Guidelines:** [`CONTRIBUTING.md`](CONTRIBUTING.md)
 
+---
+
+## **Related Architecture & Cross-References**
+
+- [Master Cross-Platform Roadmap (SSoT)](../Prateek_website/docs/UNIFIED_MASTER_ROADMAP.md)
+- [Project Health & Test Status](docs/operations/PROJECT_STATUS.md)
+- [RAG App Studio PRD](../Prateek_website/docs/24_RAG_App_Studio_PRD.md)
+- [Client Dashboard & SaaS Studio Roadmap](../Prateek_website/docs/CLIENT_DASHBOARD_ROADMAP.md)
+- [Technical Debt Ledger](docs/operations/TECH_DEBT.md)

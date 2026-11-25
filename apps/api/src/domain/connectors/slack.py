@@ -4,8 +4,6 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
-import httpx
-
 from src.domain.abstractions.connector import (
     BaseConnector,
     ConnectorConfig,
@@ -13,6 +11,7 @@ from src.domain.abstractions.connector import (
     ConnectorSyncState,
     DiscoveredDocument,
 )
+from src.domain.abstractions.io_ports import create_http_client
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +60,7 @@ class SlackConnector(BaseConnector):
             return False
 
         try:
-            async with httpx.AsyncClient(timeout=8.0) as client:
+            async with create_http_client(timeout=8.0) as client:
                 res = await client.post(
                     f"{self.SLACK_API_BASE}/auth.test",
                     headers=self._get_headers(config),
@@ -186,7 +185,7 @@ class SlackConnector(BaseConnector):
 
         # Live Slack Web API query
         headers = self._get_headers(config)
-        async with httpx.AsyncClient(timeout=15.0) as client:
+        async with create_http_client(timeout=15.0) as client:
             for ch in channels:
                 res = await client.get(
                     f"{self.SLACK_API_BASE}/conversations.history",

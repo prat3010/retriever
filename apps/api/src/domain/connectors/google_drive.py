@@ -2,8 +2,7 @@
 
 import logging
 from typing import Any
-
-import httpx
+from urllib.parse import urlencode
 
 from src.domain.abstractions.connector import (
     BaseConnector,
@@ -12,6 +11,7 @@ from src.domain.abstractions.connector import (
     ConnectorSyncState,
     DiscoveredDocument,
 )
+from src.domain.abstractions.io_ports import AsyncHttpClientProtocol, create_http_client
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +72,7 @@ class GoogleDriveConnector(BaseConnector):
             return False
 
         try:
-            async with httpx.AsyncClient(timeout=8.0) as client:
+            async with create_http_client(timeout=8.0) as client:
                 url = f"{self.DRIVE_API_BASE}/files/{folder_id}?fields=id,name,mimeType"
                 res = await client.get(url, headers=self._get_headers(config))
                 return res.status_code in (200, 404)
@@ -127,7 +127,7 @@ class GoogleDriveConnector(BaseConnector):
 
     async def _crawl_folder(
         self,
-        client: httpx.AsyncClient,
+        client: AsyncHttpClientProtocol,
         folder_id: str,
         folder_path: str,
         depth: int,
@@ -146,7 +146,7 @@ class GoogleDriveConnector(BaseConnector):
 
         url = (
             f"{self.DRIVE_API_BASE}/files"
-            f"?q={httpx.URL('', params={'q': query}).params['q']}"
+            f"?{urlencode({'q': query})}"
             f"&fields=files(id,name,mimeType,modifiedTime,size,md5Checksum,permissions(id,type,role,emailAddress,domain))"
             f"&pageSize=100"
         )
@@ -294,7 +294,7 @@ class GoogleDriveConnector(BaseConnector):
         headers = self._get_headers(config)
 
         try:
-            async with httpx.AsyncClient(timeout=30.0) as client:
+            async with create_http_client(timeout=30.0) as client:
                 return await self._crawl_folder(
                     client=client,
                     folder_id=folder_id,
@@ -332,7 +332,7 @@ class GoogleDriveConnector(BaseConnector):
         since_time = state.cursor
 
         try:
-            async with httpx.AsyncClient(timeout=30.0) as client:
+            async with create_http_client(timeout=30.0) as client:
                 docs = await self._crawl_folder(
                     client=client,
                     folder_id=folder_id,

@@ -47,7 +47,7 @@ class ExtractSchematicTextRequest(BaseModel):
 
 
 class MultimodalStatusResponse(BaseModel):
-    """Health check response for Battery #29."""
+    """Health check response for Battery #25."""
 
     battery_id: str = "multimodal_vision_graphrag"
     status: str = "active"
@@ -63,7 +63,7 @@ class MultimodalStatusResponse(BaseModel):
     status_code=status.HTTP_200_OK,
 )
 async def get_multimodal_status() -> MultimodalStatusResponse:
-    """Public health check endpoint for Multimodal Vision GraphRAG (Battery #29)."""
+    """Public health check endpoint for Multimodal Vision GraphRAG (Battery #25)."""
     return MultimodalStatusResponse(
         active_parameters={
             "bounding_box_normalized": True,

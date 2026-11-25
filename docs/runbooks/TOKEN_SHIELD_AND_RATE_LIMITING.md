@@ -104,8 +104,8 @@ Retriever implements the **HTML5 EventSource `Last-Event-ID` Standard**:
 ```text
 Server Event: id: 14\ndata: {"token": "architecture"}\n\n
                        ... (Network Disconnect) ...
-Client Reconnect: GET /v1/chat/stream HTTP/1.1
-                  Last-Event-ID: 14
+Client Stream:    POST /v1/tenants/{tenantId}/chat/sessions/{sessionId}/messages
+                  (Reconnect with Last-Event-ID: 14 if dropped)
 Server Response:  Resumes token stream from event #15 without re-invoking LLM!
 ```
 

@@ -65,7 +65,7 @@ This playbook documents the design, automation, empirical execution, and root-ca
 
 ## 3. Automated Benchmark Engine Architecture
 
-The load runner is implemented in [`scripts/run_load_benchmark.py`](file:///Users/prateeksharma/Developer/retriever/scripts/run_load_benchmark.py).
+The load runner is implemented in [`scripts/run_load_benchmark.py`](../../scripts/run_load_benchmark.py).
 
 ### Core Design Principles:
 1. **Microsecond Precision:** Rather than relying on coarse network timers, individual HTTP requests are timed using `time.perf_counter()`, capturing nanosecond-resolution deltas converted to floating-point milliseconds:
@@ -131,13 +131,13 @@ During the 20 Virtual User sweep (120 requests), the failure rate rose to **75.8
 
 To make these empirical results verifiable by clients, interviewers, and the open-source community, the findings are published directly to the production web application:
 
-1. **Structured Data Layer:** Results are automatically formatted and synced to [`src/data/benchmark_results.json`](file:///Users/prateeksharma/Developer/Prateek_website/src/data/benchmark_results.json).
-2. **Interactive Component:** [`src/components/rag/BenchmarkSection.tsx`](file:///Users/prateeksharma/Developer/Prateek_website/src/components/rag/BenchmarkSection.tsx) provides:
+1. **Structured Data Layer:** Results are automatically formatted and synced to [`src/data/benchmark_results.json`](../../../Prateek_website/src/data/benchmark_results.json).
+2. **Interactive Component:** [`src/components/rag/BenchmarkSection.tsx`](../../../Prateek_website/src/components/rag/BenchmarkSection.tsx) provides:
    * Dynamic concurrency tier selectors (5, 10, 20 VUs).
    * Animated numeric transitions powered by `@number-flow/react`.
    * Visual $P_{50}, P_{90}, P_{95}, P_{99}$ latency distribution bars.
    * Full Design System 2.0 dual-theme support (Azure Graphic Novel Print vs Noir Cyber Monospace).
-3. **Dedicated Public Route:** [`src/app/rag/benchmarks/page.tsx`](file:///Users/prateeksharma/Developer/Prateek_website/src/app/rag/benchmarks/page.tsx) exposes the complete technical writeup and methodology at `https://github.com/prat3010/retriever/benchmarks`.
+3. **Dedicated Public Route:** [`src/app/rag/benchmarks/page.tsx`](../../../Prateek_website/src/app/rag/benchmarks/page.tsx) exposes the complete technical writeup and methodology at `https://github.com/prat3010/retriever/benchmarks`.
 4. **Hero Badge Link:** The primary landing page at `https://github.com/prat3010/retriever` includes a prominent callout linking directly to the live benchmark dashboard.
 
 ---

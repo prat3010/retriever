@@ -3,8 +3,6 @@
 import logging
 from typing import Any
 
-import httpx
-
 from src.domain.abstractions.connector import (
     BaseConnector,
     ConnectorConfig,
@@ -12,6 +10,7 @@ from src.domain.abstractions.connector import (
     ConnectorSyncState,
     DiscoveredDocument,
 )
+from src.domain.abstractions.io_ports import AsyncHttpClientProtocol, create_http_client
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +69,7 @@ class NotionConnector(BaseConnector):
             )
 
         try:
-            async with httpx.AsyncClient(timeout=8.0) as client:
+            async with create_http_client(timeout=8.0) as client:
                 res = await client.get(
                     f"{self.NOTION_API_BASE}/users/me",
                     headers=self._get_headers(config),
@@ -123,7 +122,7 @@ class NotionConnector(BaseConnector):
 
     async def _fetch_table_markdown(
         self,
-        client: httpx.AsyncClient,
+        client: AsyncHttpClientProtocol,
         table_block_id: str,
         headers: dict[str, str],
         table_data: dict[str, Any],
@@ -178,7 +177,7 @@ class NotionConnector(BaseConnector):
 
     async def _fetch_page_content(
         self,
-        client: httpx.AsyncClient,
+        client: AsyncHttpClientProtocol,
         page_id: str,
         headers: dict[str, str],
         crawl_child_pages: bool = False,
@@ -299,7 +298,7 @@ class NotionConnector(BaseConnector):
         default_groups = config.configuration.get("default_groups", [])
 
         try:
-            async with httpx.AsyncClient(timeout=30.0) as client:
+            async with create_http_client(timeout=30.0) as client:
                 query_url = f"{self.NOTION_API_BASE}/databases/{database_id}/query"
                 res = await client.post(
                     query_url, headers=headers, json={"page_size": 100}
@@ -405,7 +404,7 @@ class NotionConnector(BaseConnector):
             }
 
         try:
-            async with httpx.AsyncClient(timeout=30.0) as client:
+            async with create_http_client(timeout=30.0) as client:
                 query_url = f"{self.NOTION_API_BASE}/databases/{database_id}/query"
                 res = await client.post(query_url, headers=headers, json=query_payload)
                 if res.status_code != 200:

@@ -1,7 +1,7 @@
 # @prat3010/retriever-mcp
 ### Universal Model Context Protocol (MCP) Server for the Retriever Cognitive Engine
 
-This package is the official **Agent-Native Interface** for the Retriever platform. It exposes administrative tenant provisioning, document ingestion, vector searching, and Battery #38 Graph-of-Thought planning directly to AI coding assistants (Antigravity, Claude Desktop, Cursor, Zed) via standard I/O (stdio).
+This package is the official **Agent-Native Interface** for the Retriever platform. It exposes administrative tenant provisioning, document ingestion, vector searching, and Battery #30 Graph-of-Thought planning directly to AI coding assistants (Antigravity, Claude Desktop, Cursor, Zed) via standard I/O (stdio).
 
 ---
 
@@ -28,7 +28,7 @@ This package is the official **Agent-Native Interface** for the Retriever platfo
 | `retriever_ingest_directory`| **Tenant / Write** | Recursively batch-upload all documents from a folder | `tenant_id: string`, `directory_path: string`, `extensions?: string[]`, `recursive?: boolean`, `max_files?: number` |
 | `retriever_list_documents` | **Tenant / Read** | List indexed documents, chunk counts, and statuses | `tenant_id: string`, `limit?: number` |
 | `retriever_hybrid_search` | **Tenant / Read** | Query knowledge via dense vector + BM25 with citations | `tenant_id: string`, `query: string`, `top_k?: number` |
-| `retriever_got_plan` | **Tenant / AI** | Execute Battery #38 Graph-of-Thought narrative branching | `tenant_id: string`, `prompt: string`, `branching_factor?: number` |
+| `retriever_got_plan` | **Tenant / AI** | Execute Battery #30 Graph-of-Thought narrative branching | `tenant_id: string`, `prompt: string`, `branching_factor?: number` |
 
 ---
 

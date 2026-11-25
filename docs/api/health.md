@@ -1,6 +1,6 @@
 ---
 id: Retriever_API_v1_health
-title: "API Specification: Health Probes & Uptime Monitoring (/v1/health)"
+title: "API Specification: Health Probes & Uptime Monitoring (/health)"
 tier: 4_api_gateway
 platform: retriever
 tags:
@@ -15,7 +15,7 @@ invariants:
   - "Readiness probe MUST verify PostgreSQL, Redis, and Ollama connections before returning 200 OK."
 ---
 
-# API Specification: Health Probes & Uptime Monitoring (`/v1/health`)
+# API Specification: Health Probes & Uptime Monitoring (`/health`)
 
 #api #health #kubernetes #probes #monitoring #uptime #retriever
 
@@ -29,11 +29,11 @@ invariants:
 flowchart TD
     K8s[Kubernetes Orchestrator / Load Balancer]
     
-    K8s -->|Every 10s| Live[/v1/health/liveness/]
+    K8s -->|Every 10s| Live["/health/liveness"]
     Live --> FastCheck[Check Process Memory & Event Loop]
     FastCheck --> LiveOK[200 OK]
     
-    K8s -->|Every 15s| Ready[/v1/health/readiness/]
+    K8s -->|Every 15s| Ready["/health/readiness"]
     Ready --> DB[PostgreSQL Connection Ping]
     Ready --> Redis[Redis L1/L2 Cache Ping]
     Ready --> Embed[Ollama Local Embedding Model Ping]
@@ -87,6 +87,20 @@ flowchart TD
   "uptimeSeconds": 864200
 }
 ```
+
+---
+
+### 2.3 Root Info Endpoint
+
+- **HTTP Method:** `GET`
+- **Path:** `/`
+- **Responses:** `200 OK`
+
+### 2.4 Prometheus Metrics (Non-OpenAPI Telemetry)
+
+- **HTTP Method:** `GET`
+- **Path:** `/metrics`
+- **Note:** Prometheus scrape endpoint exposed at the ASGI root (`prometheus_fastapi_instrumentator`).
 
 ---
 

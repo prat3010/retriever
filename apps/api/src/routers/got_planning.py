@@ -7,13 +7,14 @@ Exposes REST endpoints for:
 - Multi-antecedent thought aggregation.
 - 3-tier Hierarchical Working Memory inspection and distillation.
 - Interactive mathematical simulation for SaaS Studio.
-- Platform Battery #38 health check.
+- Platform Battery #30 health check.
 """
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
+from src.adapters.api.security import verify_tenant_or_admin
 from src.container import container
 from src.domain.abstractions.got_planner import (
     DistillationRequest,
@@ -45,6 +46,7 @@ def get_got_planner() -> Any:
     "/tenants/{tenantId}/got/plans",
     response_model=GoTPlanResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(verify_tenant_or_admin)],
 )
 async def create_got_plan(tenantId: str, request: GoTPlanRequest) -> GoTPlanResponse:
     """Initialize a new Graph-of-Thoughts reasoning session for a prompt."""
@@ -59,6 +61,7 @@ async def create_got_plan(tenantId: str, request: GoTPlanRequest) -> GoTPlanResp
     "/tenants/{tenantId}/got/plans/{planId}",
     response_model=GoTGraph,
     status_code=status.HTTP_200_OK,
+    dependencies=[Depends(verify_tenant_or_admin)],
 )
 async def get_got_plan(tenantId: str, planId: str) -> GoTGraph:
     """Retrieve full DAG graph state of an active or completed GoT plan."""
@@ -76,6 +79,7 @@ async def get_got_plan(tenantId: str, planId: str) -> GoTGraph:
     "/tenants/{tenantId}/got/plans/{planId}/step",
     response_model=GoTGraph,
     status_code=status.HTTP_200_OK,
+    dependencies=[Depends(verify_tenant_or_admin)],
 )
 async def step_got_plan(
     tenantId: str, planId: str, request: GoTStepRequest
@@ -94,6 +98,7 @@ async def step_got_plan(
     "/tenants/{tenantId}/got/plans/{planId}/execute",
     response_model=GoTGraph,
     status_code=status.HTTP_200_OK,
+    dependencies=[Depends(verify_tenant_or_admin)],
 )
 async def execute_got_plan(tenantId: str, planId: str) -> GoTGraph:
     """Autonomously drive GoT loop to terminal convergence."""
@@ -108,6 +113,7 @@ async def execute_got_plan(tenantId: str, planId: str) -> GoTGraph:
     "/tenants/{tenantId}/got/plans/{planId}/aggregate",
     response_model=GoTGraph,
     status_code=status.HTTP_200_OK,
+    dependencies=[Depends(verify_tenant_or_admin)],
 )
 async def aggregate_got_thoughts(
     tenantId: str, planId: str, request: GoTAggregateRequest
@@ -126,6 +132,7 @@ async def aggregate_got_thoughts(
     "/tenants/{tenantId}/got/memory/hierarchy",
     response_model=HierarchicalMemoryView,
     status_code=status.HTTP_200_OK,
+    dependencies=[Depends(verify_tenant_or_admin)],
 )
 async def get_hierarchical_memory(tenantId: str) -> HierarchicalMemoryView:
     """Retrieve multi-tier memory view (L1 Scratchpad, L2 Episodic, L3 Semantic) for tenant."""
@@ -137,6 +144,7 @@ async def get_hierarchical_memory(tenantId: str) -> HierarchicalMemoryView:
     "/tenants/{tenantId}/got/memory/distill",
     response_model=DistillationResult,
     status_code=status.HTTP_200_OK,
+    dependencies=[Depends(verify_tenant_or_admin)],
 )
 async def distill_got_graph(
     tenantId: str, request: DistillationRequest
@@ -167,11 +175,11 @@ async def simulate_got(request: GoTSimulateRequest) -> GoTSimulateResponse:
     status_code=status.HTTP_200_OK,
 )
 async def got_battery_health() -> dict[str, Any]:
-    """Health check endpoint for Platform Battery #38 (hierarchical_memory_got_planner)."""
+    """Health check endpoint for Platform Battery #30 (hierarchical_memory_got_planner)."""
     return {
         "status": "healthy",
         "battery_id": "hierarchical_memory_got_planner",
-        "battery_number": 38,
+        "battery_number": 30,
         "category": "computation_graph",
         "milestone": "M123 (v2.2.0-alpha1)",
         "capabilities": [

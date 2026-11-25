@@ -1,14 +1,14 @@
 # Enterprise Change-Data-Capture (CDC) & Community Connectors Ecosystem
 
 **Milestone:** M111 (v1.1.0-alpha1)  
-**System Layer:** Data Ingestion & System Extensibility (Platform Battery #27)  
+**System Layer:** Data Ingestion & System Extensibility (Platform Battery #23)  
 **Architecture:** Monotonic High-Watermark CDC + Content ETag Diffing + Dynamic Plugin Decorator Registry  
 
 ---
 
 ## 1. Executive Summary
 
-Milestone 111 registers **Platform Battery #27 (`cdc_community_connectors`)** under the `SYSTEM_EXTENSIBILITY` category.
+Milestone 111 registers **Platform Battery #23 (`cdc_community_connectors`)** under the `SYSTEM_EXTENSIBILITY` category.
 
 In enterprise cognitive search, static file uploads represent a small fraction of organizational intelligence. Mission-critical business context is continuously generated across operational OLTP databases (customer records, inventory changes, ledger mutations), cloud bucket drops (PDFs, raw datasets), and developer workspace activity (GitHub pull requests, Slack channel threads).
 

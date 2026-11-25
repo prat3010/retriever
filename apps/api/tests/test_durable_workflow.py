@@ -408,3 +408,53 @@ def test_rest_api_workflow_lifecycle(client: TestClient):
         assert cancel_resp.status_code == 200
         cancel_data = cancel_resp.json()
         assert cancel_data["status"] == "cancelled"
+
+
+@pytest.mark.asyncio
+async def test_list_executions_healthy_empty_db_does_not_leak_memory(
+    repo: SqlWorkflowRepository, monkeypatch: pytest.MonkeyPatch
+):
+    """Healthy DB returning 0 rows must return ([], 0) instead of leaking in-memory cache."""
+    from contextlib import asynccontextmanager
+    from unittest.mock import AsyncMock, MagicMock
+
+    import src.adapters.database.workflow_repository as repo_mod
+
+    tenant_id = str(uuid.uuid4())
+    exec_id = f"exec_{uuid.uuid4().hex[:8]}"
+
+    fake_session = AsyncMock()
+    fake_session.add = MagicMock()
+
+    empty_scalars = MagicMock()
+    empty_scalars.all.return_value = []
+    rows_result = MagicMock()
+    rows_result.scalars.return_value = empty_scalars
+
+    count_result = MagicMock()
+    count_result.scalar.return_value = 0
+
+    fake_session.execute = AsyncMock(side_effect=[rows_result, count_result])
+
+    @asynccontextmanager
+    async def fake_tenant_session(tenant_id: str):
+        yield fake_session
+
+    monkeypatch.setattr(repo_mod, "tenant_session", fake_tenant_session)
+
+    # First persist an execution successfully to DB (populates memory + clears unsaved set)
+    rec = WorkflowExecutionRecord(
+        execution_id=exec_id,
+        tenant_id=tenant_id,
+        workflow_name="synthetic_eval_generator",
+        status=WorkflowStatus.RUNNING,
+        total_steps=2,
+    )
+    await repo.create_execution(rec)
+
+    # Now DB returns 0 rows for a filtered/empty query — must NOT fall back to _memory_executions
+    records, total = await repo.list_executions(
+        tenant_id, status=WorkflowStatus.COMPLETED
+    )
+    assert records == []
+    assert total == 0

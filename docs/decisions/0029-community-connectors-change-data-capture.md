@@ -17,7 +17,7 @@ Prior to Milestone 111:
 2. **Heavyweight CDC Overhead:** Traditional CDC pipelines (e.g. Debezium, Kafka Connect) introduce substantial infrastructure complexity, JVM memory overhead, and separate operational clusters that violate Retriever's single-binary, un-bloated deployment ethos.
 3. **Lack of Extensible Community SDK:** Third-party developers lacked a standardized, decorator-driven plugin interface to contribute new enterprise connectors without modifying core domain routing logic.
 
-To resolve these challenges, Retriever introduced **Platform Battery #27: Enterprise CDC & Community Connectors Ecosystem** (`v1.1.0-alpha1`, Milestone 111).
+To resolve these challenges, Retriever introduced **Platform Battery #23: Enterprise CDC & Community Connectors Ecosystem** (`v1.1.0-alpha1`, Milestone 111).
 
 ---
 
@@ -44,7 +44,7 @@ Exposed administrative and catalog APIs:
 - `GET /v1/admin/connectors/manifests`: Returns connector descriptor schemas and default parameters.
 - `POST /v1/admin/tenants/{tenantId}/connectors/{connectorId}/sync`: Dispatches incremental synchronizations and persists cursor updates.
 
-Registered in `BatteryService` as **Battery #27 (`cdc_community_connectors`)**.
+Registered in `BatteryService` as **Battery #23 (`cdc_community_connectors`)**.
 
 ### Positive Consequences
 - **Zero Heavyweight Infrastructure:** No Kafka, Zookeeper, or JVM brokers required; runs entirely within standard async Python background tasks.

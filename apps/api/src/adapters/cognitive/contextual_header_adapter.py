@@ -39,7 +39,7 @@ class ContextualHeaderGeneratorAdapter(ContextualHeaderGeneratorPort):
         self,
         api_key: str = "",
         base_url: str = "",
-        default_model: str = "gemini-1.5-flash",
+        default_model: str = "gemini-2.5-flash",
         max_concurrent: int = 5,
         timeout_seconds: float = 12.0,
     ) -> None:

@@ -1,7 +1,7 @@
 """FastAPI Router for Zero-Knowledge Proof (ZKP) Vector Attestation & Verifiable Document Grounding (M118).
 
 Exposes:
-- Battery #33 operational health probe (`/v1/zkp/health`)
+- Battery #26 operational health probe (`/v1/zkp/health`)
 - Document Merkle tree root commitment computation (`/v1/tenants/{tenantId}/zkp/merkle-root/{documentId}`)
 - Chunk Merkle inclusion proof generation (`/v1/tenants/{tenantId}/zkp/proof/chunk/{chunkId}`)
 - Grounding Certificate token issuance (`/v1/tenants/{tenantId}/zkp/attest`)
@@ -32,7 +32,7 @@ router = APIRouter(tags=["Zero-Knowledge Vector Attestation & Grounding"])
 
 
 class ZkpHealthResponse(BaseModel):
-    """Health check and parameter status for Platform Battery #33."""
+    """Health check and parameter status for Platform Battery #26."""
 
     battery_id: str = "zkp_vector_attestation"
     status: str = "healthy"
@@ -83,7 +83,7 @@ class VerifyCertificateRequest(BaseModel):
 
 @router.get("/v1/zkp/health", response_model=ZkpHealthResponse)
 async def get_zkp_health() -> ZkpHealthResponse:
-    """Operational health probe and authority public key for Battery #33."""
+    """Operational health probe and authority public key for Battery #26."""
     adapter = container.zkp_attestation_adapter
     return ZkpHealthResponse(
         authority_public_key=adapter.get_authority_public_key(),

@@ -113,7 +113,7 @@ sequenceDiagram
     participant Secondary as Secondary LLM (e.g. GPT-4o Mini)
     participant Local as Local SLM (Ollama Qwen 2.5)
 
-    Client->>Orch: POST /v1/chat/completions (model="claude-3-5-sonnet")
+    Client->>Orch: POST /v1/tenants/{tenantId}/chat/completions (model="claude-3-5-sonnet")
     Orch->>Budget: get_tenant_budget(tenant_id)
     Budget-->>Orch: { monthly_spend: $42.10, limit: $50.00, action: "downgrade_free" }
     

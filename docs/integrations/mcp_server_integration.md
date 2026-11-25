@@ -14,7 +14,7 @@ Through standardized JSON-RPC 2.0 messages over Server-Sent Events (SSE) and HTT
 7. Inspect tenant quotas, token usage, and cache health (`system_metrics`).
 8. Run Llama Guard 3 safety validation and prompt guardrails (`guardrail_check`).
 9. Compress context windows using LongLLMLingua token reduction (`summarize_context`).
-10. Inspect all 20 platform batteries and live benchmarks (`list_batteries`, `battery_inspect`).
+10. Inspect all 33 canonical platform batteries and live benchmarks (`list_batteries`, `battery_inspect`).
 
 ---
 
@@ -43,9 +43,9 @@ Through standardized JSON-RPC 2.0 messages over Server-Sent Events (SSE) and HTT
        │              │              │              │
        ▼              ▼              ▼              ▼
 ┌──────────────┐┌──────────────┐┌──────────────┐┌──────────────┐
-│ Battery #1   ││ Battery #5   ││ Battery #6   ││ Battery #12  │
-│ Dense HNSW   ││ Python REPL  ││ GraphRAG     ││ Llama Guard  │
-│ + BM25 Hybrid││ RLM Sandbox  ││ Topology     ││ Safety Rails │
+│ Batteries #1–2││ Battery #5   ││ Battery #6   ││ Battery #12  │
+│ BM25 + HNSW  ││ Python REPL  ││ GraphRAG     ││ Llama Guard  │
+│ Hybrid Search││ RLM Sandbox  ││ Topology     ││ Safety Rails │
 └──────────────┘└──────────────┘└──────────────┘└──────────────┘
 ```
 

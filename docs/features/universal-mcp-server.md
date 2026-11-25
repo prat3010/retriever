@@ -1,19 +1,19 @@
 # Universal Model Context Protocol (MCP) Tool Server
 
 **Milestone:** M103 (v0.88.0)  
-**System Layer:** Tool Protocols & System Extensibility (Platform Battery #23)  
+**System Layer:** Tool Protocols & System Extensibility (Platform Battery #19)  
 **Architecture:** JSON-RPC 2.0 Protocol + SSE & Stdio Transports + Dynamic Battery Dispatcher  
 
 ---
 
 ## 1. Executive Summary
 
-Milestone 103 registers **Platform Battery #23 (`universal_mcp_server`)** under the `SYSTEM_EXTENSIBILITY` category.
+Milestone 103 registers **Platform Battery #19 (`universal_mcp_server`)** under the `SYSTEM_EXTENSIBILITY` category.
 
 The **Model Context Protocol (MCP)**, open-sourced by Anthropic, is the industry standard for exposing backend capabilities and tools to frontier AI models, IDEs (Claude Desktop, Cursor, Zed, Windsurf), and autonomous multi-agent orchestrators.
 
 Milestone 103 transforms Retriever into a Universal MCP Server:
-- **Exposes 20+ Platform Batteries as Standardized MCP Tools:** Allows Claude or Cursor to directly invoke hybrid search, ColBERT MaxSim reranking, Python REPL sandboxes, GraphRAG community queries, and PII redaction.
+- **Exposes Core Platform Batteries as Standardized MCP Tools:** Allows Claude or Cursor to directly invoke hybrid search, ColBERT MaxSim reranking, Python REPL sandboxes, GraphRAG community queries, and PII redaction.
 - **Dual Transports:** Supports both **Server-Sent Events (SSE)** over HTTP (`/v1/mcp/sse`) for remote web clients and standard I/O (**Stdio**) for desktop IDE integrations.
 - **Strict Tenant RLS Boundary:** Every MCP request payload passes authenticated tenant credentials, preventing cross-tenant information leaks.
 
@@ -25,7 +25,7 @@ Milestone 103 transforms Retriever into a Universal MCP Server:
 - **Category:** `SYSTEM_EXTENSIBILITY`
 - **Latency Profile:** `<2ms` protocol dispatch overhead
 - **Algorithm Foundation:** JSON-RPC 2.0 + Server-Sent Events (SSE) / Stdio Protocol Serialization
-- **Health Check Endpoint:** `/v1/mcp`
+- **Health Check Endpoint:** `GET /v1/mcp/tools`
 
 ### Exposed Tools Catalog
 | Tool Name | Underlying Battery | Description |

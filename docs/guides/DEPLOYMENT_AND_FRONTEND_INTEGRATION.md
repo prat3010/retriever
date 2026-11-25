@@ -198,7 +198,7 @@ Before querying Retriever, create a tenant workspace. You can do this:
       "plan": "enterprise"
     }'
   ```
-  Note the returned `tenant_id` and issue an API key via `/v1/admin/tenants/{tenantId}/keys`.
+  Note the returned `tenant_id` and issue an API key via `/v1/admin/tenants/{tenantId}/api-keys`.
 
 ---
 
@@ -209,7 +209,7 @@ Embed a responsive AI assistant into **any website** (HTML, Webflow, WordPress, 
 Add this tag before `</body>`:
 ```html
 <script 
-  src="https://api.yourdomain.com/v1/integrations/extension/bundle" 
+  src="https://api.yourdomain.com/widget.js" 
   data-tenant="YOUR_TENANT_ID" 
   data-key="YOUR_TENANT_API_KEY" 
   data-api-url="https://api.yourdomain.com"

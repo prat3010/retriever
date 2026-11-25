@@ -17,7 +17,7 @@ Prior to Milestone 105, Retriever lacked:
 2. **Mid-Flight Model Escalation:** If a mid-tier model encountered persistent tool exceptions, iterative reasoning loops, or repeated failures, it could not seamlessly escalate execution context to a frontier reasoning tier without aborting the session and losing conversation state.
 3. **Counterfactual Economic Accounting:** Tenants could not observe or verify how much capital was saved through multi-model orchestration compared against a monolithic frontier-only baseline.
 
-To solve these challenges, Retriever introduced **Platform Battery #24: Smart Tool Gateway & Multi-Model Economic Orchestrator** (`v0.90.0`, Milestone 105).
+To solve these challenges, Retriever introduced the **Smart Tool Gateway & Multi-Model Economic Orchestrator** (`v0.90.0`, Milestone 105, unified under Platform Battery `#20` `react_execution_loop`).
 
 ---
 

@@ -1,10 +1,10 @@
 # @prat3010/retriever-client
 
-Official TypeScript and JavaScript client SDK for **Retriever Enterprise Cognitive Engine** (`v1.0.0-rc1`).
+Official TypeScript and JavaScript client SDK for **Retriever Enterprise Cognitive Engine** (`v1.0.0`).
 
 [![npm version](https://img.shields.io/npm/v/@prat3010/retriever-client.svg)](https://www.npmjs.com/package/@prat3010/retriever-client)
 [![License](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](LICENSE)
-[![Batteries](https://img.shields.io/badge/batteries-26%20included-ff69b4.svg)](#-26-platform-batteries-coverage)
+[![Batteries](https://img.shields.io/badge/batteries-33%20included-ff69b4.svg)](#-platform-batteries-coverage)
 
 ---
 
@@ -79,7 +79,7 @@ Coordinate multi-role agent consensus (Planner, Auditor, Synthesizer, Skeptic):
 ```typescript
 const debate = await client.executeSwarmDebate(
   "Analyze high-concurrency database migration from MySQL to PostgreSQL pgvector",
-  ["planner", "auditor", "synthesizer", "skeptic"],
+  ["planner", "forensic_auditor", "code_synthesizer", "skeptic_critic"],
   2 // Max rounds
 );
 
@@ -90,7 +90,7 @@ console.log(`Pruned ${debate.pruned_hallucinations_count} unverified hallucinati
 
 ---
 
-## 🧠 Cognitive Memory Consolidation (Battery #25)
+## 🧠 Cognitive Memory Consolidation (Battery #21)
 
 Query and synthesize long-horizon episodic & procedural memory:
 
@@ -107,18 +107,18 @@ await client.synthesizeMemoryExperience(sessionId);
 
 ---
 
-## 🔋 26 Platform Batteries Coverage
+## 🔋 Platform Batteries Coverage
 
 | Battery | Feature | Method |
 |:---:|:---|:---|
 | **1–3** | Hybrid Retrieval & ColBERT Rerank | `client.search()` |
 | **4** | Layout OCR & Ingestion | `client.uploadDocument()` |
 | **5** | RLM Python REPL Sandbox | `client.executeRlmCode()` |
-| **21** | Micro-Enclave Remote Attestation | `client.getEnclaveAttestation()` |
-| **23** | Universal MCP Tools Protocol | `client.listMcpTools()`, `client.callMcpTool()` |
-| **24** | Autonomous ReAct Loop | `client.streamReActChat()` |
-| **25** | Cognitive Agent Memory | `client.queryCognitiveMemory()`, `client.synthesizeMemoryExperience()` |
-| **26** | Multi-Agent Swarm Quorum | `client.executeSwarmDebate()` |
+| **19** | Universal MCP Tools Protocol | `client.listMcpTools()`, `client.callMcpTool()` |
+| **20** | Autonomous ReAct Loop | `client.streamReActChat()` |
+| **21** | Cognitive Agent Memory | `client.queryCognitiveMemory()`, `client.synthesizeMemoryExperience()` |
+| **22** | Multi-Agent Swarm Quorum | `client.executeSwarmDebate()` |
+| **23–33** | Connectors, K8s Operator, Vision GraphRAG, ZKP, RB-VAC, Tuning, Benchmarks, GoT, SaaS ACL, DAG Composer & System 1 | See [`src/index.ts`](src/index.ts) |
 
 ---
 

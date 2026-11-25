@@ -196,11 +196,11 @@ Direct REST probe verification was conducted against the production Oracle Cloud
 
 ### 🛡️ Phase 1: Immediate Security & Tenancy Hardening (P0)
 1. **Fix SAML 2.0 Signature Verification:**  
-   In [`apps/api/src/adapters/security/identity_federation_adapter.py`](file:///Users/prateeksharma/Developer/retriever/apps/api/src/adapters/security/identity_federation_adapter.py#L99-L195), validate the XMLDSig signature against `config.idp_certificate` using `xmlsec` or `signxml` before setting `is_verified = True`.
+   In [`apps/api/src/adapters/security/identity_federation_adapter.py`](../../apps/api/src/adapters/security/identity_federation_adapter.py#L99-L195), validate the XMLDSig signature against `config.idp_certificate` using `xmlsec` or `signxml` before setting `is_verified = True`.
 2. **Enforce Strict PostgreSQL RLS:**  
-   - Add `FORCE ROW LEVEL SECURITY` to [`setup.py:32`](file:///Users/prateeksharma/Developer/retriever/apps/api/src/adapters/database/setup.py#L32).
+   - Add `FORCE ROW LEVEL SECURITY` to [`setup.py:32`](../../apps/api/src/adapters/database/setup.py#L32).
    - Add the 8 missing tables to the RLS enablement list in `setup.py` and generate an Alembic migration.
-   - Add `WHERE tenant_id = :tenant_id` to `soft_delete()` in [`document_repository.py:116`](file:///Users/prateeksharma/Developer/retriever/apps/api/src/adapters/database/document_repository.py#L116).
+   - Add `WHERE tenant_id = :tenant_id` to `soft_delete()` in [`document_repository.py:116`](../../apps/api/src/adapters/database/document_repository.py#L116).
 3. **Remove Frontend Fallback UUIDs:**  
    Remove `|| "00000000-0000-0000-0000-000000000000"` fallbacks in `apps/web/src/app/(dashboard)/gateway/page.tsx:38` and `edge/page.tsx:82`; require `selectedTenantId` or return 403.
 4. **Fix Cross-Tenant Benchmark Leak:**  

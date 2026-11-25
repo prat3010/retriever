@@ -9,7 +9,7 @@
 ## 1. Health Checks & Battery Verification
 
 ### 1.1 Verify Platform Battery Status
-Confirm that Battery #27 (`cdc_community_connectors`) is operational:
+Confirm that Battery #23 (`cdc_community_connectors`) is operational:
 
 ```bash
 curl -s -H "X-Admin-Master-Key: $ADMIN_MASTER_KEY" \

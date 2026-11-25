@@ -52,7 +52,7 @@ HDBSCAN constructs a Minimum Spanning Tree over the mutual reachability graph, c
 
 ## 3. Community Summarization & Query Flow
 
-1. **Entity Extraction:** Extracts typed entities and relationships (e.g. `(Micro-Enclave)-[AUTHENTICATES]->(PCR0)`) during ingestion.
+1. **Entity Extraction:** Extracts typed entities and relationships (e.g. `(Tenant)-[OWNS]->(Document)`) during ingestion.
 2. **HDBSCAN Partitioning:** Automatically clusters entity embeddings into $C_1, C_2, \dots, C_m$ communities, labeling unclassifiable nodes as noise (Cluster $-1$).
 3. **Hierarchical Summarization:** Generates an executive summary for each community using a background LLM routine, pre-grounding high-level theme questions (e.g. "What are the major security architectures in this repository?").
 
@@ -67,7 +67,7 @@ HDBSCAN constructs a Minimum Spanning Tree over the mutual reachability graph, c
   - `cluster_selection_epsilon`: $0.15$
   - `cluster_selection_method`: `"eom"` (Excess of Mass)
 - **Latency Profile:** $\sim 35\text{ms}$ for graphs of 500+ entities.
-- **Health Check Endpoint:** `GET /v1/graph/communities`
+- **Health Check Endpoint:** `GET /v1/admin/tenants/{tenantId}/graph/communities`
 
 ---
 

@@ -391,7 +391,7 @@ async def voice_stream_websocket(
     active_agent_task: asyncio.Task | None = None
 
     async def rag_copilot_response(user_query: str) -> str:
-        from src.domain.abstractions.search import SearchQuery
+        from src.domain.abstractions.retrieval import SearchQuery
 
         try:
             search_res = await container.search_service.search(

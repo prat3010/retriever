@@ -1,14 +1,14 @@
 # Kubernetes Native Operator & Production Helm Cloud-Native Orchestrator
 
 **Milestone:** M112 (v1.2.0-alpha1)  
-**System Layer:** Cloud-Native Orchestration & Infrastructure Resiliency (Platform Battery #28)  
+**System Layer:** Cloud-Native Orchestration & Infrastructure Resiliency (Platform Battery #24)  
 **Architecture:** Level-Triggered State Reconciliation + CRD OpenAPI v3 Validation + Production Helm 3 Package  
 
 ---
 
 ## 1. Executive Summary
 
-Milestone 112 registers **Platform Battery #28 (`kubernetes_native_operator`)** under the `SYSTEM_EXTENSIBILITY` architectural category.
+Milestone 112 registers **Platform Battery #24 (`kubernetes_native_operator`)** under the `SYSTEM_EXTENSIBILITY` architectural category.
 
 While single-machine Docker Compose setups serve development environments, enterprise deployments mandate high-availability multi-replica pod scheduling, automated HorizontalPodAutoscalers, zero-downtime rolling upgrades, hardware-sensed GPU acceleration, and automated disaster recovery.
 

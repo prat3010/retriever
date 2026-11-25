@@ -9,7 +9,7 @@
 ## 1. Routine Verification & Health Checks
 
 ### 1.1 Verify Platform Battery Status
-Check that Battery #13 (`nemo_conversational_guardrails`) is active and registered:
+Check that Battery #14 (`nemo_conversational_guardrails`) is active and registered:
 
 ```bash
 curl -s -H "X-Admin-Master-Key: $ADMIN_MASTER_KEY" \
@@ -39,7 +39,7 @@ To set up a new tenant with the **Enterprise Customer Support** rails:
    - Under **Colang Flow Specifications**, choose **Enterprise Customer Support** from the template dropdown.
    - Adjust PII Redaction, Competitor Shielding, and Grounding Threshold.
    - Click **Save Guardrails**.
-2. **Via Client SaaS Studio ([`retriever.run/rag/app`](http://localhost:3000)):**
+2. **Via Client SaaS Studio (`https://prateeq.in/rag/app`):**
    - Navigate to the **NeMo Guardrails** panel.
    - Select preset template or edit rules.
    - Click **Save Policy Config**.

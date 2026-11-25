@@ -61,3 +61,11 @@ flowchart TD
 ## 🔗 Related Architecture & Cross-References
 - [Chat API Specification](../api/chat.md)
 - [Zero-Trust Storage & Encryption](../infrastructure/storage_and_encryption.md)
+
+---
+
+## **Related Architecture & Cross-References**
+
+- [Chat API Specification](../api/chat.md)
+- [Compliance & Sovereignty](../infrastructure/storage_and_encryption.md)
+- [Audit Logging](../infrastructure/telemetry_and_observability.md)

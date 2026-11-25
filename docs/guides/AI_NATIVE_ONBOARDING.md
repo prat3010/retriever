@@ -28,16 +28,16 @@ To guarantee consistent behavior regardless of which IDE or AI tool the develope
 
 | Assistant / Environment | Manifest File | Role |
 |---|---|---|
-| **Antigravity / Windsurf / OpenCode** | [`AGENTS.md`](file:///Users/prateeksharma/Developer/retriever/AGENTS.md) & [`.agents/AGENTS.md`](file:///Users/prateeksharma/Developer/retriever/.agents/AGENTS.md) | Universal agent behavior specification and 4-beat concierge instructions. |
-| **Cursor IDE** | [`.cursorrules`](file:///Users/prateeksharma/Developer/retriever/.cursorrules) & [`.cursor/rules/setup.mdc`](file:///Users/prateeksharma/Developer/retriever/.cursor/rules/setup.mdc) | Composer & Chat rules intercepting `Setup` and enforcing Hexagonal guidelines. |
-| **Anthropic Claude Code** | [`CLAUDE.md`](file:///Users/prateeksharma/Developer/retriever/CLAUDE.md) | CLI agent instructions with setup protocol and verification loops. |
-| **GitHub Copilot Workspace** | [`.github/copilot-instructions.md`](file:///Users/prateeksharma/Developer/retriever/.github/copilot-instructions.md) | Chat instructions for Copilot workspace initialization. |
+| **Antigravity / Windsurf / OpenCode** | [`AGENTS.md`](../../AGENTS.md) & [`.agents/AGENTS.md`](../../.agents/AGENTS.md) | Universal agent behavior specification and 4-beat concierge instructions. |
+| **Cursor IDE** | [`.cursorrules`](../../.cursorrules) & [`.cursor/rules/setup.mdc`](../../.cursor/rules/setup.mdc) | Composer & Chat rules intercepting `Setup` and enforcing Hexagonal guidelines. |
+| **Anthropic Claude Code** | [`CLAUDE.md`](../../CLAUDE.md) | CLI agent instructions with setup protocol and verification loops. |
+| **GitHub Copilot Workspace** | [`.github/copilot-instructions.md`](../../.github/copilot-instructions.md) | Chat instructions for Copilot workspace initialization. |
 
 ---
 
 ## 🛠️ The Preflight Diagnostic Tool
 
-AI agents execute [`scripts/agent_preflight.py`](file:///Users/prateeksharma/Developer/retriever/scripts/agent_preflight.py) to assess system readiness:
+AI agents execute [`scripts/agent_preflight.py`](../../scripts/agent_preflight.py) to assess system readiness:
 
 ```bash
 # Formatted ANSI report (for humans & terminal viewers)

@@ -11,20 +11,26 @@ if _processing_core not in sys.path:
 
 import pytest
 
+import src.adapters  # noqa: F401
+
 
 @pytest.fixture(autouse=True)
 def reset_rate_limit_state():
     try:
         from src.adapters.api.rate_limiter import TenantRateLimiterMiddleware
+        from src.adapters.api.security import reset_revoked_tokens
 
         TenantRateLimiterMiddleware.reset_all()
+        reset_revoked_tokens()
     except Exception:
         pass
     yield
     try:
         from src.adapters.api.rate_limiter import TenantRateLimiterMiddleware
+        from src.adapters.api.security import reset_revoked_tokens
 
         TenantRateLimiterMiddleware.reset_all()
+        reset_revoked_tokens()
     except Exception:
         pass
 

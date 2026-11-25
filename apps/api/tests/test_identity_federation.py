@@ -1,4 +1,4 @@
-"""Tests for Enterprise Identity Federation (SAML 2.0 / SCIM 2.0) & RB-VAC (M119, Battery #34)."""
+"""Tests for Enterprise Identity Federation (SAML 2.0 / SCIM 2.0) & RB-VAC (M119, Battery #27)."""
 
 import base64
 import xml.etree.ElementTree as ET
@@ -460,7 +460,7 @@ async def test_fastapi_identity_endpoints(test_tenant_id: str):
 
 @pytest.mark.asyncio
 async def test_battery_34_registration():
-    """Verify Platform Battery #34 is cataloged in BatteryService under SAFETY_DEFENSE."""
+    """Verify Platform Battery #27 is cataloged in BatteryService under SAFETY_DEFENSE."""
     b = battery_service.get_battery("enterprise_identity_federation")
     assert b is not None
     assert b.id == "enterprise_identity_federation"

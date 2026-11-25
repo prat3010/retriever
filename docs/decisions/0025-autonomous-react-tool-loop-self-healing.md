@@ -16,7 +16,7 @@ Prior to Milestone 104, Retriever supported single-step tool calling and DAG-bas
 3. **Infinite Invocation Loops:** Without cryptographic signature fingerprinting, generative models frequently entered infinite repetitive loops calling the identical tool with identical parameters, exhausting token budgets and hanging user sessions.
 4. **Lack of Transparent Streaming Observability:** Existing endpoints either returned monolithic results or raw token streams without intermediate thought-action-observation lifecycle tracing.
 
-To resolve these limitations, Retriever introduced **Platform Battery #23: Autonomous Multi-Turn ReAct Tool Loop & Self-Healing Execution Engine** (`v0.89.0`, Milestone 104), opening **Phase N: Autonomous Cognitive Agents & Self-Healing Swarms**.
+To resolve these limitations, Retriever introduced **Platform Battery #20: Autonomous Multi-Turn ReAct Tool Loop & Self-Healing Execution Engine** (`v0.89.0`, Milestone 104), opening **Phase N: Autonomous Cognitive Agents & Self-Healing Swarms**.
 
 ---
 

@@ -263,7 +263,7 @@ class Container:
                 return BraveSearchAdapter(api_key=key)
             return TavilySearchAdapter(api_key=key)
 
-        # --- System 1 Fast-Path Decision Plane (Battery #42 - TypeSafe Jev) ---
+        # --- System 1 Fast-Path Decision Plane (Battery #33 - TypeSafe Jev) ---
         jev_client = JevClient(
             api_key=settings.JEV_API_KEY,
             base_url=settings.JEV_BASE_URL,

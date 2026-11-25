@@ -142,10 +142,11 @@ class Settings(BaseSettings):
                     "KEY_ENCRYPTION_KEY must be set to a secure 32-byte key in production. "
                     "Set KEY_ENCRYPTION_KEY env var to a base64 or hex-encoded 32-byte value."
                 )
-            if self.CORS_ORIGINS == "*":
+            cors_origins = [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+            if "*" in cors_origins:
                 logger.warning(
-                    "CORS_ORIGINS is set to '*' in production. "
-                    "Set CORS_ORIGINS to a comma-separated list of allowed origins."
+                    "CORS_ORIGINS contains '*' in production. "
+                    "Set CORS_ORIGINS to an explicit comma-separated list of allowed origins."
                 )
             if (
                 not self.SECRET_KEY
@@ -210,7 +211,6 @@ class Settings(BaseSettings):
     # Session JWT signing secret. Development-only default; production requires a
     # secure random value (enforced by validate_production_secrets).
     SECRET_KEY: str = "dev-retriever-jwt-secret-change-me"
-    ENCLAVE_ROOT_SEED: str | None = None
 
     # Cognitive Provider Keys
     COHERE_API_KEY: str = ""
@@ -237,7 +237,7 @@ class Settings(BaseSettings):
     SERVERLESS_GPU_TIER: str = "A10G"
     SERVERLESS_IDLE_TIMEOUT_SEC: int = 300
 
-    # System 1 Fast-Path Decision Plane (Battery #42 - TypeSafe Jev)
+    # System 1 Fast-Path Decision Plane (Battery #33 - TypeSafe Jev)
     JEV_API_KEY: str | None = None
     JEV_BASE_URL: str = "https://api.typesafe.ai/v1"
     SYSTEM_ONE_DECISION_ENGINE: Literal["auto", "jev", "llm", "heuristic"] = "auto"
@@ -246,7 +246,7 @@ class Settings(BaseSettings):
     JEV_TIMEOUT_MS: int = 400
 
     # CORS
-    CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000,*"
+    CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
 
     # Observability & Telemetry
     OTLP_ENDPOINT: str = ""

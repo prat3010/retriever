@@ -116,3 +116,11 @@ Following Retriever's strict Hexagonal boundaries:
 - [Agentic API Specification](../api/agentic.md)
 - [RLM API Specification](../api/rlm.md)
 - [Hybrid Search & Fusion](hybrid_search_and_fusion.md)
+
+---
+
+## **Related Architecture & Cross-References**
+
+- [Agentic API Specification](../api/agentic.md)
+- [RLM API Specification](../api/rlm.md)
+- [Multi-Agent Consensus](consensus_and_reflection.md)

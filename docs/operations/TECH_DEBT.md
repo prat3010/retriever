@@ -282,8 +282,7 @@ through their parent tables.*
 ### ~~Guest demo key does not exist in the backend~~ (Fixed in commit db734d2 / ADR 50)
 **Files:** `Prateek_website/src/app/rag/guest/[...path]/route.ts`, `docs/runbooks/RUNBOOK_GUEST_RAG_PROXY.md`
 
-Frontend hardcodes `ret_live_GuestAccessKey2026.ReadOnlyChat` for the public
-live demo; no such key exists anywhere in this repo.
+Frontend hardcodes `[REDACTED_GUEST_DEMO_KEY]` for the public live demo; no such key exists anywhere in this repo.
 
 *Fixed in ADR 50 / commit `db734d2`: created server-side guest RAG proxy (`/api/rag/guest/*`) with strict operation allowlist, per-IP rate limits, and dedicated server-injected guest user UUID. Removed all browser-exposed keys and hardcoded guest tenant fallbacks.*
 
@@ -391,7 +390,7 @@ Web search API key is platform-level (`TAVILY_API_KEY` env var). No per-tenant o
 ### Embedding/chunking web results
 **File:** `apps/api/src/domain/retrieval/search_service.py`  
 
-Web results are injected as raw text (`[Web: Title](url)\n{content}`) without chunking or embedding. This works for shallow fallback but longer web content could exhaust the context window. Add proper chunking + embedding when web results regularly exceed 2k tokens.
+Web results are injected as raw text (`` `[Web: Title](https://example.com)\n{content}` ``) without chunking or embedding. This works for shallow fallback but longer web content could exhaust the context window. Add proper chunking + embedding when web results regularly exceed 2k tokens.
 
 ### ~~Token budget alert thresholds~~ (Fixed in E-6)
 **Files:** `apps/api/src/domain/abstractions/config.py`
@@ -474,17 +473,17 @@ Storage currently runs on `STORAGE_PROVIDER=local` with Remote HTTP Fallback for
 
 ## Product / Deferred (Future Extensions)
 
-### ~~External SaaS Connectors Framework~~ (Shipped in M125 / v2.3.0 — Battery No. 39)
+### ~~External SaaS Connectors Framework~~ (Shipped in M125 / v2.3.0 — Battery No. 31)
 **Files:** `apps/api/src/domain/connectors/`, `apps/api/src/routers/connectors.py`
 
 Shipped in Milestone 125 as enterprise SaaS connectors with document sync, webhook triggers, and ACL filtering (Google Drive, Notion, Slack, Confluence, SharePoint, Zendesk).
 
-### ~~GraphRAG & Knowledge Graph Indexing~~ (Shipped in M37 / M113 — Battery No. 29)
+### ~~GraphRAG & Knowledge Graph Indexing~~ (Shipped in M37 / M113 — Battery No. 25)
 **Files:** `apps/api/src/domain/knowledge/graph_store.py`, `apps/api/src/routers/graph.py`
 
 Shipped in Milestone 37 & 113 as GraphRAG entity-relationship extraction, Leiden community clustering, and multi-hop Cypher/vector reasoning.
 
-### ~~Agentic Workflows & Multi-Step Tool Execution~~ (Shipped in M104 / M126 — Battery No. 40)
+### ~~Agentic Workflows & Multi-Step Tool Execution~~ (Shipped in M104 / M126 — Battery No. 32)
 **Files:** `apps/api/src/domain/workflow/dag_engine.py`, `apps/api/src/routers/workflows.py`
 
 Shipped in Milestone 104 & 126 as visual DAG execution engine, agentic function-calling tools, topological task scheduler, and streaming node states.

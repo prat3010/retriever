@@ -7,7 +7,7 @@ Validates:
 - Training convergence telemetry steps and evaluation gating.
 - Hot-swappable LoRA adapter promotion and 1-click atomic rollback.
 - Strict multi-tenant isolation across preference samples and jobs.
-- FastAPI endpoints and Battery #35 catalog registration.
+- FastAPI endpoints and Battery #28 catalog registration.
 - Hexagonal architecture boundary compliance.
 """
 

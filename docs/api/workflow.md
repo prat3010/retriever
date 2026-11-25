@@ -28,10 +28,10 @@ invariants:
 sequenceDiagram
     autonumber
     participant n8n as n8n Automated Node
-    participant Router as Workflow Router (/v1/workflow)
+    participant Router as Ingest & Workflow Router
     participant Celery as Async Ingestion Queue
     participant DB as PostgreSQL 16
-    n8n->>Router: POST /v1/workflow/n8n/webhook (Document Stream)
+    n8n->>Router: POST /v1/tenants/{tenantId}/ingest/webhook (Document Stream)
     Router->>Router: Validate Tenant Secret Token
     Router->>Celery: Queue Document Ingestion Pipeline
     Router-->>n8n: 202 Accepted (jobId)
@@ -46,7 +46,7 @@ sequenceDiagram
 ### 2.1 Inbound n8n Auto-Ingest Webhook
 
 - **HTTP Method:** `POST`
-- **Path:** `/v1/workflow/n8n/webhook`
+- **Path:** `/v1/tenants/{tenantId}/ingest/webhook` (see also `GET /v1/workflow/n8n-spec`)
 - **Headers:** `X-Tenant-Key: <SECRET_KEY>`
 - **Request Body:**
 ```json
@@ -66,6 +66,16 @@ sequenceDiagram
   "tenantId": "c9a28c30-e34d-4871-bc01-e9451d6c8b09"
 }
 ```
+
+---
+
+### 2.3 Configure Outbound n8n Webhook URL (Admin)
+
+- **HTTP Method:** `POST`
+- **Path:** `/v1/admin/tenants/{tenantId}/workflow/webhooks`
+- **Authentication:** `X-Admin-Master-Key`
+- **Request Body (`ConfigureWebhookRequest`):** `n8n_webhook_url` (`string`, required)
+- **Responses:** `200 OK`, `422 Unprocessable Entity`
 
 ---
 

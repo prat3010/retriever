@@ -20,13 +20,26 @@ MAIN_PY = API_SRC / "main.py"
 
 FORBIDDEN_DOMAIN_IMPORTS = {
     "adapters",
-    "fastapi",
-    "sqlalchemy",
-    "pika",
+    "aiohttp",
+    "asyncpg",
+    "boto3",
     "celery",
+    "fastapi",
+    "fastembed",
+    "grpc",
+    "httpx",
+    "networkx",
+    "numpy",
+    "onnxruntime",
     "openai",
+    "pika",
+    "qdrant_client",
     "redis",
+    "requests",
     "routers",
+    "sqlalchemy",
+    "tiktoken",
+    "torch",
 }
 
 HARDCODED_PROMPT_PATTERNS = [

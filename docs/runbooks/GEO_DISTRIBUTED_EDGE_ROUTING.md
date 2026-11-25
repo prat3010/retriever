@@ -95,11 +95,11 @@ Configure regional endpoints in your environment file (`.env` or deployment secr
 PRIMARY_REGION="ap-south"
 
 # Primary Master Database URL (Handles all Writes and APAC reads)
-DATABASE_URL="postgresql+asyncpg://postgres:password@primary-db.internal:5432/retriever_db"
+DATABASE_URL="postgresql+asyncpg://postgres:[REDACTED_PASSWORD]@primary-db.internal:5432/retriever_db"
 
 # Optional Regional Read-Replicas (Leave commented or empty for single-node mode)
-# REPLICA_US_EAST_DATABASE_URL="postgresql+asyncpg://postgres:password@us-east-replica.internal:5432/retriever_db"
-# REPLICA_EU_CENTRAL_DATABASE_URL="postgresql+asyncpg://postgres:password@eu-central-replica.internal:5432/retriever_db"
+# REPLICA_US_EAST_DATABASE_URL="postgresql+asyncpg://postgres:[REDACTED_PASSWORD]@us-east-replica.internal:5432/retriever_db"
+# REPLICA_EU_CENTRAL_DATABASE_URL="postgresql+asyncpg://postgres:[REDACTED_PASSWORD]@eu-central-replica.internal:5432/retriever_db"
 # REPLICA_AP_SOUTH_DATABASE_URL=""
 ```
 

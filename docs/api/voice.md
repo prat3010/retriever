@@ -20,7 +20,7 @@ invariants:
 
 #api #voice #webrtc #whisper #stt #tts #retriever
 
-> **Authoritative REST and WebRTC signaling API specification for Sovereign Edge Voice, full-duplex WebRTC peer sessions, local Whisper speech recognition, and streaming neural speech synthesis (Platform Battery #20).**
+> **Authoritative REST and WebRTC signaling API specification for Sovereign Edge Voice, full-duplex WebRTC peer sessions, local Whisper speech recognition, and streaming neural speech synthesis (Platform Battery #18).**
 
 ---
 
@@ -31,13 +31,13 @@ The Voice API enables natural, conversational voice interaction with zero cloud 
 ```text
   [ Client Browser / WebRTC Client ]                     [ Retriever Voice Router ]
                  │                                                   │
-                 │ 1. POST /v1/tenants/{id}/voice/sessions           │
+                 │ 1. POST /v1/tenants/{tenantId}/voice/session      │
                  ├──────────────────────────────────────────────────►│ (Allocate VoiceSession)
                  │◄──────────────────────────────────────────────────┤
                  │    { "session_id": "vses_...", "sdp_offer": ... } │
                  │                                                   │
-                 │ 2. POST /v1/tenants/{id}/voice/sessions/{id}/signal│
-                 │    { "type": "answer", "sdp": "..." }             │
+                 │ 2. POST /v1/tenants/{tenantId}/voice/signal       │
+                 │    { "session_id": "...", "type": "answer", ... } │
                  ├──────────────────────────────────────────────────►│
                  │                                                   │
                  │ 3. Full-Duplex WebRTC PeerConnection Established  │
@@ -76,7 +76,7 @@ The Voice API enables natural, conversational voice interaction with zero cloud 
 ## 3. Tenant Endpoints
 
 ### 3.1 Initialize Voice Session
-* **Endpoint:** `POST /v1/tenants/{tenantId}/voice/sessions`
+* **Endpoint:** `POST /v1/tenants/{tenantId}/voice/session` (also `GET /v1/tenants/{tenantId}/voice/session/{sessionId}` and `DELETE /v1/tenants/{tenantId}/voice/session/{sessionId}`)
 * **Auth:** `Authorization: Bearer <JWT_OR_TENANT_KEY>`
 * **Request Body:**
 ```json
@@ -102,7 +102,7 @@ The Voice API enables natural, conversational voice interaction with zero cloud 
 ```
 
 ### 3.2 WebRTC Signal Exchange (SDP / ICE)
-* **Endpoint:** `POST /v1/tenants/{tenantId}/voice/sessions/{sessionId}/signal`
+* **Endpoint:** `POST /v1/tenants/{tenantId}/voice/signal`
 * **Auth:** `Authorization: Bearer <JWT_OR_TENANT_KEY>`
 * **Request Body:**
 ```json
@@ -116,7 +116,7 @@ The Voice API enables natural, conversational voice interaction with zero cloud 
 * **Response (200 OK):** Confirms signaling message processing.
 
 ### 3.3 Transcribe Audio Chunk
-* **Endpoint:** `POST /v1/tenants/{tenantId}/voice/sessions/{sessionId}/transcribe`
+* **Endpoint:** `POST /v1/tenants/{tenantId}/voice/transcribe`
 * **Auth:** `Authorization: Bearer <JWT_OR_TENANT_KEY>`
 * **Request Body:**
 ```json
@@ -128,7 +128,7 @@ The Voice API enables natural, conversational voice interaction with zero cloud 
 * **Response (200 OK):**
 ```json
 {
-  "transcript": "Explain the zero-trust micro-enclave architecture.",
+  "transcript": "Explain the zero-trust PostgreSQL RLS architecture.",
   "confidence": 0.96,
   "language": "en",
   "audio_duration_ms": 2400.0,
@@ -137,7 +137,15 @@ The Voice API enables natural, conversational voice interaction with zero cloud 
 ```
 
 ### 3.4 Conversational Voice Turn (STT + RAG + TTS)
-* **Endpoint:** `POST /v1/tenants/{tenantId}/voice/sessions/{sessionId}/turns`
+* **Endpoint:** `POST /v1/tenants/{tenantId}/voice/turn`
+
+### 3.5 Synthesize Streaming Speech Audio
+* **Endpoint:** `POST /v1/tenants/{tenantId}/voice/synthesize`
+* **Request Body (`SynthesizeSpeechRequest`):** `text` (required), `selected_voice`, `speed`.
+
+### 3.6 Full-Duplex Streaming WebSocket (Non-OpenAPI WS)
+* **WebSocket Path:** `WS /v1/tenants/{tenantId}/voice/stream/{sessionId}` (alias `WS /ws/{sessionId}`)
+* **Protocol:** Continuous 20ms PCM16 bidirectional frames, RMS/ZCR VAD endpointing, and conversational barge-in events (`interrupted`, `audio_chunk`, `transcript`, `turn_complete`).
 * **Auth:** `Authorization: Bearer <JWT_OR_TENANT_KEY>`
 * **Request Body:** Base64 audio chunk.
 * **Response (200 OK):** Returns user transcript, grounded assistant text, synthesized audio PCM chunk, and latency metrics (`ttfab_ms`, `total_turn_ms`).

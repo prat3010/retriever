@@ -3,7 +3,7 @@ import logging
 from typing import Any
 from urllib.parse import urlparse
 
-import httpx
+from src.domain.abstractions.io_ports import create_http_client
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +51,7 @@ class N8nWebhookDispatcher:
         }
 
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
+            async with create_http_client(timeout=10.0) as client:
                 resp = await client.post(webhook_url, json=event_payload)
                 resp.raise_for_status()
                 logger.info(

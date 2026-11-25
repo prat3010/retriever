@@ -83,3 +83,11 @@ Uses IBM Docling to reconstruct multi-column academic papers, extract complex fi
 - [Document API Specification](../api/document.md)
 - [Hybrid Search & Fusion](hybrid_search_and_fusion.md)
 - [Storage & Zero-Trust Encryption](../infrastructure/storage_and_encryption.md)
+
+---
+
+## **Related Architecture & Cross-References**
+
+- [Document API Specification](../api/document.md)
+- [Async Workers & Celery Queues](../infrastructure/async_workers_and_queues.md)
+- [Storage & S3 Integration](../infrastructure/storage_and_encryption.md)

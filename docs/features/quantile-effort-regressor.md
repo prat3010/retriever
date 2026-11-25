@@ -96,7 +96,7 @@ $$X = \Big[ |V|, |E|, \text{depth}_{\max}, \text{cyclomatic\_complexity}, \text{
   - `max_depth`: 4
   - `loss`: `"quantile"`
 - **Latency Profile:** $\sim 6\text{ms}$ inference latency.
-- **Health Check Endpoint:** `GET /v1/ml/estimate-effort`
+- **Health Check Endpoint:** `POST /v1/scoping/estimate-timeline`
 
 ---
 

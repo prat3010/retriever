@@ -173,7 +173,7 @@ This pipeline:
 
 ## 5. Runtime Resolution & Fallback Behavior
 
-When a client application queries `/v1/chat/completions`:
+When a client application queries `POST /v1/tenants/{tenantId}/chat/completions`:
 
 1. **Authentication**: The request's API key resolves the authenticated `tenant_id`.
 2. **Prompt Synthesis**: `PromptBuilder` queries `PromptTemplateRegistry` for the tenant's registered system prompt template.

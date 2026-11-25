@@ -3,8 +3,6 @@
 import logging
 from typing import Any
 
-import httpx
-
 from src.domain.abstractions.connector import (
     BaseConnector,
     ConnectorConfig,
@@ -12,6 +10,7 @@ from src.domain.abstractions.connector import (
     ConnectorSyncState,
     DiscoveredDocument,
 )
+from src.domain.abstractions.io_ports import create_http_client
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +59,7 @@ class Microsoft365Connector(BaseConnector):
         if azure_tenant_id and client_id and client_secret:
             try:
                 token_url = f"{self.LOGIN_BASE}/{azure_tenant_id}/oauth2/v2.0/token"
-                async with httpx.AsyncClient(timeout=10.0) as client:
+                async with create_http_client(timeout=10.0) as client:
                     res = await client.post(
                         token_url,
                         data={
@@ -96,7 +95,7 @@ class Microsoft365Connector(BaseConnector):
             return False
 
         try:
-            async with httpx.AsyncClient(timeout=8.0) as client:
+            async with create_http_client(timeout=8.0) as client:
                 res = await client.get(
                     f"{self.GRAPH_BASE}/drives/{drive_id}",
                     headers={
@@ -235,7 +234,7 @@ class Microsoft365Connector(BaseConnector):
         headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
 
         try:
-            async with httpx.AsyncClient(timeout=35.0) as client:
+            async with create_http_client(timeout=35.0) as client:
                 url = f"{self.GRAPH_BASE}/drives/{drive_id}/root/children?$top=100&$expand=permissions"
                 res = await client.get(url, headers=headers)
                 if res.status_code != 200:
@@ -322,7 +321,7 @@ class Microsoft365Connector(BaseConnector):
         )
 
         try:
-            async with httpx.AsyncClient(timeout=35.0) as client:
+            async with create_http_client(timeout=35.0) as client:
                 res = await client.get(delta_url, headers=headers)
                 if res.status_code != 200:
                     logger.error(

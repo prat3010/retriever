@@ -1,6 +1,9 @@
 # ADR-021: Distributed Multi-Cloud Failover & Edge Turso LibSQL Replication Architecture
 
-**Status:** Accepted  
+> [!WARNING] **Superseded / Purged Subsystem**
+> The multi-cloud Turso/LibSQL replication tables and control plane referenced by this ADR (`MultiCloudClusterNodeDb`, `MultiCloudFailoverEventDb`) were purged from the `retriever` runtime. Kept strictly as a historical architectural record.
+
+**Status:** Superseded (Purged from Runtime)  
 **Date:** 2026-09-05  
 **Deciders:** Distributed Systems Architects, Cloud Infrastructure Engineers, Database Leads  
 **Consulted:** Security Leads, Platform Tenants, Site Reliability Engineers (SRE)  

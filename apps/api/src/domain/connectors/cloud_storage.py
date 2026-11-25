@@ -12,6 +12,7 @@ from src.domain.abstractions.connector import (
     ConnectorSyncState,
     DiscoveredDocument,
 )
+from src.domain.abstractions.io_ports import create_object_storage_client
 
 logger = logging.getLogger(__name__)
 
@@ -54,8 +55,6 @@ class S3StorageConnector(BaseConnector):
         )
 
     def _get_boto_client(self, config: ConnectorConfig) -> Any:
-        import boto3
-
         cfg = config.configuration
         kwargs: dict[str, Any] = {
             "region_name": cfg.get("region_name", "us-east-1"),
@@ -67,7 +66,7 @@ class S3StorageConnector(BaseConnector):
         if cfg.get("aws_secret_access_key"):
             kwargs["aws_secret_access_key"] = cfg["aws_secret_access_key"]
 
-        return boto3.client("s3", **kwargs)
+        return create_object_storage_client(**kwargs)
 
     async def validate_credentials(self, config: ConnectorConfig) -> bool:
         """Validate bucket connectivity and read permissions."""

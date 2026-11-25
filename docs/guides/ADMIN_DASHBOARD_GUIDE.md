@@ -146,7 +146,7 @@ This is the most critical management page. It contains a detailed dashboard segm
 ### 🛠️ 6. `/settings` (Global Configuration Editor)
 *   **Purpose:** Modify the default system rules that apply to all standard tenants on the platform.
 *   **Sections:**
-    *   **AI Settings:** Set default LLM models (e.g., `gemini-1.5-flash`), default temperature, and provider endpoint parameters.
+    *   **AI Settings:** Set default LLM models (e.g., `gemini-2.5-flash`), default temperature, and provider endpoint parameters.
     *   **Embedding Settings:** Configure dimensions (e.g., 768) and standard cloud providers.
     *   **Security & RLS Settings:** Configure default token expiration windows and RLS policies.
 
@@ -176,7 +176,7 @@ If you add an endpoint to `apps/api/src/main.py` under the admin route prefix, a
 
 ## **Related Architecture & Cross-References**
 
-- [Platform Architecture Blueprint](../architecture.md)
+- [Admin Dashboard Feature Spec](../features/admin-dashboard.md)
 - [Tenant Onboarding Workflow](ONBOARDING_WORKFLOW.md)
-- [Open-Source Product Roadmap](../../ROADMAP.md)
-- [Milestone History & Verification Matrix](../engineering/MILESTONES_HISTORY.md)
+- [Client SaaS Studio Specification](../../../Prateek_website/docs/CLIENT_DASHBOARD_ROADMAP.md)
+- [Backend Engine Roadmap](../../ROADMAP.md)

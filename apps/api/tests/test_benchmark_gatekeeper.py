@@ -1,4 +1,4 @@
-"""Comprehensive unit and integration test suite for Platform Battery #37: Benchmark Gatekeeper."""
+"""Comprehensive unit and integration test suite for Platform Battery #29: Benchmark Gatekeeper."""
 
 import ast
 from pathlib import Path
@@ -235,7 +235,7 @@ def test_fastapi_benchmark_endpoints() -> None:
     h_resp = client.get("/v1/benchmarks/health")
     assert h_resp.status_code == 200
     assert h_resp.json()["battery"] == "autonomous_benchmark_gatekeeper"
-    assert h_resp.json()["battery_id"] == 37
+    assert h_resp.json()["battery_id"] == 29
 
     # 2. List suites
     suites_resp = client.get("/v1/tenants/tn_enterprise_corp/benchmarks/suites")
@@ -290,7 +290,7 @@ def test_fastapi_benchmark_endpoints() -> None:
 
 
 def test_battery_37_registration() -> None:
-    """Verify Platform Battery #37 is active in BatteryService."""
+    """Verify Platform Battery #29 is active in BatteryService."""
     service = BatteryService()
     batteries_resp = service.get_platform_batteries()
     battery_ids = [b.id for b in batteries_resp.batteries]

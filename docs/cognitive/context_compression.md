@@ -55,3 +55,10 @@ flowchart LR
 ## 🔗 Related Architecture & Cross-References
 - [Security & Compression API Specification](../api/security_compression.md)
 - [Hybrid Search & Fusion](hybrid_search_and_fusion.md)
+
+---
+
+## **Related Architecture & Cross-References**
+
+- [Security & Compression API](../api/security_compression.md)
+- [Hybrid Search & Fusion](hybrid_search_and_fusion.md)

@@ -36,8 +36,14 @@ const ENDPOINTS: Record<string, EndpointDef> = {
   },
   chat: {
     method: "POST",
-    path: "/v1/tenants/{tenantId}/chat",
-    bodyPlaceholder: JSON.stringify({ message: "What are the deliverables defined in the project scope?" }, null, 2),
+    path: "/v1/tenants/{tenantId}/chat/completions",
+    bodyPlaceholder: JSON.stringify(
+      {
+        messages: [{ role: "user", content: "What are the deliverables defined in the project scope?" }],
+      },
+      null,
+      2
+    ),
   },
   rlm: {
     method: "POST",
@@ -112,7 +118,7 @@ export default function PlaygroundPage() {
           "Content-Type": "application/json",
           ...(effectiveKey ? { Authorization: `Bearer ${effectiveKey}` } : {}),
           ...(apiKey.trim() ? { "X-API-Key": apiKey.trim() } : {}),
-          "X-User-ID": userId.trim() || "admin_user",
+          "X-User-ID": userId.trim() || "00000000-0000-0000-0000-000000000001",
           ...(adminKey ? { "X-Admin-Master-Key": adminKey } : {}),
         },
         ...(ep.method !== "GET" && ep.method !== "DELETE" && body.trim()

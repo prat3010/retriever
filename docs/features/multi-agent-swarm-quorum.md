@@ -1,14 +1,14 @@
 # Multi-Agent Swarm Quorum & Dialectic Debate Consensus Engine
 
 **Milestone:** M109 (v0.93.0)  
-**System Layer:** Multi-Agent Systems & Machine Learning Intelligence (Platform Battery #26)  
+**System Layer:** Multi-Agent Systems & Machine Learning Intelligence (Platform Battery #22)  
 **Architecture:** Dialectic Debate DAG + Role-Calibrated Weighted Quorum Voting + Automated Hallucination Pruning  
 
 ---
 
 ## 1. Executive Summary
 
-Milestone 109 registers **Platform Battery #26 (`multi_agent_swarm_quorum`)** under the `ML_INTELLIGENCE` category.
+Milestone 109 registers **Platform Battery #22 (`multi_agent_swarm_quorum`)** under the `ML_INTELLIGENCE` category.
 
 Single-agent systems—even those equipped with multi-turn ReAct loops—suffer from confirmation bias and blind-spot hallucinations. When an LLM generates an ungrounded assumption in step 1, downstream steps compound the hallucination.
 
@@ -41,7 +41,7 @@ Where:
 - **Category:** `ML_INTELLIGENCE`
 - **Latency Profile:** `<45ms` multi-agent debate synthesis overhead
 - **Algorithm Foundation:** Dialectic DAG Debate + Weighted Quorum Voting & Hallucination Elimination
-- **Health Check Endpoint:** `/v1/consensus/swarm`
+- **Health Check Endpoint:** `GET /v1/tenants/{tenantId}/agentic/swarm/roles`
 - **Dynamic LLM Debate Synthesis (M124):** In addition to heuristic arbitration, `MultiAgentSwarmQuorumEngine` now binds an optional `LLMInferenceProvider` (`src/domain/abstractions/inference.py`). When configured, agent arguments, dialectic counter-arguments, and consensus synthesis are generated dynamically through structured LLM calls with persona-grounded system prompts, eliminating static template heuristics while strictly preserving quorum voting math.
 
 ### Active Parameters

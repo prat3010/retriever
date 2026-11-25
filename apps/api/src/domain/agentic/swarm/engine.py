@@ -2,9 +2,9 @@
 
 Conforms strictly to Hexagonal Architecture boundaries.
 Orchestrates specialized agent topologies (Planner, Forensic Auditor,
-Code Synthesizer, Skeptic/Critic) using a networkx DAG, runs multi-round
-dialectic debates, conducts weighted quorum voting, prunes hallucinations,
-and consolidates consensus into cognitive memory.
+Code Synthesizer, Skeptic/Critic) using a pure-Python directed debate DAG, runs
+multi-round dialectic debates, conducts weighted quorum voting, prunes
+hallucinations, and consolidates consensus into cognitive memory.
 """
 
 from __future__ import annotations
@@ -12,11 +12,9 @@ from __future__ import annotations
 import json
 import logging
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from typing import Any
 from uuid import uuid4
-
-import networkx as nx
 
 from src.domain.abstractions.agent_swarm import (
     AgentBallot,
@@ -77,6 +75,33 @@ DEFAULT_ROLE_PROFILES: dict[SwarmAgentRole, SwarmAgentProfile] = {
 }
 
 
+class DirectedDebateGraph:
+    """Lightweight pure-Python directed debate topology graph."""
+
+    def __init__(self) -> None:
+        self.nodes: dict[str, dict[str, Any]] = {}
+        self.edges: dict[tuple[str, str], dict[str, Any]] = {}
+        self._adj: dict[str, list[str]] = {}
+
+    def add_node(self, node_id: str, **attrs: Any) -> None:
+        self.nodes[node_id] = attrs
+        self._adj.setdefault(node_id, [])
+
+    def add_edge(self, u: str, v: str, **attrs: Any) -> None:
+        self.nodes.setdefault(u, {})
+        self.nodes.setdefault(v, {})
+        self.edges[(u, v)] = attrs
+        targets = self._adj.setdefault(u, [])
+        if v not in targets:
+            targets.append(v)
+
+    def has_edge(self, u: str, v: str) -> bool:
+        return (u, v) in self.edges
+
+    def successors(self, node_id: str) -> Iterator[str]:
+        return iter(self._adj.get(node_id, ()))
+
+
 class MultiAgentSwarmQuorumEngine(SwarmDebateProtocol):
     """Hexagonal domain engine executing multi-agent dialectic debates with quorum consensus."""
 
@@ -92,9 +117,11 @@ class MultiAgentSwarmQuorumEngine(SwarmDebateProtocol):
         self._profiles = dict(DEFAULT_ROLE_PROFILES)
         self._tenant_stats: dict[str, dict[str, float | int]] = {}
 
-    def build_topology_graph(self, active_roles: list[SwarmAgentRole]) -> nx.DiGraph:
+    def build_topology_graph(
+        self, active_roles: list[SwarmAgentRole]
+    ) -> DirectedDebateGraph:
         """Construct directed dialectic debate graph connecting participating agents."""
-        graph = nx.DiGraph()
+        graph = DirectedDebateGraph()
         for role in active_roles:
             profile = self._profiles.get(role)
             graph.add_node(

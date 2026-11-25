@@ -70,7 +70,7 @@ describe("RetrieverClient SDK", () => {
     }
   });
 
-  it("should fetch connector manifests and trigger sync (Battery #27)", async () => {
+  it("should fetch connector manifests and trigger sync (Battery #23)", async () => {
     const originalFetch = globalThis.fetch;
     let capturedUrl = "";
 
@@ -107,6 +107,74 @@ describe("RetrieverClient SDK", () => {
       assert.strictEqual(manifests.length, 1);
       assert.strictEqual(manifests[0].connector_type, "database_cdc");
       assert.strictEqual(manifests[0].supports_incremental, true);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("should hit canonical OpenAPI endpoints for swarm, RLM, memory, and GoT", async () => {
+    const calls: Array<{ url: string; method: string; body?: any }> = [];
+    const originalFetch = globalThis.fetch;
+
+    globalThis.fetch = async (url: any, init: any) => {
+      const parsedBody = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+      calls.push({ url: String(url), method: init?.method || "GET", body: parsedBody });
+      if (String(url).includes("/memory/nodes")) {
+        return new Response(
+          JSON.stringify([
+            {
+              id: "mem_1",
+              tenant_id: "tenant-uuid-1",
+              memory_type: "episodic",
+              distilled_insight: "Use pgvector partial indexes.",
+              importance_score: 0.9,
+              stability_score: 2.0,
+              created_at: 1700000000,
+            },
+          ]),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          debate_id: "deb_1",
+          winning_consensus: "Proceed with pgvector",
+          consensus_confidence: 0.92,
+          rounds_completed: 2,
+          active_roles: ["planner", "forensic_auditor"],
+          hallucinations_pruned: [],
+          quorum_reached: true,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    };
+
+    try {
+      const client = new RetrieverClient({
+        apiKey: "ret_live_test_key",
+        baseUrl: "http://localhost:8000",
+        tenantId: "tenant-uuid-1",
+      });
+
+      const memories = await client.queryCognitiveMemory("pgvector", 3);
+      assert.strictEqual(memories[0].memory_id, "mem_1");
+      assert.strictEqual(memories[0].content, "Use pgvector partial indexes.");
+
+      await client.executeSwarmDebate("Evaluate pgvector", ["planner", "auditor"], 2);
+      await client.executeRlmCode("Count docs", 2);
+      await client.getHierarchicalMemory();
+      await client.distillGoTPlan("plan_123", { target_layer: "L3_SEMANTIC" });
+
+      assert.strictEqual(calls[0].url, "http://localhost:8000/v1/tenants/tenant-uuid-1/memory/nodes?query=pgvector&limit=3");
+      assert.strictEqual(calls[1].url, "http://localhost:8000/v1/tenants/tenant-uuid-1/agentic/swarm/debate");
+      assert.deepStrictEqual(calls[1].body.active_roles, ["planner", "forensic_auditor"]);
+      assert.strictEqual(calls[1].body.prompt, "Evaluate pgvector");
+      assert.strictEqual(calls[2].url, "http://localhost:8000/v1/tenants/tenant-uuid-1/rlm/analyze");
+      assert.strictEqual(calls[2].body.max_depth, 2);
+      assert.strictEqual(calls[3].url, "http://localhost:8000/v1/tenants/tenant-uuid-1/got/memory/hierarchy");
+      assert.strictEqual(calls[4].url, "http://localhost:8000/v1/tenants/tenant-uuid-1/got/memory/distill");
+      assert.strictEqual(calls[4].body.graph_id, "plan_123");
+      assert.strictEqual(calls[4].body.target_layer, "L3_SEMANTIC");
     } finally {
       globalThis.fetch = originalFetch;
     }

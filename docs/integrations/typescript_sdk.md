@@ -1,6 +1,6 @@
 ---
 id: Guide_TypeScript_SDK
-title: "Client Integration Guide: @retriever/client-js TypeScript SDK"
+title: "Client Integration Guide: @prat3010/retriever-client-js TypeScript SDK"
 tier: 5_core_domain
 platform: retriever
 tags:
@@ -14,22 +14,22 @@ invariants:
   - "TypeScript SDK MUST support async iterators for streaming token events."
 ---
 
-# Client Integration Guide: `@retriever/client-js` TypeScript SDK
+# Client Integration Guide: `@prat3010/retriever-client-js` TypeScript SDK
 
 #integrations #sdk #typescript #javascript #client #retriever
 
-> **Comprehensive guide, API reference, and production examples for the `@retriever/client-js` SDK.**
+> **Comprehensive guide, API reference, and production examples for the `@prat3010/retriever-client-js` SDK (or the full `@prat3010/retriever-client` SDK).**
 
 ---
 
 ## 1. Installation
 
 ```bash
-npm install @retriever/client-js
+npm install @prat3010/retriever-client-js
 # or
-pnpm add @retriever/client-js
+pnpm add @prat3010/retriever-client-js
 # or
-bun add @retriever/client-js
+bun add @prat3010/retriever-client-js
 ```
 
 ---
@@ -37,7 +37,7 @@ bun add @retriever/client-js
 ## 2. Quickstart & Core Methods
 
 ```typescript
-import { RetrieverClient } from "@retriever/client-js";
+import { RetrieverClient } from "@prat3010/retriever-client-js";
 
 // Initialize client
 const client = new RetrieverClient({
@@ -75,3 +75,11 @@ for await (const event of stream) {
 - [Chat & Streaming API Specification](../api/chat.md)
 - [Document Ingestion API](../api/document.md)
 - [Search API](../api/search.md)
+
+---
+
+## **Related Architecture & Cross-References**
+
+- [Chat API Specification](../api/chat.md)
+- [Search API Specification](../api/search.md)
+- [Cloudflare Edge Proxy](cloudflare_proxy_worker.md)

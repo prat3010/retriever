@@ -74,7 +74,7 @@ To guarantee zero remote code execution (RCE) vulnerabilities in a multi-tenant 
 - **FastAPI Router:** `apps/api/src/routers/rlm.py`
 - **Latency Profile:** $\sim 18\text{ms}$ execution latency for standard algorithmic workloads.
 - **Resource Constraints:** Strict 5-second execution timeout; 50MB RAM limit per process execution.
-- **Health Check Endpoint:** `GET /v1/rlm/sandbox/health`
+- **Health Check Endpoint:** `POST /v1/tenants/{tenantId}/rlm/analyze`
 
 ---
 

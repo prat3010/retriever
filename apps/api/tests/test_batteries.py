@@ -14,7 +14,7 @@ from src.main import app
 
 
 def test_platform_batteries_inventory_completeness():
-    """Verify that all 38 platform batteries exist, have valid fields, and active status."""
+    """Verify that all 33 platform batteries exist, have valid fields, and active status."""
     resp = battery_service.get_platform_batteries()
     assert isinstance(resp, PlatformBatteriesResponse)
     assert resp.total_batteries == 33
@@ -96,7 +96,7 @@ def test_admin_batteries_endpoint():
 
 
 def test_enterprise_saas_connectors_acl_battery():
-    """Verify Battery #39: Turn-Key Enterprise SaaS Connectors with Document-Level ACL Inheritance."""
+    """Verify Battery #31: Turn-Key Enterprise SaaS Connectors with Document-Level ACL Inheritance."""
     resp = battery_service.get_platform_batteries()
     battery = next(
         (b for b in resp.batteries if b.id == "enterprise_saas_connectors_acl"), None
@@ -113,7 +113,7 @@ def test_enterprise_saas_connectors_acl_battery():
 
 
 def test_multimodal_vision_graphrag_battery():
-    """Verify Battery #29: Multimodal Vision GraphRAG & Schematic Ingestion properties."""
+    """Verify Battery #25: Multimodal Vision GraphRAG & Schematic Ingestion properties."""
     resp = battery_service.get_platform_batteries()
     battery = next(
         (b for b in resp.batteries if b.id == "multimodal_vision_graphrag"), None
@@ -127,7 +127,7 @@ def test_multimodal_vision_graphrag_battery():
 
 
 def test_kubernetes_native_operator_battery():
-    """Verify Battery #28: Kubernetes Native Operator & Helm Cluster Orchestrator properties."""
+    """Verify Battery #24: Kubernetes Native Operator & Helm Cluster Orchestrator properties."""
     resp = battery_service.get_platform_batteries()
     battery = next(
         (b for b in resp.batteries if b.id == "kubernetes_native_operator"), None
@@ -143,7 +143,7 @@ def test_kubernetes_native_operator_battery():
 
 
 def test_cdc_community_connectors_battery():
-    """Verify Battery #27: Enterprise CDC & Community Connectors Ecosystem properties."""
+    """Verify Battery #23: Enterprise CDC & Community Connectors Ecosystem properties."""
     resp = battery_service.get_platform_batteries()
     battery = next(
         (b for b in resp.batteries if b.id == "cdc_community_connectors"), None
@@ -157,7 +157,7 @@ def test_cdc_community_connectors_battery():
 
 
 def test_neo4j_cypher_graph_battery():
-    """Verify Battery #14: Neo4j Cypher Labeled Property Graph Engine properties."""
+    """Verify Battery #7: Neo4j Cypher Labeled Property Graph Engine properties."""
     resp = battery_service.get_platform_batteries()
     battery = next((b for b in resp.batteries if b.id == "neo4j_cypher_graph"), None)
     assert battery is not None
@@ -169,7 +169,7 @@ def test_neo4j_cypher_graph_battery():
 
 
 def test_visual_dag_workflow_composer_battery():
-    """Verify Battery #40: Visual DAG Workflow Canvas & Agentic Graph Composer properties."""
+    """Verify Battery #32: Visual DAG Workflow Canvas & Agentic Graph Composer properties."""
     resp = battery_service.get_platform_batteries()
     battery = next(
         (b for b in resp.batteries if b.id == "visual_dag_workflow_composer"), None
@@ -210,3 +210,15 @@ def test_hexagonal_architecture_batteries():
                     assert not node.module.startswith(forbidden), (
                         f"Forbidden import '{node.module}' in {filepath}"
                     )
+
+
+def test_battery_health_endpoints_exist_in_openapi():
+    """Ensure every active battery's health_check_endpoint maps to a registered FastAPI route."""
+    openapi_paths = set(app.openapi().get("paths", {}).keys())
+    resp = battery_service.get_platform_batteries()
+    missing = [
+        (b.id, b.health_check_endpoint)
+        for b in resp.batteries
+        if b.health_check_endpoint and b.health_check_endpoint not in openapi_paths
+    ]
+    assert not missing, f"Battery health_check_endpoints missing in OpenAPI: {missing}"

@@ -16,7 +16,7 @@ invariants:
   - "A maximum of 16 active in-memory LoRA adapters can be loaded simultaneously per container."
 ---
 
-# API Specification: Serverless GPU Serving & Dynamic Multi-LoRA (`/v1/serverless`)
+# API Specification: Serverless GPU Serving & Dynamic Multi-LoRA (`/v1/admin/serverless`)
 
 #api #serverless #gpu #vllm #lora #finetuning #retriever
 
@@ -33,18 +33,18 @@ The Serverless GPU API interfaces with Modal and BentoML containerized vLLM clus
 ```text
   [ Admin / Tenant Client ]                               [ Retriever Serverless API ]
              │                                                         │
-             │ 1. POST /v1/admin/serverless/warmup                     │
+             │ 1. POST /v1/admin/serverless/probe                      │
              ├────────────────────────────────────────────────────────►│ (Measure Warm-Boot TTFT)
              │◄────────────────────────────────────────────────────────┤
              │    { "is_warm": true, "warm_boot_latency_ms": 28.4 }    │
              │                                                         │
-             │ 2. POST /v1/tenants/{id}/lora-adapters                  │
+             │ 2. POST /v1/tenants/{tenantId}/lora-adapters            │
              │    { "name": "Legal LoRA", "artifact_uri": "s3://..." } │
              ├────────────────────────────────────────────────────────►│ (Store in PostgreSQL RLS)
              │◄────────────────────────────────────────────────────────┤
              │    { "adapter_id": "lora_01", "status": "ACTIVE" }      │
              │                                                         │
-             │ 3. POST /v1/chat/completions                            │
+             │ 3. POST /v1/tenants/{tenantId}/chat/completions         │
              │    { "model": "meta-llama-3.1-8b:lora_01" }             │
              ├────────────────────────────────────────────────────────►│ (Hot-swap weights in vLLM)
 ```
@@ -73,7 +73,7 @@ The Serverless GPU API interfaces with Modal and BentoML containerized vLLM clus
 ```
 
 ### 2.2 Trigger Container Warm-Boot Probe
-* **Endpoint:** `POST /v1/admin/serverless/warmup`
+* **Endpoint:** `POST /v1/admin/serverless/probe`
 * **Auth:** `X-Admin-Master-Key: <ADMIN_MASTER_KEY>`
 * **Description:** Sends a probe request to pre-warm cold container pools and measures time-to-first-token (TTFT).
 * **Response (200 OK):**
@@ -87,7 +87,7 @@ The Serverless GPU API interfaces with Modal and BentoML containerized vLLM clus
 ```
 
 ### 2.3 Get Serverless Cost Comparison
-* **Endpoint:** `GET /v1/admin/serverless/cost-comparison`
+* **Endpoint:** `GET /v1/admin/serverless/cost-savings`
 * **Auth:** `X-Admin-Master-Key: <ADMIN_MASTER_KEY>`
 * **Query Parameters:** `monthly_requests` (int), `avg_tokens_per_req` (int).
 * **Response (200 OK):**
@@ -136,5 +136,14 @@ The Serverless GPU API interfaces with Modal and BentoML containerized vLLM clus
 
 ### 3.4 Delete LoRA Adapter
 * **Endpoint:** `DELETE /v1/tenants/{tenantId}/lora-adapters/{adapterId}`
+
+### 3.5 Get Active LoRA Adapter
+* **Endpoint:** `GET /v1/tenants/{tenantId}/lora-adapters/active` (`?adapter_type=`)
+
+### 3.6 Get LoRA Adapter Details
+* **Endpoint:** `GET /v1/tenants/{tenantId}/lora-adapters/{adapterId}`
+
+### 3.7 Deactivate LoRA Adapter
+* **Endpoint:** `POST /v1/tenants/{tenantId}/lora-adapters/{adapterId}/deactivate`
 * **Auth:** `Authorization: Bearer <JWT_OR_TENANT_KEY>`
 * **Response (200 OK):** Confirms unmounting and database record deletion.

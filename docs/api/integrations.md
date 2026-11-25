@@ -151,6 +151,11 @@ Dynamically bundles the latest client-side Chrome Extension (Manifest V3) into a
   - **Header:** `Content-Disposition: attachment; filename=retriever-chrome-extension.zip`
   - **Body:** Binary ZIP stream containing `manifest.json`, `background.js`, `popup.html`, `popup.js`, and styling assets.
 
+### 5. Embeddable Chat Widget Static Bundles (Root / Static)
+
+- `GET /widget.js` — Standalone embeddable chat widget JavaScript bundle
+- `GET /static/widget.js` — Static alias for the embeddable chat widget bundle
+
 ---
 
 ## Security & Signature Verification

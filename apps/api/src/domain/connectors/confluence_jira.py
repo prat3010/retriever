@@ -5,8 +5,7 @@ import html
 import logging
 import re
 from typing import Any
-
-import httpx
+from urllib.parse import urlencode
 
 from src.domain.abstractions.connector import (
     BaseConnector,
@@ -15,6 +14,7 @@ from src.domain.abstractions.connector import (
     ConnectorSyncState,
     DiscoveredDocument,
 )
+from src.domain.abstractions.io_ports import create_http_client
 
 logger = logging.getLogger(__name__)
 
@@ -200,7 +200,7 @@ class ConfluenceConnector(BaseConnector):
             return False
 
         try:
-            async with httpx.AsyncClient(timeout=8.0) as client:
+            async with create_http_client(timeout=8.0) as client:
                 res = await client.get(
                     f"{cloud_url}/wiki/rest/api/space/{space_key}", headers=headers
                 )
@@ -287,7 +287,7 @@ class ConfluenceConnector(BaseConnector):
 
         discovered: list[DiscoveredDocument] = []
         try:
-            async with httpx.AsyncClient(timeout=30.0) as client:
+            async with create_http_client(timeout=30.0) as client:
                 url = (
                     f"{cloud_url}/wiki/rest/api/content"
                     f"?type=page&spaceKey={space_key}"
@@ -394,7 +394,7 @@ class ConfluenceConnector(BaseConnector):
             return [], state
 
         try:
-            async with httpx.AsyncClient(timeout=30.0) as client:
+            async with create_http_client(timeout=30.0) as client:
                 cql = f'space = "{space_key}" and type = "page"'
                 if state.cursor:
                     cql += f' and lastModified > "{state.cursor}"'
@@ -402,7 +402,7 @@ class ConfluenceConnector(BaseConnector):
 
                 url = (
                     f"{cloud_url}/wiki/rest/api/content/search"
-                    f"?cql={httpx.URL('', params={'cql': cql}).params['cql']}"
+                    f"?{urlencode({'cql': cql})}"
                     f"&expand=body.storage,version,restrictions.read.restrictions.user,restrictions.read.restrictions.group"
                     f"&limit=50"
                 )
@@ -532,7 +532,7 @@ class JiraConnector(BaseConnector):
             return False
 
         try:
-            async with httpx.AsyncClient(timeout=8.0) as client:
+            async with create_http_client(timeout=8.0) as client:
                 res = await client.get(
                     f"{cloud_url}/rest/api/3/project/{project_key}", headers=headers
                 )
@@ -723,10 +723,10 @@ class JiraConnector(BaseConnector):
         jql += " ORDER BY updated DESC"
 
         try:
-            async with httpx.AsyncClient(timeout=30.0) as client:
+            async with create_http_client(timeout=30.0) as client:
                 url = (
                     f"{cloud_url}/rest/api/3/search"
-                    f"?jql={httpx.URL('', params={'jql': jql}).params['jql']}"
+                    f"?{urlencode({'jql': jql})}"
                     f"&expand=renderedFields"
                     f"&maxResults=50"
                 )
@@ -796,10 +796,10 @@ class JiraConnector(BaseConnector):
         jql += " ORDER BY updated ASC"
 
         try:
-            async with httpx.AsyncClient(timeout=30.0) as client:
+            async with create_http_client(timeout=30.0) as client:
                 url = (
                     f"{cloud_url}/rest/api/3/search"
-                    f"?jql={httpx.URL('', params={'jql': jql}).params['jql']}"
+                    f"?{urlencode({'jql': jql})}"
                     f"&expand=renderedFields"
                     f"&maxResults=50"
                 )

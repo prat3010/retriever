@@ -9,7 +9,7 @@
 ## 1. Health Checks & Battery Verification
 
 ### 1.1 Verify Platform Battery Status
-Confirm that Battery #28 (`kubernetes_native_operator`) is operational:
+Confirm that Battery #24 (`kubernetes_native_operator`) is operational:
 
 ```bash
 curl -s -H "X-Admin-Master-Key: $ADMIN_MASTER_KEY" \

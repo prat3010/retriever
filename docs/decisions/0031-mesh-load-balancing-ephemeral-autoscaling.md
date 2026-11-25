@@ -1,10 +1,13 @@
 # 0031. Autonomous Mesh Dynamic Load-Balancing & Ephemeral Enclave Auto-Scaling
 
+> [!WARNING] **Superseded / Purged Subsystem**
+> The multi-cloud autonomous mesh, ephemeral micro-enclave, and MPC subsystems referenced by this ADR were purged from the `retriever` runtime (only core multi-tenant PostgreSQL RLS + RAG API routes remain active). Kept strictly as a historical architectural record.
+
 Date: 2026-09-15  
-Status: Accepted  
+Status: Superseded (Purged from Runtime)  
 Deciders: Prateek Sharma, Platform Architecture Team  
 Milestone: Milestone 116 (`v1.6.0-alpha1`)  
-Platform Battery: #31 (`mesh_load_balancer`)
+Platform Battery: Historical (Purged; formerly `mesh_load_balancer`)
 
 ---
 

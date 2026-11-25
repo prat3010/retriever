@@ -54,7 +54,7 @@ export function registerCognitiveTools(server: any, client: RetrieverClient) {
   // 9. retriever_got_plan
   server.tool(
     "retriever_got_plan",
-    "Execute Battery #38 Graph-of-Thoughts (GoT) planning to generate branching, causal reasoning paths for complex scenarios or story turns.",
+    "Execute Battery #30 Graph-of-Thoughts (GoT) planning to generate branching, causal reasoning paths for complex scenarios or story turns.",
     {
       tenant_id: z.string().describe("The UUID of the tenant."),
       prompt: z.string().describe("The decision dilemma or scenario prompt to explore branches for."),

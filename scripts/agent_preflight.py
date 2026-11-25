@@ -416,7 +416,7 @@ def print_pretty(data: dict):
         )
 
     if jev_key:
-        print(f"  • System 1 Engine: {GREEN}TypeSafe Jev Active (Battery #42) [{jev_key}]{NC}")
+        print(f"  • System 1 Engine: {GREEN}TypeSafe Jev Active (Battery #33) [{jev_key}]{NC}")
     else:
         print(f"  • System 1 Engine: {DIM}Local Heuristic / LLM Fallback (JEV_API_KEY optional){NC}")
 

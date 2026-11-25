@@ -39,7 +39,7 @@ sequenceDiagram
     participant LLM as Dynamic LLM Provider
     participant DB as PostgreSQL 16 (RLS)
 
-    Client->>Router: POST /v1/tenants/{id}/chat/sessions/{id}/stream
+    Client->>Router: POST /v1/tenants/{tenantId}/chat/sessions/{sessionId}/messages (SSE / JSON)
     Router->>Guard: Validate prompt for safety & injection
     Guard-->>Router: OK (Pass)
     Router->>Search: Retrieve Top-K Chunks + Graph Triples
@@ -95,7 +95,7 @@ Initializes a new stateful conversation thread isolated by tenant and user ID.
 Streams tokens from the generative model in real-time with grounded citations and semantic cache indicators.
 
 - **HTTP Method:** `POST`
-- **Path:** `/v1/tenants/{tenantId}/chat/sessions/{sessionId}/stream`
+- **Path:** `/v1/tenants/{tenantId}/chat/sessions/{sessionId}/messages`
 - **Headers:** `Accept: text/event-stream`
 - **Request Body:**
 ```json
@@ -270,6 +270,16 @@ The probe issues a unique low-cost search so the embedding model is actually exe
 | `401 Unauthorized` | `INVALID_AUTH` | Missing Bearer token or invalid API key. |
 | `404 Not Found` | `SESSION_NOT_FOUND` | Specified `sessionId` does not exist for this tenant. |
 | `429 Too Many Requests` | `RATE_LIMIT_EXCEEDED` | Exceeded tenant chat generation rate limit (30 req/min). |
+
+---
+
+### 2.7 Tenant Grounding Diff Evaluation
+
+- **HTTP Method:** `POST`
+- **Path:** `/v1/tenants/{tenantId}/evaluations/grounding-diff`
+- **Authentication:** `Bearer <TOKEN>`
+- **Request Body (`GroundingDiffRequest`):** `answer` (`string`, required), `contexts` (`string[]`, optional).
+- **Responses:** `200 OK`, `422 Unprocessable Entity`
 
 ---
 

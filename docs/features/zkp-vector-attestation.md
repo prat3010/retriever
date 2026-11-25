@@ -1,6 +1,6 @@
 # Zero-Knowledge Proof (ZKP) Vector Attestation & Verifiable Document Grounding
 
-> **Platform Battery:** #33 (`zkp_vector_attestation`)  
+> **Platform Battery:** #26 (`zkp_vector_attestation`)  
 > **Category:** `SAFETY_DEFENSE`  
 > **Milestone:** M118 (`v1.8.0-alpha1`)  
 > **Health Check Endpoint:** `GET /v1/zkp/health`  
@@ -66,7 +66,7 @@ The **Zero-Knowledge Proof (ZKP) Vector Attestation** engine provides cryptograp
 
 | Method | Path | Description | Auth Required |
 |:---|:---|:---|:---:|
-| `GET` | `/v1/zkp/health` | Battery #33 operational health & public key | No |
+| `GET` | `/v1/zkp/health` | Battery #26 operational health & public key | No |
 | `POST` | `/v1/tenants/{tenantId}/zkp/merkle-root/{documentId}` | Compute/retrieve document Merkle root commitment | Yes |
 | `POST` | `/v1/tenants/{tenantId}/zkp/proof/chunk/{chunkId}` | Generate Merkle inclusion proof for chunk | Yes |
 | `POST` | `/v1/tenants/{tenantId}/zkp/attest` | Issue Ed25519 Grounding Certificate token | Yes |

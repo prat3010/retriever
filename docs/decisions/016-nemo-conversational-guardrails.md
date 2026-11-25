@@ -25,7 +25,7 @@ The platform required a programmable, deterministic, low-latency conversational 
 - **Latency Efficiency:** Fast-path input safety screening must execute in $<20\text{ms}$ concurrently with vector embedding generation to prevent TTFT degradation.
 - **Zero-Dependency Resilience:** The runtime must operate reliably across cloud VPS and developer environments without failing on missing heavy C++ or CUDA wheels.
 - **Multi-Tenancy Isolation:** Every tenant must be capable of editing custom Colang definitions, competitor registries, and grounding thresholds independently.
-- **Platform Battery Registration:** NeMo Guardrails must be formalized as Battery #13 in `BatteryService` and integrated into SaaS Studio.
+- **Platform Battery Registration:** NeMo Guardrails must be formalized as Battery #14 in `BatteryService` and integrated into SaaS Studio.
 
 ---
 
@@ -54,7 +54,7 @@ The platform required a programmable, deterministic, low-latency conversational 
 - Blatant prompt injections and system extraction attacks are rejected in $<20\text{ms}$ with zero LLM token consumption.
 - Tenants can define custom business boundaries using simple `.co` files (e.g. competitor shielding, off-topic steering, discount protection).
 - SaaS Studio gains an interactive safety simulator and real-time violation audit stream.
-- Formally cataloged as Platform Battery #13 in `BatteryService`.
+- Formally cataloged as Platform Battery #14 in `BatteryService`.
 
 ### Negative / Trade-offs:
 - Advanced semantic entailment in `strict_factual` mode requires token containment analysis, adding $\sim 5\text{ms} - 8\text{ms}$ post-generation overhead.

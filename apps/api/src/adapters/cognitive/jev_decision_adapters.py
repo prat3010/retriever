@@ -1,4 +1,4 @@
-"""TypeSafe AI Jev Decision Adapters (Battery #42).
+"""TypeSafe AI Jev Decision Adapters (Battery #33).
 
 Implements pure domain retrieval protocols (QueryIntentClassifier,
 CorrectiveRetrievalProvider) using TypeSafe AI's Jev non-autoregressive

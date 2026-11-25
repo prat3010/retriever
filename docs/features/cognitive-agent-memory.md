@@ -1,14 +1,14 @@
 # Cognitive Agent Memory Consolidation & Experience Distillation
 
 **Milestone:** M108 (v0.92.0)  
-**System Layer:** Machine Learning & Cognitive Intelligence (Platform Battery #25)  
+**System Layer:** Machine Learning & Cognitive Intelligence (Platform Battery #21)  
 **Architecture:** Ebbinghaus Retention Decay Curve + Episodic & Procedural Memory Synthesis + Semantic Reflection  
 
 ---
 
 ## 1. Executive Summary
 
-Milestone 108 registers **Platform Battery #25 (`cognitive_agent_memory`)** under the `ML_INTELLIGENCE` category.
+Milestone 108 registers **Platform Battery #21 (`cognitive_agent_memory`)** under the `ML_INTELLIGENCE` category.
 
 Standard conversational systems treat user sessions as ephemeral context windows: once a session expires or exceeds its token limit, historical problem-solving patterns, user preferences, and learned operational mistakes are permanently lost.
 
@@ -39,7 +39,7 @@ Where:
 - **Category:** `ML_INTELLIGENCE`
 - **Latency Profile:** `<8ms` memory retrieval
 - **Algorithm Foundation:** Ebbinghaus Retention Decay Curve + Episodic / Procedural Experience Distillation
-- **Health Check Endpoint:** `/v1/agentic/memory`
+- **Health Check Endpoint:** `GET /v1/tenants/{tenantId}/memory/stats`
 
 ### Active Parameters
 | Parameter | Type | Default | Description |

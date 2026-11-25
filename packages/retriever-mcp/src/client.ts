@@ -10,6 +10,13 @@ export interface RetrieverClientOptions {
   adminMasterKey?: string;
   defaultTenantId?: string;
   apiKey?: string;
+  userId?: string;
+}
+
+export interface MetadataFilter {
+  field: string;
+  operator: "eq" | "neq" | "in" | "gt" | "gte" | "lt" | "lte" | "exists" | "contains" | "regex";
+  value?: any;
 }
 
 export interface DirectoryIngestOptions {
@@ -75,12 +82,14 @@ export class RetrieverClient {
   private adminMasterKey?: string;
   private defaultTenantId?: string;
   private apiKey?: string;
+  private userId: string;
 
   constructor(options: RetrieverClientOptions = {}) {
     this.baseUrl = (options.baseUrl || process.env.RETRIEVER_API_URL || "http://localhost:8000").replace(/\/+$/, "");
     this.adminMasterKey = options.adminMasterKey || process.env.RETRIEVER_ADMIN_MASTER_KEY;
     this.defaultTenantId = options.defaultTenantId || process.env.RETRIEVER_TENANT_ID;
     this.apiKey = options.apiKey || process.env.RETRIEVER_API_KEY;
+    this.userId = options.userId || process.env.RETRIEVER_USER_ID || "00000000-0000-0000-0000-000000000001";
   }
 
   private getHeaders(useAdmin = false): Record<string, string> {
@@ -92,11 +101,11 @@ export class RetrieverClient {
       headers["X-Admin-Master-Key"] = this.adminMasterKey;
     } else if (this.apiKey) {
       headers["Authorization"] = `Bearer ${this.apiKey}`;
-      headers["X-User-ID"] = "mcp_agent";
+      headers["X-User-ID"] = this.userId;
     } else if (this.adminMasterKey) {
       // Fallback: master key also bypasses RLS
       headers["X-Admin-Master-Key"] = this.adminMasterKey;
-      headers["X-User-ID"] = "mcp_agent";
+      headers["X-User-ID"] = this.userId;
     }
 
     return headers;
@@ -222,7 +231,7 @@ export class RetrieverClient {
     filename: string,
     content: string,
     tags: string[] = []
-  ): Promise<{ documentId: string; status: string; message: string }> {
+  ): Promise<{ documentId: string; status: string; fileHash?: string; chunksIndexed?: number; message?: string }> {
     const formData = new FormData();
     const blob = new Blob([content], { type: "text/markdown" });
     formData.append("file", blob, filename);
@@ -364,8 +373,14 @@ export class RetrieverClient {
     tenantId: string,
     query: string,
     topK = 5,
-    filters?: Record<string, any>
+    filters?: MetadataFilter[] | Record<string, any>
   ): Promise<SearchResult[]> {
+    const normalizedFilters: MetadataFilter[] = Array.isArray(filters)
+      ? filters
+      : filters
+        ? Object.entries(filters).map(([field, value]) => ({ field, operator: "eq", value }))
+        : [];
+
     const res = await fetch(`${this.baseUrl}/v1/tenants/${tenantId}/search`, {
       method: "POST",
       headers: {
@@ -375,7 +390,7 @@ export class RetrieverClient {
       body: JSON.stringify({
         query,
         limit: topK,
-        filters: filters || [],
+        filters: normalizedFilters,
       }),
     });
 
@@ -384,7 +399,8 @@ export class RetrieverClient {
       throw new Error(`Failed to execute hybrid search (${res.status}): ${err}`);
     }
 
-    return res.json();
+    const data = await res.json();
+    return Array.isArray(data) ? data : data.results ?? [];
   }
 
   async createGotPlan(

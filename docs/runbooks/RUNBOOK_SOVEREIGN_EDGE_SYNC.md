@@ -3,7 +3,7 @@
 **Runbook ID:** RB-OPS-098  
 **Audience:** Platform SREs, Edge Infrastructure Engineers, Field Deployment Teams  
 **Applies to:** Retriever AI Engine (v0.83.0+, Milestone 98)  
-**Platform Battery:** Battery #18 (`edge_vector_sync`)  
+**Platform Battery:** Battery #17 (`sovereign_edge_sync`)  
 
 ---
 
@@ -15,18 +15,18 @@ The Sovereign Edge Sync architecture enables remote, air-gapped, or intermittent
   [ Remote Edge Device ]                                    [ Central Retriever VPS ]
    (Local SQLite + CRDT)                                     (PostgreSQL + pgvector)
              │                                                         │
-             │ 1. POST /v1/edge/peers/register                         │
+             │ 1. POST /v1/tenants/{id}/edge/nodes/register            │
              ├────────────────────────────────────────────────────────►│
              │◄────────────────────────────────────────────────────────┤ (Returns peer_id & token)
              │                                                         │
-             │ 2. GET /v1/edge/tenants/{id}/snapshot                   │
+             │ 2. POST /v1/tenants/{id}/edge/bundle                    │
              ├────────────────────────────────────────────────────────►│ (Compresses baseline SQLite)
              │◄────────────────────────────────────────────────────────┤
              │ (Loads snapshot into memory / local NVMe)               │
              │                                                         │
              │ 3. (Offline Inference & Local Vector Mutations)         │
              │                                                         │
-             │ 4. POST /v1/edge/tenants/{id}/delta (Vector Clock Sync) │
+             │ 4. GET /v1/tenants/{id}/edge/delta & POST /edge/mutations│
              ├────────────────────────────────────────────────────────►│ (Merge CRDT state)
              │◄────────────────────────────────────────────────────────┤ (Returns central deltas)
 ```
@@ -36,18 +36,18 @@ The Sovereign Edge Sync architecture enables remote, air-gapped, or intermittent
 ## 2. Health Checks & Verification Commands
 
 ### 2.1 Verify Edge Subsystem Battery Health
-Confirm that Battery #18 (`edge_vector_sync`) is active and healthy:
+Confirm that Battery #17 (`sovereign_edge_sync`) is active and healthy:
 
 ```bash
 curl -s -H "X-Admin-Master-Key: $ADMIN_MASTER_KEY" \
-  http://localhost:8000/v1/admin/edge/health | jq .
+  http://localhost:8000/v1/admin/edge/overview | jq .
 ```
 
 **Expected Output:**
 ```json
 {
   "status": "healthy",
-  "battery_id": "edge_vector_sync",
+  "battery_id": "sovereign_edge_sync",
   "active_peers": 14,
   "pending_snapshot_jobs": 0,
   "avg_delta_latency_ms": 38.2,
@@ -60,7 +60,7 @@ Query active peer devices and vector clock synchronization metrics for a tenant:
 
 ```bash
 curl -s -H "Authorization: Bearer $TENANT_API_KEY" \
-  http://localhost:8000/v1/edge/tenants/$TENANT_ID/status | jq .
+  http://localhost:8000/v1/tenants/$TENANT_ID/edge/nodes | jq .
 ```
 
 ---
@@ -71,7 +71,7 @@ curl -s -H "Authorization: Bearer $TENANT_API_KEY" \
 
 1. Register the device via administrative or tenant key:
    ```bash
-   curl -X POST "http://localhost:8000/v1/edge/peers/register" \
+   curl -X POST "http://localhost:8000/v1/tenants/$TENANT_ID/edge/nodes/register" \
      -H "Authorization: Bearer $TENANT_API_KEY" \
      -H "Content-Type: application/json" \
      -d '{
@@ -88,8 +88,8 @@ curl -s -H "Authorization: Bearer $TENANT_API_KEY" \
 When deploying a new edge node, download the current consolidated SQLite replica snapshot:
 
 ```bash
-curl -s -H "Authorization: Bearer $PEER_AUTH_TOKEN" \
-  "http://localhost:8000/v1/edge/tenants/$TENANT_ID/snapshot?format=zstd" \
+curl -s -X POST -H "Authorization: Bearer $PEER_AUTH_TOKEN" \
+  "http://localhost:8000/v1/tenants/$TENANT_ID/edge/bundle" \
   -o /var/lib/retriever/snapshot_baseline.sqlite.zst
 
 # Uncompress snapshot
@@ -107,13 +107,15 @@ sqlite3 /var/lib/retriever/edge_replica.sqlite "SELECT count(*) FROM local_embed
 Edge devices execute periodic cron jobs (e.g. every 60 seconds) to push local vector changes and receive remote insertions:
 
 ```bash
-curl -X POST "http://localhost:8000/v1/edge/tenants/$TENANT_ID/delta" \
+curl -s -H "Authorization: Bearer $PEER_AUTH_TOKEN" \
+  "http://localhost:8000/v1/tenants/$TENANT_ID/edge/delta?since_sequence=980" | jq .
+
+curl -X POST "http://localhost:8000/v1/tenants/$TENANT_ID/edge/mutations" \
   -H "Authorization: Bearer $PEER_AUTH_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
-    "peer_id": "peer_kiosk_berlin_04",
-    "vector_clock": { "peer_kiosk_berlin_04": 142, "central_vps": 981 },
-    "local_deltas": []
+    "node_id": "peer_kiosk_berlin_04",
+    "mutations": []
   }' | jq .
 ```
 

@@ -436,6 +436,6 @@ gantt
 
 ## **Related Architecture & Cross-References**
 
-- [Product & Architecture Roadmap](../../ROADMAP.md)
+- [SOTA Scoping Engine PRD](../../../Prateek_website/docs/25_SOTA_Scoping_Engine_PRD.md)
 - [System Architecture Blueprint](../architecture.md)
 - [Technical Debt Profiling](../operations/TECH_DEBT.md)

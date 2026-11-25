@@ -6,7 +6,7 @@ Tests:
 - Grounding Certificate token issuance and Ed25519 asymmetric signing
 - Public zero-knowledge verification (query mismatch, response mismatch, root mismatch, signature tamper)
 - FastAPI REST endpoints (/v1/zkp/health, /v1/zkp/verify, /v1/tenants/{tenantId}/zkp/...)
-- Platform Battery #33 registry validation
+- Platform Battery #26 registry validation
 """
 
 import time
@@ -361,7 +361,7 @@ async def test_fastapi_zkp_endpoints(sample_chunks: list[dict]):
 
 
 def test_battery_33_registration():
-    """Verify Battery #33 (zkp_vector_attestation) is properly registered in BatteryService."""
+    """Verify Battery #26 (zkp_vector_attestation) is properly registered in BatteryService."""
     service = BatteryService()
     battery = service.get_battery("zkp_vector_attestation")
     assert battery is not None

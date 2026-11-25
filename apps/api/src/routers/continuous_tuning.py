@@ -1,7 +1,7 @@
 """FastAPI Router for Continuous DPO / ORPO Preference Fine-Tuning Pipeline (M120).
 
 Exposes:
-- Battery #35 operational health probe (`/v1/tuning/health`)
+- Battery #28 operational health probe (`/v1/tuning/health`)
 - Preference harvesting & dataset collection (`/v1/tenants/{tenantId}/tuning/pairs`)
 - Tenant tuning configuration & auto-threshold settings (`/v1/tenants/{tenantId}/tuning/config`)
 - Continuous DPO/ORPO training jobs & convergence telemetry (`/v1/tenants/{tenantId}/tuning/jobs`)
@@ -35,7 +35,7 @@ router = APIRouter(tags=["Continuous DPO/ORPO Tuning Pipeline"])
 
 
 class TuningHealthResponse(BaseModel):
-    """Operational status and parameters for Platform Battery #35."""
+    """Operational status and parameters for Platform Battery #28."""
 
     battery_id: str = "continuous_preference_tuning"
     status: str = "healthy"
@@ -125,10 +125,10 @@ class MathSimulationRequest(BaseModel):
 @router.get(
     "/v1/tuning/health",
     response_model=TuningHealthResponse,
-    summary="Battery #35 Operational Health Probe",
+    summary="Battery #28 Operational Health Probe",
 )
 def get_tuning_health() -> TuningHealthResponse:
-    """Check status of continuous tuning workers and Battery #35 capabilities."""
+    """Check status of continuous tuning workers and Battery #28 capabilities."""
     return TuningHealthResponse()
 
 

@@ -15,32 +15,61 @@ from retriever.exceptions import (
     RateLimitExceededError,
 )
 from retriever.models import (
-    AutoscalingEventDTO,
-    AutoscalingPolicyDTO,
     CognitiveMemoryNode,
     ConnectorConfigDTO,
     ConnectorManifestDTO,
     ConnectorSyncResponseDTO,
     DocumentResponse,
-    EnclaveEvidence,
-    FederatedDelegationResponseDTO,
     McpToolDefinition,
-    MeshPeerNodeDTO,
-    MeshStatusSummaryDTO,
     MultimodalGraphResponseDTO,
-    RaftConsensusStatus,
     ReActEvent,
-    ScatterGatherQuery,
-    ScatterGatherResponse,
     SchematicDiagramDTO,
     SearchResponse,
     SearchResultItem,
-    ShardMutationRequest,
-    ShardMutationResponse,
-    ShardRebalancePlan,
-    ShardTopologyResponse,
     SwarmDebateResult,
 )
+
+_SWARM_ROLE_ALIASES = {
+    "auditor": "forensic_auditor",
+    "synthesizer": "code_synthesizer",
+    "skeptic": "skeptic_critic",
+}
+
+
+def _normalize_swarm_roles(roles: list[str] | None) -> list[str]:
+    default_roles = ["planner", "forensic_auditor", "code_synthesizer", "skeptic_critic"]
+    return [_SWARM_ROLE_ALIASES.get(r, r) for r in (roles or default_roles)]
+
+
+def _parse_swarm_debate_result(data: dict[str, Any], roles: list[str]) -> SwarmDebateResult:
+    if "winning_consensus" in data or "consensus_confidence" in data:
+        pruned = data.get("hallucinations_pruned", [])
+        return SwarmDebateResult(
+            debate_id=data.get("debate_id", ""),
+            consensus_response=data.get("winning_consensus", ""),
+            quorum_confidence=data.get("consensus_confidence", 0.0),
+            rounds_evaluated=data.get("rounds_completed", 0),
+            participating_roles=data.get("active_roles", roles),
+            pruned_hallucinations_count=len(pruned) if isinstance(pruned, list) else int(pruned or 0),
+            consensus_reached=bool(data.get("quorum_reached", True)),
+        )
+    return SwarmDebateResult.model_validate(data)
+
+
+def _parse_memory_node(m: dict[str, Any], default_tenant_id: str) -> CognitiveMemoryNode:
+    if "memory_id" in m and "category" in m and "content" in m:
+        return CognitiveMemoryNode.model_validate(m)
+    mtype = m.get("memory_type", "episodic")
+    category = "factual" if mtype == "semantic" else mtype
+    return CognitiveMemoryNode(
+        memory_id=m.get("id", ""),
+        tenant_id=m.get("tenant_id", default_tenant_id),
+        category=category if category in ("episodic", "procedural", "factual") else "episodic",
+        content=m.get("distilled_insight", m.get("query", "")),
+        retention_score=m.get("importance_score", 0.5),
+        stability=m.get("stability_score", 1.0),
+        created_at=str(m.get("created_at", "")),
+    )
 
 
 def _handle_error(response: httpx.Response) -> None:
@@ -165,7 +194,7 @@ class RetrieverClient:
         items = data if isinstance(data, list) else data.get("items", [])
         return [DocumentResponse.model_validate(d) for d in items]
 
-    # ── ReAct Streaming Chat (Battery #24) ────────────────────────────────────
+    # ── ReAct Streaming Chat (Battery #20) ────────────────────────────────────
 
     def chat_stream(
         self,
@@ -197,17 +226,17 @@ class RetrieverClient:
                 except Exception:
                     yield ReActEvent(type="token", content=data_str)
 
-    # ── Cognitive Memory (Battery #25) ───────────────────────────────────────
+    # ── Cognitive Memory (Battery #21) ───────────────────────────────────────
 
     def query_memory(self, query: str, limit: int = 5) -> list[CognitiveMemoryNode]:
-        resp = self._client.post(
-            f"/v1/tenants/{self.tenant_id}/memory/query",
-            json={"query": query, "limit": limit},
+        resp = self._client.get(
+            f"/v1/tenants/{self.tenant_id}/memory/nodes",
+            params={"query": query, "limit": limit},
         )
         _handle_error(resp)
-        return [CognitiveMemoryNode.model_validate(m) for m in resp.json()]
+        return [_parse_memory_node(m, self.tenant_id) for m in resp.json()]
 
-    # ── Multi-Agent Swarm Quorum (Battery #26) ────────────────────────────────
+    # ── Multi-Agent Swarm Quorum (Battery #22) ────────────────────────────────
 
     def swarm_debate(
         self,
@@ -215,19 +244,21 @@ class RetrieverClient:
         roles: list[str] | None = None,
         max_rounds: int = 2,
     ) -> SwarmDebateResult:
+        active_roles = _normalize_swarm_roles(roles)
         payload = {
-            "task": task,
-            "roles": roles or ["planner", "auditor", "synthesizer", "skeptic"],
+            "tenant_id": self.tenant_id,
+            "prompt": task,
+            "active_roles": active_roles,
             "max_rounds": max_rounds,
         }
         resp = self._client.post(
-            f"/v1/tenants/{self.tenant_id}/swarm/debate",
+            f"/v1/tenants/{self.tenant_id}/agentic/swarm/debate",
             json=payload,
         )
         _handle_error(resp)
-        return SwarmDebateResult.model_validate(resp.json())
+        return _parse_swarm_debate_result(resp.json(), active_roles)
 
-    # ── Universal MCP Protocol (Battery #23) ─────────────────────────────────
+    # ── Universal MCP Protocol (Battery #19) ─────────────────────────────────
 
     def list_mcp_tools(self) -> list[McpToolDefinition]:
         resp = self._client.get("/v1/mcp/tools")
@@ -236,17 +267,7 @@ class RetrieverClient:
         tools = data.get("tools", [])
         return [McpToolDefinition.model_validate(t) for t in tools]
 
-    # ── Micro-Enclave Attestation (Battery #21) ───────────────────────────────
-
-    def get_enclave_attestation(self, nonce: str | None = None) -> EnclaveEvidence:
-        resp = self._client.post(
-            f"/v1/tenants/{self.tenant_id}/enclave/attestation",
-            json={"challenge_nonce": nonce},
-        )
-        _handle_error(resp)
-        return EnclaveEvidence.model_validate(resp.json())
-
-    # ── Community Connectors & CDC Pipeline (Battery #27) ──────────────────────
+    # ── Community Connectors & CDC Pipeline (Battery #23) ──────────────────────
 
     def list_connector_manifests(self) -> list[ConnectorManifestDTO]:
         resp = self._client.get("/v1/admin/connectors/manifests")
@@ -288,7 +309,7 @@ class RetrieverClient:
         _handle_error(resp)
         return ConnectorSyncResponseDTO.model_validate(resp.json())
 
-    # ── Multimodal Vision GraphRAG & Schematic Ingestion (Battery #29) ─────────
+    # ── Multimodal Vision GraphRAG & Schematic Ingestion (Battery #25) ─────────
 
     def extract_schematic_text(
         self,
@@ -350,169 +371,7 @@ class RetrieverClient:
             f"?token={self.api_key}&sensitivity={sensitivity}&silence_threshold_ms={silence_threshold_ms}&voice={voice}&speed={speed}"
         )
 
-    # ── Distributed MCP Mesh & Agent Federation (Battery #30 / M115) ──────────
-
-    def get_mesh_status(self) -> MeshStatusSummaryDTO:
-        resp = self._client.get("/v1/mesh/status")
-        _handle_error(resp)
-        return MeshStatusSummaryDTO.model_validate(resp.json())
-
-    def list_mesh_nodes(
-        self, status_filter: str | None = None
-    ) -> list[MeshPeerNodeDTO]:
-        params = {"status": status_filter} if status_filter else {}
-        resp = self._client.get("/v1/mesh/nodes", params=params)
-        _handle_error(resp)
-        return [MeshPeerNodeDTO.model_validate(n) for n in resp.json()]
-
-    def list_mesh_tools(self) -> list[dict[str, Any]]:
-        resp = self._client.get("/v1/mesh/tools")
-        _handle_error(resp)
-        return resp.json()
-
-    def execute_mesh_tool(
-        self,
-        tool_name: str,
-        arguments: dict[str, Any] | None = None,
-        target_cluster_id: str = "cluster_local",
-        policy: str = "local_first",
-    ) -> dict[str, Any]:
-        payload = {
-            "call_id": "call_py_client",
-            "tool_name": tool_name,
-            "arguments": arguments or {},
-            "tenant_id": self.tenant_id,
-            "source_cluster_id": "cluster_python_sdk",
-            "target_cluster_id": target_cluster_id,
-        }
-        resp = self._client.post(
-            f"/v1/mesh/tools/execute?policy={policy}", json=payload
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    def delegate_federated_task(
-        self,
-        target_cluster_id: str,
-        intent: str,
-        target_agent_role: str = "forensic_auditor",
-        context_scope: dict[str, Any] | None = None,
-        max_depth: int = 2,
-        visited_clusters: list[str] | None = None,
-    ) -> FederatedDelegationResponseDTO:
-        payload = {
-            "target_cluster_id": target_cluster_id,
-            "tenant_id": self.tenant_id,
-            "intent": intent,
-            "target_agent_role": target_agent_role,
-            "context_scope": context_scope or {},
-            "max_depth": max_depth,
-            "visited_clusters": visited_clusters or [],
-        }
-        resp = self._client.post("/v1/mesh/federation/delegate", json=payload)
-        _handle_error(resp)
-        return FederatedDelegationResponseDTO.model_validate(resp.json())
-
-    def get_federated_task_status(
-        self, delegation_id: str
-    ) -> FederatedDelegationResponseDTO:
-        resp = self._client.get(f"/v1/mesh/federation/tasks/{delegation_id}")
-        _handle_error(resp)
-        return FederatedDelegationResponseDTO.model_validate(resp.json())
-
-    # ── Autonomous Mesh Dynamic Load-Balancing & Autoscaling (Battery #31 / M116) ──
-
-    def get_mesh_load_metrics(self) -> dict[str, Any]:
-        resp = self._client.get("/v1/mesh/load/metrics")
-        _handle_error(resp)
-        return resp.json()
-
-    def get_autoscaling_events(self, limit: int = 50) -> list[AutoscalingEventDTO]:
-        resp = self._client.get(f"/v1/mesh/load/autoscaling/events?limit={limit}")
-        _handle_error(resp)
-        return [AutoscalingEventDTO.model_validate(e) for e in resp.json()]
-
-    def update_autoscaling_policy(
-        self, policy: dict[str, Any] | AutoscalingPolicyDTO
-    ) -> AutoscalingPolicyDTO:
-        body = (
-            policy.model_dump() if isinstance(policy, AutoscalingPolicyDTO) else policy
-        )
-        resp = self._client.post("/v1/mesh/load/autoscaling/policy", json=body)
-        _handle_error(resp)
-        return AutoscalingPolicyDTO.model_validate(resp.json())
-
-    def report_node_capacity_telemetry(
-        self, node_id: str, metrics: dict[str, Any]
-    ) -> MeshPeerNodeDTO:
-        resp = self._client.post(
-            "/v1/mesh/load/heartbeat-telemetry",
-            json={"node_id": node_id, "metrics": metrics},
-        )
-        _handle_error(resp)
-        return MeshPeerNodeDTO.model_validate(resp.json())
-
-    def reap_idle_enclaves(
-        self, cluster_id: str = "cluster-primary"
-    ) -> list[AutoscalingEventDTO]:
-        resp = self._client.post(
-            f"/v1/mesh/load/scale-down/reap?cluster_id={cluster_id}"
-        )
-        _handle_error(resp)
-        return [AutoscalingEventDTO.model_validate(e) for e in resp.json()]
-
-    # ── Decentralized Vector Sharding & Distributed Raft Consensus (Battery #32 / M117) ──
-
-    def get_shard_topology(self) -> ShardTopologyResponse:
-        resp = self._client.get("/v1/shards/topology")
-        _handle_error(resp)
-        return ShardTopologyResponse.model_validate(resp.json())
-
-    def query_sharded_vectors(
-        self, query: dict[str, Any] | ScatterGatherQuery
-    ) -> ScatterGatherResponse:
-        body = query.model_dump() if isinstance(query, ScatterGatherQuery) else query
-        resp = self._client.post("/v1/shards/query", json=body)
-        _handle_error(resp)
-        return ScatterGatherResponse.model_validate(resp.json())
-
-    def mutate_sharded_vectors(
-        self, mutation: dict[str, Any] | ShardMutationRequest
-    ) -> ShardMutationResponse:
-        body = (
-            mutation.model_dump()
-            if isinstance(mutation, ShardMutationRequest)
-            else mutation
-        )
-        resp = self._client.post("/v1/shards/mutate", json=body)
-        _handle_error(resp)
-        return ShardMutationResponse.model_validate(resp.json())
-
-    def get_raft_consensus_status(self) -> RaftConsensusStatus:
-        resp = self._client.get("/v1/shards/raft/status")
-        _handle_error(resp)
-        return RaftConsensusStatus.model_validate(resp.json())
-
-    def trigger_raft_election(self, candidate_node_id: str) -> dict[str, Any]:
-        resp = self._client.post(
-            "/v1/shards/election", json={"candidate_node_id": candidate_node_id}
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    def rebalance_shards(
-        self, payload: dict[str, Any] | None = None
-    ) -> ShardRebalancePlan:
-        resp = self._client.post("/v1/shards/rebalance", json=payload or {})
-        _handle_error(resp)
-        return ShardRebalancePlan.model_validate(resp.json())
-
-    def snapshot_shard(self, shard_id: str) -> dict[str, Any]:
-        resp = self._client.post(f"/v1/shards/{shard_id}/snapshot")
-        _handle_error(resp)
-        return resp.json()
-
-    # ── Hierarchical Memory Augmentation with Graph-of-Thoughts (GoT) Planning (Battery #38 / M123) ──
+    # ── Hierarchical Memory Augmentation with Graph-of-Thoughts (GoT) Planning (Battery #30 / M123) ──
 
     def create_got_plan(
         self,
@@ -588,16 +447,24 @@ class RetrieverClient:
         return resp.json()
 
     def get_hierarchical_memory(self) -> dict[str, Any]:
-        resp = self._client.get(f"/v1/tenants/{self.tenant_id}/got/memory")
+        resp = self._client.get(f"/v1/tenants/{self.tenant_id}/got/memory/hierarchy")
         _handle_error(resp)
         return resp.json()
 
     def distill_got_plan(
-        self, plan_id: str, target_tier: str = "L3_SEMANTIC"
+        self,
+        plan_id: str,
+        target_tier: str = "L3_SEMANTIC",
+        distillation_prompt: str | None = None,
     ) -> dict[str, Any]:
-        payload = {"target_tier": target_tier}
+        payload: dict[str, Any] = {
+            "graph_id": plan_id,
+            "target_layer": target_tier,
+        }
+        if distillation_prompt is not None:
+            payload["distillation_prompt"] = distillation_prompt
         resp = self._client.post(
-            f"/v1/tenants/{self.tenant_id}/got/plans/{plan_id}/distill", json=payload
+            f"/v1/tenants/{self.tenant_id}/got/memory/distill", json=payload
         )
         _handle_error(resp)
         return resp.json()
@@ -737,19 +604,21 @@ class AsyncRetrieverClient:
         roles: list[str] | None = None,
         max_rounds: int = 2,
     ) -> SwarmDebateResult:
+        active_roles = _normalize_swarm_roles(roles)
         payload = {
-            "task": task,
-            "roles": roles or ["planner", "auditor", "synthesizer", "skeptic"],
+            "tenant_id": self.tenant_id,
+            "prompt": task,
+            "active_roles": active_roles,
             "max_rounds": max_rounds,
         }
         resp = await self._client.post(
-            f"/v1/tenants/{self.tenant_id}/swarm/debate",
+            f"/v1/tenants/{self.tenant_id}/agentic/swarm/debate",
             json=payload,
         )
         _handle_error(resp)
-        return SwarmDebateResult.model_validate(resp.json())
+        return _parse_swarm_debate_result(resp.json(), active_roles)
 
-    # ── Community Connectors & CDC Pipeline (Battery #27) ──────────────────────
+    # ── Community Connectors & CDC Pipeline (Battery #23) ──────────────────────
 
     async def list_connector_manifests(self) -> list[ConnectorManifestDTO]:
         resp = await self._client.get("/v1/admin/connectors/manifests")
@@ -793,7 +662,7 @@ class AsyncRetrieverClient:
         _handle_error(resp)
         return ConnectorSyncResponseDTO.model_validate(resp.json())
 
-    # ── Multimodal Vision GraphRAG & Schematic Ingestion (Battery #29) ─────────
+    # ── Multimodal Vision GraphRAG & Schematic Ingestion (Battery #25) ─────────
 
     async def extract_schematic_text(
         self,
@@ -855,171 +724,7 @@ class AsyncRetrieverClient:
             f"?token={self.api_key}&sensitivity={sensitivity}&silence_threshold_ms={silence_threshold_ms}&voice={voice}&speed={speed}"
         )
 
-    # ── Distributed MCP Mesh & Agent Federation (Battery #30 / M115) ──────────
-
-    async def get_mesh_status(self) -> MeshStatusSummaryDTO:
-        resp = await self._client.get("/v1/mesh/status")
-        _handle_error(resp)
-        return MeshStatusSummaryDTO.model_validate(resp.json())
-
-    async def list_mesh_nodes(
-        self, status_filter: str | None = None
-    ) -> list[MeshPeerNodeDTO]:
-        params = {"status": status_filter} if status_filter else {}
-        resp = await self._client.get("/v1/mesh/nodes", params=params)
-        _handle_error(resp)
-        return [MeshPeerNodeDTO.model_validate(n) for n in resp.json()]
-
-    async def list_mesh_tools(self) -> list[dict[str, Any]]:
-        resp = await self._client.get("/v1/mesh/tools")
-        _handle_error(resp)
-        return resp.json()
-
-    async def execute_mesh_tool(
-        self,
-        tool_name: str,
-        arguments: dict[str, Any] | None = None,
-        target_cluster_id: str = "cluster_local",
-        policy: str = "local_first",
-    ) -> dict[str, Any]:
-        payload = {
-            "call_id": "call_py_async_client",
-            "tool_name": tool_name,
-            "arguments": arguments or {},
-            "tenant_id": self.tenant_id,
-            "source_cluster_id": "cluster_python_sdk",
-            "target_cluster_id": target_cluster_id,
-        }
-        resp = await self._client.post(
-            f"/v1/mesh/tools/execute?policy={policy}", json=payload
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def delegate_federated_task(
-        self,
-        target_cluster_id: str,
-        intent: str,
-        target_agent_role: str = "forensic_auditor",
-        context_scope: dict[str, Any] | None = None,
-        max_depth: int = 2,
-        visited_clusters: list[str] | None = None,
-    ) -> FederatedDelegationResponseDTO:
-        payload = {
-            "target_cluster_id": target_cluster_id,
-            "tenant_id": self.tenant_id,
-            "intent": intent,
-            "target_agent_role": target_agent_role,
-            "context_scope": context_scope or {},
-            "max_depth": max_depth,
-            "visited_clusters": visited_clusters or [],
-        }
-        resp = await self._client.post("/v1/mesh/federation/delegate", json=payload)
-        _handle_error(resp)
-        return FederatedDelegationResponseDTO.model_validate(resp.json())
-
-    async def get_federated_task_status(
-        self, delegation_id: str
-    ) -> FederatedDelegationResponseDTO:
-        resp = await self._client.get(f"/v1/mesh/federation/tasks/{delegation_id}")
-        _handle_error(resp)
-        return FederatedDelegationResponseDTO.model_validate(resp.json())
-
-    # ── Autonomous Mesh Dynamic Load-Balancing & Autoscaling (Battery #31 / M116) ──
-
-    async def get_mesh_load_metrics(self) -> dict[str, Any]:
-        resp = await self._client.get("/v1/mesh/load/metrics")
-        _handle_error(resp)
-        return resp.json()
-
-    async def get_autoscaling_events(
-        self, limit: int = 50
-    ) -> list[AutoscalingEventDTO]:
-        resp = await self._client.get(f"/v1/mesh/load/autoscaling/events?limit={limit}")
-        _handle_error(resp)
-        return [AutoscalingEventDTO.model_validate(e) for e in resp.json()]
-
-    async def update_autoscaling_policy(
-        self, policy: dict[str, Any] | AutoscalingPolicyDTO
-    ) -> AutoscalingPolicyDTO:
-        body = (
-            policy.model_dump() if isinstance(policy, AutoscalingPolicyDTO) else policy
-        )
-        resp = await self._client.post("/v1/mesh/load/autoscaling/policy", json=body)
-        _handle_error(resp)
-        return AutoscalingPolicyDTO.model_validate(resp.json())
-
-    async def report_node_capacity_telemetry(
-        self, node_id: str, metrics: dict[str, Any]
-    ) -> MeshPeerNodeDTO:
-        resp = await self._client.post(
-            "/v1/mesh/load/heartbeat-telemetry",
-            json={"node_id": node_id, "metrics": metrics},
-        )
-        _handle_error(resp)
-        return MeshPeerNodeDTO.model_validate(resp.json())
-
-    async def reap_idle_enclaves(
-        self, cluster_id: str = "cluster-primary"
-    ) -> list[AutoscalingEventDTO]:
-        resp = await self._client.post(
-            f"/v1/mesh/load/scale-down/reap?cluster_id={cluster_id}"
-        )
-        _handle_error(resp)
-        return [AutoscalingEventDTO.model_validate(e) for e in resp.json()]
-
-    # ── Decentralized Vector Sharding & Distributed Raft Consensus (Battery #32 / M117) ──
-
-    async def get_shard_topology(self) -> ShardTopologyResponse:
-        resp = await self._client.get("/v1/shards/topology")
-        _handle_error(resp)
-        return ShardTopologyResponse.model_validate(resp.json())
-
-    async def query_sharded_vectors(
-        self, query: dict[str, Any] | ScatterGatherQuery
-    ) -> ScatterGatherResponse:
-        body = query.model_dump() if isinstance(query, ScatterGatherQuery) else query
-        resp = await self._client.post("/v1/shards/query", json=body)
-        _handle_error(resp)
-        return ScatterGatherResponse.model_validate(resp.json())
-
-    async def mutate_sharded_vectors(
-        self, mutation: dict[str, Any] | ShardMutationRequest
-    ) -> ShardMutationResponse:
-        body = (
-            mutation.model_dump()
-            if isinstance(mutation, ShardMutationRequest)
-            else mutation
-        )
-        resp = await self._client.post("/v1/shards/mutate", json=body)
-        _handle_error(resp)
-        return ShardMutationResponse.model_validate(resp.json())
-
-    async def get_raft_consensus_status(self) -> RaftConsensusStatus:
-        resp = await self._client.get("/v1/shards/raft/status")
-        _handle_error(resp)
-        return RaftConsensusStatus.model_validate(resp.json())
-
-    async def trigger_raft_election(self, candidate_node_id: str) -> dict[str, Any]:
-        resp = await self._client.post(
-            "/v1/shards/election", json={"candidate_node_id": candidate_node_id}
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def rebalance_shards(
-        self, payload: dict[str, Any] | None = None
-    ) -> ShardRebalancePlan:
-        resp = await self._client.post("/v1/shards/rebalance", json=payload or {})
-        _handle_error(resp)
-        return ShardRebalancePlan.model_validate(resp.json())
-
-    async def snapshot_shard(self, shard_id: str) -> dict[str, Any]:
-        resp = await self._client.post(f"/v1/shards/{shard_id}/snapshot")
-        _handle_error(resp)
-        return resp.json()
-
-    # ── Zero-Knowledge Proof (ZKP) Vector Attestation & Grounding (Battery #33 / M118) ──
+    # ── Zero-Knowledge Proof (ZKP) Vector Attestation & Grounding (Battery #26 / M118) ──
 
     async def get_zkp_health(self) -> dict[str, Any]:
         resp = await self._client.get("/v1/zkp/health")
@@ -1100,7 +805,7 @@ class AsyncRetrieverClient:
         _handle_error(resp)
         return resp.json()
 
-    # --- Enterprise Identity Federation & RB-VAC (M119, Battery #34) ---
+    # --- Enterprise Identity Federation & RB-VAC (M119, Battery #27) ---
 
     async def get_saml_config(self) -> dict[str, Any]:
         resp = await self._client.get(
@@ -1333,123 +1038,6 @@ class AsyncRetrieverClient:
         _handle_error(resp)
         return resp.json()
 
-    # ── Confidential Multi-Party Vector Computation (MPC) (Battery #36 / M121) ─
-
-    async def create_mpc_session(
-        self,
-        title: str,
-        protocol: str = "beaver_triples",
-        required_parties_count: int = 2,
-        dimension: int = 768,
-        privacy_threshold: float = 0.70,
-        top_k: int = 5,
-        epsilon_budget: float = 10.0,
-    ) -> dict[str, Any]:
-        payload = {
-            "title": title,
-            "protocol": protocol,
-            "required_parties_count": required_parties_count,
-            "dimension": dimension,
-            "privacy_threshold": privacy_threshold,
-            "top_k": top_k,
-            "epsilon_budget": epsilon_budget,
-        }
-        resp = await self._client.post(
-            f"/v1/tenants/{self.tenant_id}/mpc/sessions", json=payload
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def list_mpc_sessions(self) -> list[dict[str, Any]]:
-        resp = await self._client.get(f"/v1/tenants/{self.tenant_id}/mpc/sessions")
-        _handle_error(resp)
-        return resp.json()
-
-    async def get_mpc_session(self, session_id: str) -> dict[str, Any]:
-        resp = await self._client.get(
-            f"/v1/tenants/{self.tenant_id}/mpc/sessions/{session_id}"
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def join_mpc_session(
-        self,
-        session_id: str,
-        party_id: str,
-        display_name: str,
-        public_key: str,
-        role: str = "evaluator",
-    ) -> dict[str, Any]:
-        payload = {
-            "party_id": party_id,
-            "display_name": display_name,
-            "public_key": public_key,
-            "role": role,
-        }
-        resp = await self._client.post(
-            f"/v1/tenants/{self.tenant_id}/mpc/sessions/{session_id}/join",
-            json=payload,
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def submit_mpc_vector_shares(
-        self,
-        session_id: str,
-        party_id: str,
-        shares: list[dict[str, Any]],
-    ) -> dict[str, Any]:
-        payload = {"party_id": party_id, "shares": shares}
-        resp = await self._client.post(
-            f"/v1/tenants/{self.tenant_id}/mpc/sessions/{session_id}/shares",
-            json=payload,
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def execute_mpc_compute(self, session_id: str) -> dict[str, Any]:
-        resp = await self._client.post(
-            f"/v1/tenants/{self.tenant_id}/mpc/sessions/{session_id}/compute"
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def get_mpc_results(self, session_id: str) -> dict[str, Any]:
-        resp = await self._client.get(
-            f"/v1/tenants/{self.tenant_id}/mpc/sessions/{session_id}/results"
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def abort_mpc_session(
-        self, session_id: str, reason: str = "User aborted"
-    ) -> dict[str, Any]:
-        resp = await self._client.post(
-            f"/v1/tenants/{self.tenant_id}/mpc/sessions/{session_id}/abort",
-            json={"reason": reason},
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def simulate_mpc_math(
-        self,
-        vector_dimension: int = 8,
-        parties_count: int = 3,
-        fixed_point_scale: int = 65536,
-        query_vector: list[float] | None = None,
-        candidate_vector: list[float] | None = None,
-    ) -> dict[str, Any]:
-        payload = {
-            "vector_dimension": vector_dimension,
-            "parties_count": parties_count,
-            "fixed_point_scale": fixed_point_scale,
-            "query_vector": query_vector,
-            "candidate_vector": candidate_vector,
-        }
-        resp = await self._client.post("/v1/mpc/math/simulate", json=payload)
-        _handle_error(resp)
-        return resp.json()
-
     # --- Benchmark Gatekeeper (M122) ---
 
     async def list_benchmark_suites(self) -> list[dict[str, Any]]:
@@ -1556,7 +1144,7 @@ class AsyncRetrieverClient:
         _handle_error(resp)
         return resp.json()
 
-    # ── Hierarchical Memory Augmentation with Graph-of-Thoughts (GoT) Planning (Battery #38 / M123) ──
+    # ── Hierarchical Memory Augmentation with Graph-of-Thoughts (GoT) Planning (Battery #30 / M123) ──
 
     async def create_got_plan(
         self,
@@ -1634,16 +1222,26 @@ class AsyncRetrieverClient:
         return resp.json()
 
     async def get_hierarchical_memory(self) -> dict[str, Any]:
-        resp = await self._client.get(f"/v1/tenants/{self.tenant_id}/got/memory")
+        resp = await self._client.get(
+            f"/v1/tenants/{self.tenant_id}/got/memory/hierarchy"
+        )
         _handle_error(resp)
         return resp.json()
 
     async def distill_got_plan(
-        self, plan_id: str, target_tier: str = "L3_SEMANTIC"
+        self,
+        plan_id: str,
+        target_tier: str = "L3_SEMANTIC",
+        distillation_prompt: str | None = None,
     ) -> dict[str, Any]:
-        payload = {"target_tier": target_tier}
+        payload: dict[str, Any] = {
+            "graph_id": plan_id,
+            "target_layer": target_tier,
+        }
+        if distillation_prompt is not None:
+            payload["distillation_prompt"] = distillation_prompt
         resp = await self._client.post(
-            f"/v1/tenants/{self.tenant_id}/got/plans/{plan_id}/distill", json=payload
+            f"/v1/tenants/{self.tenant_id}/got/memory/distill", json=payload
         )
         _handle_error(resp)
         return resp.json()

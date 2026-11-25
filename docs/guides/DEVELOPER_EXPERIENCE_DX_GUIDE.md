@@ -25,7 +25,7 @@ Any agent connected to `retriever-mcp` (in Cursor, Claude Desktop, Antigravity) 
 ```
 
 ### B. Via Terminal CLI Script
-Run [`scripts/ingest_directory.py`](file:///Users/prateeksharma/Developer/retriever/scripts/ingest_directory.py):
+Run [`scripts/ingest_directory.py`](../../scripts/ingest_directory.py):
 
 ```bash
 # Preview matched files (dry run)

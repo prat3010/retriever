@@ -1,7 +1,7 @@
-# Autonomous Continuous Benchmark & Regression Gatekeeper (Platform Battery #37)
+# Autonomous Continuous Benchmark & Regression Gatekeeper (Platform Battery #29)
 
 ## 1. Overview
-The **Autonomous Continuous Benchmark & Regression Gatekeeper (Battery #37)** acts as the cognitive engine's automated quality guardrail. It prevents performance, accuracy, and groundedness regressions when new fine-tuned LoRA adapters (M120), vector sharding topologies (M117), prompt templates (M92), or embedding configurations are promoted into production.
+The **Autonomous Continuous Benchmark & Regression Gatekeeper (Battery #29)** acts as the cognitive engine's automated quality guardrail. It prevents performance, accuracy, and groundedness regressions when new fine-tuned LoRA adapters (M120), prompt templates (M92), or embedding configurations are promoted into production.
 
 Unlike conventional fixed-threshold CI assertions, the Gatekeeper leverages **Two-Sample Welch's t-test hypothesis testing** combined with **Information Retrieval (NDCG@K, MRR) and RAG Triad (Faithfulness, Relevance)** evaluations to differentiate statistically significant regressions ($p < \alpha$) from stochastic variance.
 

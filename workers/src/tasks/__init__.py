@@ -522,7 +522,7 @@ async def _run_process_document(
                 schema_def = ext_cfg.get("schema_definition")
                 if schema_def:
                     ai_cfg = config_val.get("ai_provider", {})
-                    ai_model = ai_cfg.get("default_model", "gemini-1.5-flash")
+                    ai_model = ai_cfg.get("default_model", "gemini-2.5-flash")
                     ai_api_key = _get_decrypted_key(
                         config_val, "ai_provider", "OPENAI_API_KEY", tenant_id
                     )
@@ -586,7 +586,7 @@ async def _run_process_document(
 
             ai_cfg = config_val.get("ai_provider", {})
             ai_model = chunk_cfg.get("contextual_model") or ai_cfg.get(
-                "default_model", "gemini-1.5-flash"
+                "default_model", "gemini-2.5-flash"
             )
             ai_api_key = _get_decrypted_key(
                 config_val, "ai_provider", "OPENAI_API_KEY", tenant_id

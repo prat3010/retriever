@@ -1,4 +1,4 @@
-"""TypeSafe AI Jev Decision Engine Client (Battery #42).
+"""TypeSafe AI Jev Decision Engine Client (Battery #33).
 
 Provides an asynchronous HTTP client for TypeSafe AI's Jev model,
 enabling non-autoregressive, sub-100ms structured decision evaluation

@@ -14,6 +14,7 @@ import logging
 from typing import Any
 
 from src.domain.abstractions.retrieval import SearchResult
+from src.domain.abstractions.tokenizer import load_colbert_model
 from src.domain.retrieval.colbert_engine import (
     BatchColbertMaxSimEngine,
     compute_colbert_maxsim,
@@ -21,6 +22,19 @@ from src.domain.retrieval.colbert_engine import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _compute_embedding_maxsim(q_embeddings: Any, d_embeddings: Any) -> float:
+    """Compute MaxSim(Q, D) = mean_{q in Q} max_{d in D} (q · d) without numpy."""
+    q_rows = [[float(x) for x in row] for row in q_embeddings]
+    d_rows = [[float(x) for x in row] for row in d_embeddings]
+    if not q_rows or not d_rows:
+        return 0.0
+    max_sims = [
+        max(sum(qv * dv for qv, dv in zip(q_row, d_row, strict=False)) for d_row in d_rows)
+        for q_row in q_rows
+    ]
+    return float(sum(max_sims) / len(max_sims))
 
 
 class NeuralColbertEngine:
@@ -44,17 +58,19 @@ class NeuralColbertEngine:
             self._try_load_neural_model()
 
     def _try_load_neural_model(self) -> None:
-        """Attempt to lazily load ONNX ColBERT embedding model."""
+        """Attempt to lazily load ONNX ColBERT embedding model via adapter loader."""
         try:
-            from fastembed.late_interaction import LateInteractionTextEmbedding
-
-            self._neural_model = LateInteractionTextEmbedding(
-                model_name=self.model_name
-            )
-            self._is_neural = True
-            logger.info(
-                "Neural ONNX ColBERT model '%s' loaded successfully.", self.model_name
-            )
+            model = load_colbert_model(self.model_name)
+            if model is not None:
+                self._neural_model = model
+                self._is_neural = True
+                logger.info(
+                    "Neural ONNX ColBERT model '%s' loaded successfully.",
+                    self.model_name,
+                )
+            else:
+                self._neural_model = None
+                self._is_neural = False
         except Exception as exc:
             logger.debug(
                 "Neural ColBERT model '%s' unavailable (%s). Using deterministic MaxSim hash engine.",
@@ -77,21 +93,9 @@ class NeuralColbertEngine:
         """Compute late-interaction MaxSim score between query and a document."""
         if self._is_neural and self._neural_model is not None:
             try:
-                # FastEmbed returns generators yielding list of token embeddings per text
                 q_embeddings = next(iter(self._neural_model.embed([query])))
                 d_embeddings = next(iter(self._neural_model.embed([document_text])))
-
-                # Compute MaxSim: for each query token vector, max dot product with doc token vectors
-                import numpy as np
-
-                q_mat = np.array(q_embeddings)  # shape: (Q_len, D)
-                d_mat = np.array(d_embeddings)  # shape: (D_len, D)
-
-                # Similarity matrix: (Q_len, D_len)
-                sim_matrix = np.matmul(q_mat, d_mat.T)
-                # Max similarity per query token
-                max_sims = np.max(sim_matrix, axis=1)
-                return float(np.mean(max_sims))
+                return _compute_embedding_maxsim(q_embeddings, d_embeddings)
             except Exception as exc:
                 logger.debug(
                     "Neural MaxSim score_pair failed: %s, falling back to hash", exc
@@ -115,20 +119,15 @@ class NeuralColbertEngine:
 
         if self._is_neural and self._neural_model is not None:
             try:
-                import numpy as np
-
                 doc_texts = [c.content for c in candidates]
                 q_embeddings = next(iter(self._neural_model.embed([query])))
-                q_mat = np.array(q_embeddings)
-
                 d_embeddings_list = list(self._neural_model.embed(doc_texts))
 
                 scored_candidates: list[SearchResult] = []
                 for idx, c in enumerate(candidates):
-                    d_mat = np.array(d_embeddings_list[idx])
-                    sim_matrix = np.matmul(q_mat, d_mat.T)
-                    max_sims = np.max(sim_matrix, axis=1)
-                    neural_score = float(np.mean(max_sims))
+                    neural_score = _compute_embedding_maxsim(
+                        q_embeddings, d_embeddings_list[idx]
+                    )
 
                     # Blend neural late-interaction score with upstream retrieval score
                     blended = 0.85 * neural_score + 0.15 * min(1.0, c.score)

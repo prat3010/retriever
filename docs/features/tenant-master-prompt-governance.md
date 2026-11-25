@@ -20,7 +20,7 @@ sequenceDiagram
     participant Admin as Admin Studio (X-Admin-Master-Key)
 
     Note over Admin,DB: Central Administrative Policy Lockdown
-    Admin->>API: PUT /v1/admin/prompts/default {tenantId, isLocked: true}
+    Admin->>API: PUT /v1/admin/tenants/{id}/prompts/default {isLocked: true}
     API->>Repo: save_template(template, is_locked=True)
     Repo->>DB: UPDATE prompt_templates SET is_locked = TRUE
     DB-->>Admin: 200 OK {"name": "default", "status": "updated"}
@@ -67,8 +67,8 @@ class PromptTemplate:
 - `PUT /v1/tenants/{tenantId}/prompts/default`:
   - Rejects with `HTTP 403 Forbidden` if `existing.is_locked == True`.
   - Atomically saves updated content if unlocked.
-- `GET /v1/admin/prompts`: Exposes `isLocked` in template schemas for admin inspection.
-- `PUT /v1/admin/prompts/{name}`: Allows cluster administrators to override prompt content and toggle `is_locked` at any time.
+- `GET /v1/admin/tenants/{tenantId}/prompts`: Exposes `isLocked` in template schemas for admin inspection.
+- `PUT /v1/admin/tenants/{tenantId}/prompts/{name}`: Allows cluster administrators to override prompt content and toggle `is_locked` at any time.
 
 ---
 

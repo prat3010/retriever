@@ -475,7 +475,7 @@ Since LLM outputs are probabilistic, traditional assert statements fail. We now 
 *   **Search Metrics (pure math, no LLM needed):** nDCG@10, MRR, hit_rate@10 computed per query.
 *   **Ground-Truth Datasets:** Per-tenant `eval_datasets` + `eval_questions` tables with admin CRUD API.
 *   **Execution:** On-demand via admin API (`POST /v1/admin/tenants/{t}/eval-datasets/{d}/run`) and scheduled nightly via Celery beat.
-*   **LLM-as-Judge:** Both RAGAS and DeepEval use `gemini-1.5-flash` as the lightweight judge model.
+*   **LLM-as-Judge:** Both RAGAS and DeepEval default to `gemini-2.5-flash` (configured via active provider settings) as the lightweight judge model.
 *   **Regression Testing (aspirational):** A golden evaluation dataset of 200 standard user queries evaluated before every release. Any drop in evaluation scores is a build-blocking event. Not yet automated in CI — requires admin API call to trigger.
 
 ---

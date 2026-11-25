@@ -77,7 +77,7 @@ export function TenantWorkflowTab({ tenantId }: TenantWorkflowTabProps) {
               </p>
             </div>
             <Badge variant="outline" className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border-emerald-300">
-              Battery #40 Active
+              Battery #32 Active
             </Badge>
           </div>
 

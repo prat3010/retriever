@@ -108,7 +108,7 @@
 | R-3 | **Reranker only operates on provided top-K** | `reranker_adapter.py:44` | **High** | 🟢 Completed | Added `rerank_candidate_multiplier` (default 5). Fan-out retrieves `top_k * multiplier` candidates before reranking to `top_k`. |
 | R-4 | **No query expansion** | (missing feature) | **Critical** | 🟢 Completed | HyDE implemented: LLM generates hypothetical document, used for embedding. Wire via `QueryRewriterProvider` + `LLMQueryRewriterAdapter`. |
 | R-5 | **No MMR diversity sampling** | `search_service.py:98-99` | **Medium** | 🟢 Completed | TF-IDF cosine MMR between reranker and trim. Configurable lambda, per-tenant flag. |
-| R-6 | **Self-query uses the same LLM as generation** | `self_query_adapter.py:28-29` | **Medium** | 🟢 Completed | Defaults to `gemini-1.5-flash` (cheaper, faster) independently of generation model. |
+| R-6 | **Self-query uses the same LLM as generation** | `self_query_adapter.py:28-29` | **Medium** | 🟢 Completed | Defaults to `meta-llama/llama-3.3-70b-instruct` independently of generation model. |
 | R-7 | **Self-query defaults to disabled** | `config.py:12` | **Low** | 🟢 Completed | Flipped `enable_self_query` to `True` by default. |
 | R-8 | **Semantic cache has no invalidation on data update** | `semantic_cache.py` | **High** | 🟢 Completed | Worker `DELETE FROM semantic_cache WHERE tenant_id = :tenant_id` on successful document re-index. |
 | R-9 | **Web search fallback defaults to disabled** | `config.py:11` | **Low** | 🟢 Completed | Flipped `enable_web_search` to `True` by default. |

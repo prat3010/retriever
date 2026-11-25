@@ -164,7 +164,7 @@ export default function SovereignEdgePage() {
               Sovereign Edge SQLite & Offline-First Node Sync
             </h1>
             <p className="text-sm text-muted-foreground">
-              Milestone 98 (Platform Battery #18): Distributed embedded SQLite databases with FTS5, binary float32 vector storage, and differential sequence synchronization.
+              Milestone 98 (Platform Battery #17): Distributed embedded SQLite databases with FTS5, binary float32 vector storage, and differential sequence synchronization.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -230,7 +230,7 @@ export default function SovereignEdgePage() {
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">Platform Battery #18</CardTitle>
+              <CardTitle className="text-sm font-medium">Platform Battery #17</CardTitle>
               <Zap className="h-4 w-4 text-emerald-500" />
             </CardHeader>
             <CardContent>

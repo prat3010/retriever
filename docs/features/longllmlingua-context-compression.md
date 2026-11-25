@@ -11,7 +11,7 @@
 Milestone 85.2 establishes **Platform Battery #13: `longllmlingua_compression`**, slashing prompt token costs by 50%–70% while improving LLM reasoning fidelity.
 
 As enterprise RAG pipelines retrieve 10 to 30 document chunks per user query, context windows balloon to 8,000–32,000+ tokens. This causes two major operational and cognitive failures:
-1. **Exponential Token Costs:** Feeding massive uncompressed context windows to high-capability reasoning models (e.g. Claude 3.5 Sonnet, GPT-4o, Gemini 1.5 Pro) dramatically increases per-query operational expense.
+1. **Exponential Token Costs:** Feeding massive uncompressed context windows to high-capability reasoning models (e.g. Claude 3.5 Sonnet, GPT-4o, Gemini 2.5 Pro) dramatically increases per-query operational expense.
 2. **"Lost in the Middle" Degradation:** Extensive research demonstrates that frontier LLMs struggle to recall facts placed in the middle of long contexts, frequently hallucinating or missing key evidence located between tokens 2,000 and 10,000.
 
 Platform Battery #13 deploys the LongLLMLingua algorithm: a small, ultra-fast language model (e.g. Llama-3.2-1B or Qwen-2.5-0.5B) calculates token perplexity and conditional surprise given the user's query. Low-information tokens (boilerplate, repetitive formatting, stopwords) are pruned away, compressing the context by 2x–3x while preserving crucial reasoning tokens, entities, and numbers.
@@ -89,7 +89,7 @@ LongLLMLingua dynamically allocates compression budgets across document chunks: 
   - `min_retained_tokens`: 150
   - `condition_in_the_middle`: True
 - **Latency Profile:** $\sim 45\text{ms}$ compression evaluation.
-- **Health Check Endpoint:** `GET /v1/cognitive/compress/status`
+- **Health Check Endpoint:** `POST /v1/tenants/{tenantId}/context/compress`
 
 ---
 

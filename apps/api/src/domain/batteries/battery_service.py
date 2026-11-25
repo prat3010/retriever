@@ -32,7 +32,7 @@ class BatteryService:
                 latency_profile="~3ms",
                 description="Sublinear term frequency keyword index for high-precision exact code, error message, and identifier retrieval.",
                 active_parameters={"k1": 1.5, "b": 0.75, "min_term_length": 2},
-                health_check_endpoint="/v1/search/bm25",
+                health_check_endpoint="/v1/tenants/{tenantId}/search",
             ),
             PlatformBatteryDTO(
                 id="pgvector_hnsw_dense",
@@ -49,7 +49,7 @@ class BatteryService:
                     "ef_construction": 64,
                     "embedding_dim": 768,
                 },
-                health_check_endpoint="/v1/search/dense",
+                health_check_endpoint="/v1/tenants/{tenantId}/search",
             ),
             PlatformBatteryDTO(
                 id="colbert_maxsim_reranker",
@@ -65,7 +65,7 @@ class BatteryService:
                     "precision": "fp32",
                     "top_k_candidates": 50,
                 },
-                health_check_endpoint="/v1/search/rerank",
+                health_check_endpoint="/v1/tenants/{tenantId}/search",
             ),
             PlatformBatteryDTO(
                 id="docling_layout_ocr",
@@ -81,7 +81,7 @@ class BatteryService:
                     "enable_ocr": True,
                     "format": "markdown",
                 },
-                health_check_endpoint="/v1/documents/parse-status",
+                health_check_endpoint="/v1/tenants/{tenantId}/documents",
             ),
             PlatformBatteryDTO(
                 id="rlm_python_repl",
@@ -103,7 +103,7 @@ class BatteryService:
                         "statistics",
                     ],
                 },
-                health_check_endpoint="/v1/rlm/sandbox/health",
+                health_check_endpoint="/v1/tenants/{tenantId}/rlm/analyze",
             ),
             PlatformBatteryDTO(
                 id="graphrag_hdbscan_clustering",
@@ -119,7 +119,7 @@ class BatteryService:
                     "metric": "euclidean",
                     "cluster_selection_epsilon": 0.15,
                 },
-                health_check_endpoint="/v1/graph/communities",
+                health_check_endpoint="/v1/admin/tenants/{tenantId}/graph/communities",
             ),
             PlatformBatteryDTO(
                 id="neo4j_cypher_graph",
@@ -151,7 +151,7 @@ class BatteryService:
                     "contamination": 0.05,
                     "entropy_threshold": 0.82,
                 },
-                health_check_endpoint="/v1/telemetry/sentinel/status",
+                health_check_endpoint="/v1/admin/telemetry/anomalies",
             ),
             PlatformBatteryDTO(
                 id="quantile_effort_regressor",
@@ -167,7 +167,7 @@ class BatteryService:
                     "n_estimators": 120,
                     "max_depth": 4,
                 },
-                health_check_endpoint="/v1/ml/estimate-effort",
+                health_check_endpoint="/v1/scoping/estimate-timeline",
             ),
             PlatformBatteryDTO(
                 id="kmeans_persona_classifier",
@@ -200,7 +200,7 @@ class BatteryService:
                     "copilot_limit": 20,
                     "window_seconds": 60,
                 },
-                health_check_endpoint="/v1/telemetry/rate-limit/status",
+                health_check_endpoint="/v1/admin/tenants/{tenantId}/telemetry/live",
             ),
             PlatformBatteryDTO(
                 id="llama_guard_safety_rails",
@@ -228,7 +228,7 @@ class BatteryService:
                         "S13",
                     ]
                 },
-                health_check_endpoint="/v1/safety/guardrails/status",
+                health_check_endpoint="/v1/guardrails/templates",
             ),
             PlatformBatteryDTO(
                 id="longllmlingua_compression",
@@ -243,7 +243,7 @@ class BatteryService:
                     "compression_target_ratio": 0.5,
                     "min_retained_tokens": 150,
                 },
-                health_check_endpoint="/v1/cognitive/compress/status",
+                health_check_endpoint="/v1/tenants/{tenantId}/context/compress",
             ),
             PlatformBatteryDTO(
                 id="nemo_conversational_guardrails",
@@ -346,7 +346,7 @@ class BatteryService:
                     "jsonrpc_version": "2.0",
                     "exposed_tools": 20,
                 },
-                health_check_endpoint="/v1/mcp",
+                health_check_endpoint="/v1/mcp/tools",
             ),
             PlatformBatteryDTO(
                 id="react_execution_loop",
@@ -362,7 +362,7 @@ class BatteryService:
                     "cycle_breaker": True,
                     "memoize_intermediate": True,
                 },
-                health_check_endpoint="/v1/agentic/react",
+                health_check_endpoint="/v1/tenants/{tenantId}/agentic/tools",
             ),
             PlatformBatteryDTO(
                 id="cognitive_agent_memory",
@@ -378,7 +378,7 @@ class BatteryService:
                     "consolidation_batch_size": 25,
                     "retrieval_k": 5,
                 },
-                health_check_endpoint="/v1/agentic/memory",
+                health_check_endpoint="/v1/tenants/{tenantId}/memory/stats",
             ),
             PlatformBatteryDTO(
                 id="multi_agent_swarm_quorum",
@@ -394,7 +394,7 @@ class BatteryService:
                     "agents_count": 3,
                     "dialectic_rounds": 2,
                 },
-                health_check_endpoint="/v1/consensus/swarm",
+                health_check_endpoint="/v1/tenants/{tenantId}/agentic/swarm/roles",
             ),
             PlatformBatteryDTO(
                 id="cdc_community_connectors",
@@ -603,7 +603,7 @@ class BatteryService:
                     "incremental_sync_enabled": True,
                     "zero_toy_verified": True,
                 },
-                health_check_endpoint="/v1/admin/connectors",
+                health_check_endpoint="/v1/admin/tenants/{tenantId}/connectors",
             ),
             PlatformBatteryDTO(
                 id="visual_dag_workflow_composer",
@@ -652,7 +652,7 @@ class BatteryService:
                     "zero_token_generation": True,
                     "zero_toy_verified": True,
                 },
-                health_check_endpoint="/v1/search/intent",
+                health_check_endpoint="/v1/tenants/{tenantId}/intent/classify",
             ),
         ]
 

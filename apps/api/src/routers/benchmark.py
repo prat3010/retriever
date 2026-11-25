@@ -1,4 +1,4 @@
-"""FastAPI REST router for Continuous Benchmarking & Statistical Regression Gatekeeper (Battery #37)."""
+"""FastAPI REST router for Continuous Benchmarking & Statistical Regression Gatekeeper (Battery #29)."""
 
 import logging
 from typing import Any
@@ -47,11 +47,11 @@ class EvaluateGateRequest(BaseModel):
     summary="Benchmark Gatekeeper Health Check",
 )
 def benchmark_health() -> dict[str, Any]:
-    """Verify operational health of Platform Battery #37."""
+    """Verify operational health of Platform Battery #29."""
     return {
         "status": "healthy",
         "battery": "autonomous_benchmark_gatekeeper",
-        "battery_id": 37,
+        "battery_id": 29,
         "scipy_engine_available": True,
         "mathematical_engines": [
             "ndcg_at_k",

@@ -17,9 +17,9 @@ invariants:
 
 # Cognitive Deep-Dive: Multimodal Vision GraphRAG & Architectural Schematic Ingestion
 
-#cognitive #vision #graphrag #schematics #multimodal #triples #retriever #battery29
+#cognitive #vision #graphrag #schematics #multimodal #triples #retriever #battery25
 
-> **Technical architecture, visual bounding-box coordinates, architectural ontology classification, connector topology extraction, and cross-modal GraphRAG linking in Retriever Battery #29.**
+> **Technical architecture, visual bounding-box coordinates, architectural ontology classification, connector topology extraction, and cross-modal GraphRAG linking in Retriever Battery #25.**
 
 ---
 
@@ -27,7 +27,7 @@ invariants:
 
 Standard RAG engines are blind to architectural schematics, system flowcharts, circuit diagrams, and cloud infrastructure visual topologies. When system diagrams (e.g. AWS architectures, Kubernetes deployments, microservice communication topologies) are ingested as plain text or flattened OCR, spatial relationships, protocols, and dataflow directionality are completely lost.
 
-**Retriever Battery #29 (`multimodal_vision_graphrag`)** under `BatteryCategory.COMPUTATION_GRAPH` introduces a native multimodal perception and knowledge-graph engine that parses technical diagrams into:
+**Retriever Battery #25 (`multimodal_vision_graphrag`)** under `BatteryCategory.COMPUTATION_GRAPH` introduces a native multimodal perception and knowledge-graph engine that parses technical diagrams into:
 1. **Geometric Visual Elements:** Components classified under strict architectural ontologies (e.g., `api_gateway`, `database`, `microservice`, `queue`, `client_app`) with normalized `[ymin, xmin, ymax, xmax]` bounding boxes ($0.0 \le \text{coord} \le 1.0$).
 2. **Directional Visual Connectors:** Explicit arrows and flowlines annotated with protocols (`HTTPS POST`, `gRPC`, `AMQP`, `SQL`) and directionality (`unidirectional`, `bidirectional`).
 3. **Cross-Modal Graph Entities:** Ingested diagram elements are grounded into the tenant's global knowledge graph, bridging textual documentation and visual layout.

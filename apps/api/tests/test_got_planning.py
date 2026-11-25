@@ -1,4 +1,4 @@
-"""Comprehensive unit and integration test suite for Platform Battery #38: GoT Planner & Hierarchical Memory."""
+"""Comprehensive unit and integration test suite for Platform Battery #30: GoT Planner & Hierarchical Memory."""
 
 import ast
 from pathlib import Path
@@ -27,7 +27,7 @@ client = TestClient(app)
 
 
 def test_battery_38_registration() -> None:
-    """Verify Platform Battery #38 (hierarchical_memory_got_planner) is active in BatteryService."""
+    """Verify Platform Battery #30 (hierarchical_memory_got_planner) is active in BatteryService."""
     service = BatteryService()
     resp = service.get_platform_batteries()
     battery_ids = [b.id for b in resp.batteries]
@@ -231,7 +231,7 @@ def test_fastapi_rest_endpoints() -> None:
     health_data = health_resp.json()
     assert health_data["status"] == "healthy"
     assert health_data["battery_id"] == "hierarchical_memory_got_planner"
-    assert health_data["battery_number"] == 38
+    assert health_data["battery_number"] == 30
 
     # 2. Public simulation
     sim_resp = client.post(
@@ -248,9 +248,20 @@ def test_fastapi_rest_endpoints() -> None:
     assert sim_data["nodes_count"] >= 4
     assert len(sim_data["optimal_path_ids"]) >= 3
 
-    # 3. Create plan session
+    # 3. Create plan session (must reject unauthenticated callers)
+    from src.config import settings
+
     tenant_id = "tn_rest_test_m123"
-    headers = {"X-Admin-Key": "test-admin-key"}
+    unauth_resp = client.post(
+        f"/v1/tenants/{tenant_id}/got/plans",
+        json={
+            "query": "Unauthorized access attempt",
+            "branching_factor": 2,
+        },
+    )
+    assert unauth_resp.status_code == 401
+
+    headers = {"X-Admin-Master-Key": settings.ADMIN_MASTER_KEY}
     create_resp = client.post(
         f"/v1/tenants/{tenant_id}/got/plans",
         headers=headers,

@@ -78,7 +78,7 @@ Platform Battery #4 deploys the Docling v2 deep layout engine. It segments raw P
   - `enable_table_extraction`: `true`
   - `enable_ocr`: `true`
   - `output_format`: `markdown`
-- **Health Check Endpoint:** `GET /v1/documents/parse-status`
+- **Health Check Endpoint:** `GET /v1/tenants/{tenantId}/documents`
 
 ---
 

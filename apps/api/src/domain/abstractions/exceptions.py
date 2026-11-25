@@ -69,36 +69,6 @@ class ProviderUnavailableError(ConnectionError):
     pass
 
 
-class FederationLoopError(DomainError):
-    """Exception raised when a circular agent delegation loop is detected."""
-
-    pass
-
-
-class TrustVerificationError(DomainError):
-    """Exception raised when inter-cluster cryptographic trust signature fails validation."""
-
-    pass
-
-
-class MeshNodeUnreachableError(DomainError):
-    """Exception raised when a remote MCP mesh peer cannot be reached."""
-
-    pass
-
-
-class MeshLoadSheddingError(DomainError):
-    """Exception raised when all available mesh nodes exceed saturation threshold and load is shed."""
-
-    pass
-
-
-class AutoscalingCapacityExceededError(DomainError):
-    """Exception raised when an autonomous scale-up action exceeds maximum allowed enclave limits."""
-
-    pass
-
-
 class VectorShardingError(DomainError):
     """Base exception for decentralized vector sharding and consensus failures."""
 

@@ -1,7 +1,10 @@
 # 0032. Decentralized Multi-Tenant Vector Sharding & Distributed Raft Consensus
 
+> [!WARNING] **Superseded / Purged Subsystem**
+> The decentralized vector sharding (`M117`) and `/v1/shards/*` control plane referenced by this ADR were purged from the `retriever` runtime in favor of unified PostgreSQL RLS + `pgvector`. Kept strictly as a historical architectural record.
+
 Date: 2026-09-15
-Status: Accepted
+Status: Superseded (Purged from Runtime)
 
 ## Context
 As multi-tenant vector repositories scale to hundreds of thousands of document embeddings, single-node pgvector / HNSW index instances encounter physical RAM capacity boundaries and CPU contention during concurrent nearest-neighbor queries.

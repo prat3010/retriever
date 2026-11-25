@@ -96,3 +96,11 @@ CREATE INDEX IF NOT EXISTS idx_vector_records_3072_embedding ON vector_records_3
 ## 🔗 Related Architecture & Cross-References
 - [Caching & Performance](caching_and_performance.md)
 - [Storage & Zero-Trust Envelope Encryption](storage_and_encryption.md)
+
+---
+
+## **Related Architecture & Cross-References**
+
+- [Caching & Performance](caching_and_performance.md)
+- [Storage & Encryption](storage_and_encryption.md)
+- [Master System Design](../implementation/system-design.md)

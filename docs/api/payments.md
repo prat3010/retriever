@@ -41,7 +41,7 @@ sequenceDiagram
     Gateway-->>API: checkout_url / order_id
     API-->>Frontend: Redirect URL
     Frontend->>Gateway: Complete Payment
-    Gateway->>API: POST /v1/payments/webhook (HMAC Signature Header)
+    Gateway->>API: POST /v1/payments/webhooks/{provider} (HMAC Signature Header)
     API->>API: Verify HMAC-SHA256 signature
     API->>DB: Record transaction & upgrade tenant plan quota
     API-->>Gateway: 200 OK
@@ -72,7 +72,7 @@ sequenceDiagram
 ```json
 {
   "orderId": "order_Rzp1029384756",
-  "checkoutUrl": "https://api.razorpay.com/v1/checkout/embedded/...",
+  "checkoutUrl": "https://checkout.razorpay.com/...",
   "amount": 299000,
   "currency": "INR",
   "status": "created"
@@ -86,8 +86,8 @@ sequenceDiagram
 Processes asynchronous status updates from payment gateways with cryptographic validation.
 
 - **HTTP Method:** `POST`
-- **Path:** `/v1/payments/webhook/{gateway}` (`razorpay`, `stripe`, `phonepe`)
-- **Headers:** `X-Razorpay-Signature: <hmac_hex>` or `Stripe-Signature: <sig>`
+- **Path:** `/v1/payments/webhooks/{provider}` (`razorpay`, `stripe`, `phonepe`)
+- **Headers:** `X-Razorpay-Signature: <hmac_hex>`, `Stripe-Signature: <sig>`, or `X-VERIFY: <checksum>`
 - **Response Schema (`200 OK`):**
 ```json
 {
@@ -97,6 +97,16 @@ Processes asynchronous status updates from payment gateways with cryptographic v
   "tenantId": "c9a28c30-e34d-4871-bc01-e9451d6c8b09"
 }
 ```
+
+---
+
+### 2.3 Get Tenant Payment Ledger
+
+- **HTTP Method:** `GET`
+- **Path:** `/v1/admin/tenants/{tenantId}/payments/ledger`
+- **Headers:** `X-Admin-Master-Key: <ADMIN_MASTER_KEY>`
+- **Query Parameters:** `limit`, `offset`
+- **Responses:** `200 OK`, `422 Unprocessable Entity`
 
 ---
 

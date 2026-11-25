@@ -934,51 +934,6 @@ class EdgeSyncCheckpointDb(Base):
     )
 
 
-class MultiCloudClusterNodeDb(Base):
-    """Registered multi-cloud cluster region nodes and health telemetry (M99)."""
-
-    __tablename__ = "multicloud_cluster_nodes"
-
-    node_id = Column(String(128), primary_key=True)
-    cloud_provider = Column(String(64), nullable=False, default="oracle")
-    region = Column(String(64), nullable=False, index=True)
-    endpoint_url = Column(String(512), nullable=False)
-    role = Column(String(32), nullable=False, default="standby_replica")
-    is_voting_member = Column(Boolean, nullable=False, default=True)
-    priority_weight = Column(Integer, nullable=False, default=100)
-    latency_ms = Column(Float, nullable=False, default=12.0)
-    consecutive_failures = Column(Integer, nullable=False, default=0)
-    last_heartbeat_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
-    meta_data = Column(JSONB, nullable=False, default=dict)
-    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
-
-    __table_args__ = (Index("ix_multicloud_nodes_region_role", "region", "role"),)
-
-
-class MultiCloudFailoverEventDb(Base):
-    """Immutable audit ledger of multi-cloud quorum leader transitions (M99)."""
-
-    __tablename__ = "multicloud_failover_events"
-
-    event_id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    old_leader = Column(String(64), nullable=False)
-    new_leader = Column(String(64), nullable=False)
-    generation_term = Column(Integer, nullable=False)
-    trigger_type = Column(
-        String(64), nullable=False, default="manual_operator_override"
-    )
-    reason = Column(Text, nullable=False)
-    quorum_votes_acquired = Column(Integer, nullable=False)
-    total_voting_nodes = Column(Integer, nullable=False)
-    duration_ms = Column(Float, nullable=False, default=0.0)
-    operator_id = Column(String(128), nullable=False, default="admin")
-    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
-
-    __table_args__ = (
-        Index("ix_multicloud_events_term", "generation_term", "created_at"),
-    )
-
-
 class VoiceSessionDb(Base):
     """Sovereign edge WebRTC voice session entity (M100)."""
 

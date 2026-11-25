@@ -4,7 +4,7 @@ import re
 from abc import ABC, abstractmethod
 from typing import Any
 
-import tiktoken
+from src.domain.abstractions.tokenizer import get_tokenizer
 
 
 class BaseChunker(ABC):
@@ -19,10 +19,10 @@ class BaseChunker(ABC):
 
 
 class SlidingChunker(BaseChunker):
-    """Token-bounded sliding window chunker using tiktoken."""
+    """Token-bounded sliding window chunker."""
 
     def __init__(self, encoding_name: str = "cl100k_base") -> None:
-        self.encoding = tiktoken.get_encoding(encoding_name)
+        self.encoding = get_tokenizer(encoding_name)
 
     def split_text_with_offsets(
         self, text: str, chunk_size: int, chunk_overlap: int
@@ -85,7 +85,7 @@ class SemanticChunker(BaseChunker):
     """Paragraph and sentence boundary-aware semantic chunker."""
 
     def __init__(self, encoding_name: str = "cl100k_base") -> None:
-        self.encoding = tiktoken.get_encoding(encoding_name)
+        self.encoding = get_tokenizer(encoding_name)
 
     def split_text_with_offsets(
         self, text: str, chunk_size: int, chunk_overlap: int
@@ -254,7 +254,7 @@ class ContextualChunker(BaseChunker):
     ) -> None:
         self.base_chunker = base_chunker or SlidingChunker()
         self.context_prefix = context_prefix.strip()
-        self.encoding = tiktoken.get_encoding("cl100k_base")
+        self.encoding = get_tokenizer("cl100k_base")
 
     def split_text_with_offsets(
         self, text: str, chunk_size: int, chunk_overlap: int
@@ -306,7 +306,7 @@ class LayoutAwareChunker(BaseChunker):
     """
 
     def __init__(self, encoding_name: str = "cl100k_base") -> None:
-        self.encoding = tiktoken.get_encoding(encoding_name)
+        self.encoding = get_tokenizer(encoding_name)
 
     def split_text_with_offsets(
         self, text: str, chunk_size: int = 500, chunk_overlap: int = 100

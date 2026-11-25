@@ -1,14 +1,14 @@
 # Autonomous Multi-Turn ReAct Reasoning Engine
 
 **Milestone:** M104 (v0.89.0)  
-**System Layer:** Background Workflows & Agentic Cognition (Platform Battery #24)  
+**System Layer:** Background Workflows & Agentic Cognition (Platform Battery #20)  
 **Architecture:** Cyclic Reason-Act-Observe Loop + Self-Healing Tool Recovery + Trace Memoization  
 
 ---
 
 ## 1. Executive Summary
 
-Milestone 104 registers **Platform Battery #24 (`react_execution_loop`)** under the `BACKGROUND_WORKFLOWS` category.
+Milestone 104 registers **Platform Battery #20 (`react_execution_loop`)** under the `BACKGROUND_WORKFLOWS` category.
 
 Standard single-turn retrieval pipelines fail when an enterprise request requires multi-step decomposition (e.g. "Find the top 3 Q3 customer invoices, calculate their tax discrepancies using Python, and summarize the audit findings").
 
@@ -50,7 +50,7 @@ Milestone 104 introduces an autonomous multi-turn ReAct (Reason + Act) loop:
 - **Category:** `BACKGROUND_WORKFLOWS`
 - **Latency Profile:** `<10ms` per loop iteration dispatch overhead
 - **Algorithm Foundation:** Cyclic Reason-Act-Observe Loop with Self-Healing Recovery & Step Memoization
-- **Health Check Endpoint:** `/v1/agentic/react`
+- **Health Check Endpoint:** `GET /v1/tenants/{tenantId}/agentic/tools`
 
 ### Active Parameters
 | Parameter | Type | Default | Description |

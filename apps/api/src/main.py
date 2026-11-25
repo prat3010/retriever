@@ -51,13 +51,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     except Exception as e:
         logger.error(f"Failed to warm up database connection pool: {e}")
 
-    try:
-        from src.container import plugin_manager
-
-        plugin_manager.discover_and_mount_all(app)
-    except Exception as e:
-        logger.warning(f"PluginManager startup discovery warning: {e}")
-
     if settings.SENTRY_DSN:
         sentry_sdk.init(
             dsn=settings.SENTRY_DSN,

@@ -69,3 +69,11 @@ If \(S_{\text{consensus}} \ge 0.85\), the draft is declared validated and emitte
 ## 🔗 Related Architecture & Cross-References
 - [Consensus API Specification](../api/consensus.md)
 - [Evaluation & Hallucinations Deep-Dive](evaluation_and_hallucinations.md)
+
+---
+
+## **Related Architecture & Cross-References**
+
+- [Consensus API Specification](../api/consensus.md)
+- [Evaluation & Hallucinations](evaluation_and_hallucinations.md)
+- [LLM Safety Guardrails](guardrails_and_safety.md)

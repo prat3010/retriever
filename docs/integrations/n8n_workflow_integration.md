@@ -34,7 +34,7 @@ flowchart LR
 
     Gmail & GDrive & Notion --> n8nNode[n8n Automation Trigger Node]
     
-    n8nNode --> Webhook[POST /v1/workflow/n8n/webhook]
+    n8nNode --> Webhook[POST /v1/tenants/{tenantId}/ingest/webhook]
     Webhook --> IngestionEngine[Retriever Docling & Embedding Engine]
     IngestionEngine --> ReadyEvent[Outbound Event: document.ready]
     ReadyEvent --> Slack[Slack / Discord Notification Channel]
@@ -46,7 +46,7 @@ flowchart LR
 
 1. In n8n, create an **HTTP Request** node.
 2. Set Method to `POST`.
-3. Set URL to `http://localhost:8000/v1/workflow/n8n/webhook`.
+3. Set URL to `http://localhost:8000/v1/tenants/{tenantId}/ingest/webhook`.
 4. Add Header: `X-Tenant-Key: ret_live_...`.
 5. Send binary file body or JSON payload with download URL.
 

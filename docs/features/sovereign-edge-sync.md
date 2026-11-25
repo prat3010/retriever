@@ -1,14 +1,14 @@
 # Sovereign Edge SQLite & Offline-First Node Sync Engine
 
 **Milestone:** M98 (v0.83.0)  
-**System Layer:** Distributed Sovereign Edge & Offline Resiliency (Platform Battery #18)  
+**System Layer:** Distributed Sovereign Edge & Offline Resiliency (Platform Battery #17)  
 **Architecture:** Hexagonal Domain Protocols + Embedded SQLite 3 FTS5 + Binary float32 Vector BLOBs + Lamport LWW Mutation Reconciler  
 
 ---
 
 ## 1. Executive Summary
 
-Milestone 98 inaugurates **Phase M: Global Distributed Sovereign Edge & Multi-Cloud Resiliency** by registering **Platform Battery #18 (`sovereign_edge_sync`)**.
+Milestone 98 inaugurates **Phase M: Global Distributed Sovereign Edge & Multi-Cloud Resiliency** by registering **Platform Battery #17 (`sovereign_edge_sync`)**.
 
 In mission-critical enterprise environments—including maritime transport, industrial robotics, mining camps, aircraft hangars, and defense enclaves—network access to centralized cloud pgvector databases is frequently intermittent or forbidden by strict data sovereignty laws.
 
@@ -18,7 +18,7 @@ Milestone 98 introduces a production-grade, zero-dependency distributed edge arc
 - **Cryptographic Differential Sequence Delta Sync:** Cloud sequence watermarks (`sequence_num`) and SHA-256 state hashes ensure edge nodes receive only newly inserted or modified vectors over low-bandwidth cellular/satellite links.
 - **1-Click Standalone `.sqlite` Bundle Exporter:** Operators can download a complete, self-contained, pre-indexed SQLite database bundle directly from the Admin Dashboard or Studio and transfer it to air-gapped field units via physical media.
 - **Bi-Directional Mutation Reconciliation:** Offline agent actions (such as user message ratings or field notes) are timestamped with **Lamport logical clocks** and reconciled upon reconnection with Last-Write-Wins (LWW) conflict guarantees.
-- **Dual-Surface Web UI:** Full operational visibility in the Retriever Admin Dashboard (`/edge`) and client SaaS App Studio (`/rag/app` under the Sovereign Edge Sync tab).
+- **Admin Web UI:** Full operational visibility in the Retriever Admin Dashboard (`/edge` at `apps/web/src/app/(dashboard)/edge/page.tsx`). (Backend APIs and SDK methods are live; a dedicated client tab in `Prateek_website` `/rag/app` remains planned.)
 
 ---
 
@@ -242,9 +242,7 @@ const resolutions = await client.reconcileEdgeMutations([
 
 ## 7. Verification & Test Metrics
 
-| Test Suite | File | Tests Passed | Execution Time | Coverage Target |
-| :--- | :--- | :--- | :--- | :--- |
-| **Backend Domain & Adapters** | `apps/api/tests/test_edge_sync.py` | 13 / 13 | 3.78s | 100% |
-| **Admin Web Compilation** | `apps/web` (`/edge` route) | Clean Build | 2.0s | 100% |
-| **Client Web Vitest Suite** | `EdgeSyncPanel.test.tsx` | 7 / 7 | 505ms | 100% |
-| **Client Production Build** | `Prateek_website` Next.js 16 | 50 / 50 routes | 4.3s | 100% |
+| Test Suite | File | Verification |
+| :--- | :--- | :--- |
+| **Backend Domain & Adapters** | `apps/api/tests/test_edge_sync.py` | 14 / 14 Pytest cases |
+| **Admin Web Compilation** | `apps/web` (`/edge` route) | Verified via `npm run build` |

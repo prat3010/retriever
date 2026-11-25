@@ -69,7 +69,7 @@ sequenceDiagram
     rect rgb(240, 250, 240)
         Note over User, Platform: Phase 3: Grounded Query with User Isolation
         User->>Client: Submit question via frontend
-        Client->>Platform: POST /v1/search with X-API-Key + X-User-ID
+        Client->>Platform: POST /v1/tenants/{tenantId}/search with X-API-Key + X-User-ID
         Note over Platform: Resolves tenant from API key<br/>Filters results to user's documents<br/>Runs hybrid search + RRF + reranking<br/>Packs prompt with tenant template & streams
         Platform-->>Client: Stream tokens (SSE) + inline citations
         Client-->>User: Render grounded answer with citations
@@ -336,3 +336,14 @@ The table below defines how the system handles critical error states:
 5. CI/CD deploy workflow → eliminate manual SSH deploys
 6. Deploy Redis + enable rate limiter → basic abuse protection
 7. Configure S3 adapter → durable file storage
+
+---
+
+## **Related Architecture & Cross-References**
+
+- [Chat & Grounded Inference API](../api/chat.md)
+- [Hybrid Search API](../api/search.md)
+- [Document Management API](../api/document.md)
+- [Hybrid Search & RRF Deep Dive](../cognitive/hybrid_search_and_fusion.md)
+- [LLM Safety Guardrails](../cognitive/guardrails_and_safety.md)
+- [Database Schemas & pgvector](../infrastructure/database_and_schemas.md)

@@ -86,3 +86,10 @@ To prevent false positives from naive keyword matching, online faithfulness is e
 - [Async Workers & Queues](../infrastructure/async_workers_and_queues.md)
 - [Product & Architecture Roadmap](../../ROADMAP.md)
 
+---
+
+## **Related Architecture & Cross-References**
+
+- [Admin API: Evaluation Endpoints](../api/admin.md)
+- [Async Workers & Queues](../infrastructure/async_workers_and_queues.md)
+- [Consensus & Reflection](consensus_and_reflection.md)

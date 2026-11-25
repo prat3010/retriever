@@ -55,3 +55,11 @@ flowchart LR
 ## 🔗 Related Architecture & Cross-References
 - [Document Ingestion API](../api/document.md)
 - [Caching & Performance](caching_and_performance.md)
+
+---
+
+## **Related Architecture & Cross-References**
+
+- [Document Management API](../api/document.md)
+- [Evaluation & Hallucinations](../cognitive/evaluation_and_hallucinations.md)
+- [Deployment Guide](DEPLOYMENT.md)

@@ -312,7 +312,7 @@ def compute_welch_ttest_from_stats(
 
 
 class BenchmarkGatekeeperAdapter(BenchmarkGatekeeperPort):
-    """Production implementation of Platform Battery #37: Benchmark Gatekeeper."""
+    """Production implementation of Platform Battery #29: Benchmark Gatekeeper."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()

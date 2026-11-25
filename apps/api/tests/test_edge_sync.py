@@ -6,7 +6,7 @@ Verifies:
 - SqliteEdgeEngine embedded FTS5 full-text search, BLOB vector cosine similarity, and mutations
 - EdgeSyncAdapter standalone .sqlite bundle creation and manifest emission
 - EdgeMutationReconciler Lamport timestamp offline mutation reconciliation and tenant isolation
-- Platform Battery #18 (sovereign_edge_sync) active status and category verification
+- Platform Battery #17 (sovereign_edge_sync) active status and category verification
 - FastAPI REST endpoints: node registration, delta pull, bundle download, mutation reconciliation, edge search
 """
 
@@ -353,7 +353,7 @@ async def test_edge_mutation_reconciler_tenant_mismatch(mock_tenant_session):
 
 
 # ---------------------------------------------------------------------------
-# Unit Tests: Platform Battery #18 Registration
+# Unit Tests: Platform Battery #17 Registration
 # ---------------------------------------------------------------------------
 
 

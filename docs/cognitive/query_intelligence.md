@@ -85,3 +85,11 @@ If the internal vector store cannot find relevant chunks (\(\text{max\_score} < 
 - [Search API Specification](../api/search.md)
 - [Chat & Streaming API](../api/chat.md)
 - [Hybrid Search & Fusion](hybrid_search_and_fusion.md)
+
+---
+
+## **Related Architecture & Cross-References**
+
+- [Search API Specification](../api/search.md)
+- [Hybrid Search & Fusion](hybrid_search_and_fusion.md)
+- [LLM Safety Guardrails](guardrails_and_safety.md)

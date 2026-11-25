@@ -2,7 +2,7 @@
 
 ## Overview
 
-The admin dashboard (`apps/web/`) is a Next.js 14 App Router application that consumes the Retriever M9 admin API. It provides a browser-based interface for platform management — no SQL or terminal needed.
+The admin dashboard (`apps/web/`) is a Next.js 16 App Router application that consumes the Retriever M9 admin API. It provides a browser-based interface for platform management — no SQL or terminal needed.
 
 **Purpose:** Onboard clients, manage tenants/users/API keys/config, test API endpoints, and monitor platform health.
 
@@ -12,7 +12,7 @@ The admin dashboard (`apps/web/`) is a Next.js 14 App Router application that co
 
 | Layer | Choice | Rationale |
 |---|---|---|
-| Framework | Next.js 14 (App Router) | Server rendering, file-based routing, middleware |
+| Framework | Next.js 16 (App Router) | Server rendering, file-based routing, proxy/middleware |
 | UI | shadcn/ui + Tailwind CSS v4 | Radix primitives, utility-first CSS, dark mode |
 | State / Server | TanStack Query v5 | Caching, mutations, automatic revalidation |
 | Client State | Zustand (sessionStorage) | Admin key persistence across page loads |
@@ -30,7 +30,7 @@ The admin dashboard (`apps/web/`) is a Next.js 14 App Router application that co
   "@radix-ui/react-tabs": "^1.1.17",
   "@tanstack/react-query": "^5.101.2",
   "lucide-react": "^1.24.0",
-  "next": "^14.1.0",
+  "next": "16.2.10",
   "sonner": "^2.0.7",
   "zustand": "^5.0.14",
   "class-variance-authority": "^0.7.1",

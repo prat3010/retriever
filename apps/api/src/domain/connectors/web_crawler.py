@@ -1,13 +1,12 @@
 import re
 
-import httpx
-
 from src.domain.abstractions.connector import (
     BaseConnector,
     ConnectorConfig,
     ConnectorManifest,
     DiscoveredDocument,
 )
+from src.domain.abstractions.io_ports import create_http_client
 
 
 class WebCrawlerConnector(BaseConnector):
@@ -43,7 +42,7 @@ class WebCrawlerConnector(BaseConnector):
         documents: list[DiscoveredDocument] = []
         visited: set[str] = set()
 
-        async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
+        async with create_http_client(timeout=10.0, follow_redirects=True) as client:
             queue: list[tuple[str, int]] = [(start_url, 0)]
 
             while queue:

@@ -46,7 +46,7 @@ flowchart TD
 Executes arbitrary math, statistical aggregation, or deterministic transformations in a hardened sandbox.
 
 - **HTTP Method:** `POST`
-- **Path:** `/v1/tenants/{tenantId}/rlm/repl`
+- **Path:** `/v1/tenants/{tenantId}/rlm/analyze`
 - **Authentication:** `Bearer <TOKEN>`
 - **Request Body:**
 ```json

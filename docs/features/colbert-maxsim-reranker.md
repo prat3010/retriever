@@ -73,7 +73,7 @@ In Retriever, the ColBERT MaxSim reranker operates as the second stage in a two-
 - **Supported Backends:** Local ONNX Runtime (`onnxruntime`), Local PyTorch CUDA/MPS runtime, or remote Text Embeddings Inference (TEI) microservice.
 - **Precision:** FP32 or FP16 tensor acceleration.
 - **Candidate Pool Size:** Evaluates top 50 candidates from Stage 1.
-- **Health Check Endpoint:** `GET /v1/search/rerank`
+- **Health Check Endpoint:** `POST /v1/tenants/{tenantId}/search`
 - **Neural Token Embeddings:** Extracts 128-d or 384-d token representations with punctuation stripping (`[CLS]`, `[SEP]`, punctuation filtered from query tokens) and matrix dot product MaxSim:
   $$\text{MaxSim}(Q, D) = \frac{1}{|Q|}\sum_{i=1}^{|Q|} \max_{j=1}^{|D|} (q_i \cdot d_j^\top)$$
 

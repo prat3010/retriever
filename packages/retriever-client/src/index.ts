@@ -1,9 +1,9 @@
 /**
  * @prat3010/retriever-client
- * Official TypeScript & JavaScript client SDK for Retriever Enterprise Cognitive Engine (v1.0.0-rc1).
- * 26 Platform Batteries Included:
+ * Official TypeScript & JavaScript client SDK for Retriever Enterprise Cognitive Engine (v1.0.0).
+ * Platform Batteries Included:
  * Hybrid Search, ColBERT MaxSim, GraphRAG, NeMo Guardrails, RLM Python REPL,
- * Universal MCP Server, ReAct Tool Loops, Cognitive Memory, Swarm Quorum & Micro-Enclaves.
+ * Universal MCP Server, ReAct Tool Loops, Cognitive Memory & Swarm Quorum.
  */
 
 export interface RetrieverClientConfig {
@@ -96,15 +96,6 @@ export interface McpToolDefinition {
   category: string;
 }
 
-export interface EnclaveAttestationEvidence {
-  platform: string;
-  pcr0: string;
-  nonce: string;
-  signature: string;
-  verified: boolean;
-  attested_at: string;
-}
-
 export interface DocumentResponse {
   documentId: string;
   filename: string;
@@ -153,7 +144,7 @@ export interface ConnectorSyncResponse {
   message: string;
 }
 
-// ── Multimodal Vision GraphRAG Types (Battery #29) ──────────────────────────
+// ── Multimodal Vision GraphRAG Types (Battery #25) ──────────────────────────
 
 export interface VisionBoundingBox {
   ymin: number;
@@ -224,7 +215,7 @@ export interface MultimodalGraphResponse {
   metadata?: Record<string, any>;
 }
 
-// ── Voice Streaming & Barge-In (Battery #30 / Milestone 114) ─────────────────
+// ── Voice Streaming & Barge-In (Battery #18 / Milestone 114) ─────────────────
 
 export interface VoiceStreamEvent {
   event_type:
@@ -368,7 +359,7 @@ export class RetrieverClient {
     );
   }
 
-  // ── Autonomous Multi-Turn ReAct Reasoning Loop (Battery #24) ───────────────
+  // ── Autonomous Multi-Turn ReAct Reasoning Loop (Battery #20) ───────────────
 
   async *streamReActChat(
     sessionId: string,
@@ -432,45 +423,80 @@ export class RetrieverClient {
     }
   }
 
-  // ── Cognitive Agent Memory Consolidation (Battery #25) ─────────────────────
+  // ── Cognitive Agent Memory Consolidation (Battery #21) ─────────────────────
 
   async queryCognitiveMemory(query: string, limit: number = 5): Promise<CognitiveMemoryNode[]> {
-    return this.request<CognitiveMemoryNode[]>(
-      `/v1/tenants/${this.tenantId}/memory/query`,
+    const params = new URLSearchParams({ query, limit: String(limit) });
+    const raw = await this.request<any[]>(
+      `/v1/tenants/${encodeURIComponent(this.tenantId)}/memory/nodes?${params.toString()}`
+    );
+    return (Array.isArray(raw) ? raw : []).map((node) => ({
+      memory_id: node.memory_id ?? node.id ?? "",
+      tenant_id: node.tenant_id ?? this.tenantId,
+      category: node.category ?? (node.memory_type === "semantic" ? "factual" : node.memory_type ?? "episodic"),
+      content: node.content ?? node.distilled_insight ?? "",
+      retention_score: node.retention_score ?? node.importance_score ?? 0.5,
+      stability: node.stability ?? node.stability_score ?? 1.0,
+      created_at: String(node.created_at ?? ""),
+    }));
+  }
+
+  async synthesizeMemoryExperience(
+    sessionId: string,
+    query: string = "Session experience consolidation"
+  ): Promise<{ node_id?: string; status: string; distilled_insight?: string }> {
+    return this.request<{ node_id?: string; status: string; distilled_insight?: string }>(
+      `/v1/tenants/${encodeURIComponent(this.tenantId)}/memory/consolidate`,
       {
         method: "POST",
-        body: JSON.stringify({ query, limit }),
+        body: JSON.stringify({
+          tenant_id: this.tenantId,
+          session_id: sessionId,
+          query,
+        }),
       }
     );
   }
 
-  async synthesizeMemoryExperience(sessionId: string): Promise<{ success: boolean; distilled_count: number }> {
-    return this.request<{ success: boolean; distilled_count: number }>(
-      `/v1/tenants/${this.tenantId}/memory/distill`,
-      {
-        method: "POST",
-        body: JSON.stringify({ session_id: sessionId }),
-      }
-    );
-  }
-
-  // ── Multi-Agent Swarm Quorum & Dialectic Debate (Battery #26) ───────────────
+  // ── Multi-Agent Swarm Quorum & Dialectic Debate (Battery #22) ───────────────
 
   async executeSwarmDebate(
     task: string,
-    roles: string[] = ["planner", "auditor", "synthesizer", "skeptic"],
+    roles: string[] = ["planner", "forensic_auditor", "code_synthesizer", "skeptic_critic"],
     rounds: number = 2
   ): Promise<SwarmQuorumDebateResult> {
-    return this.request<SwarmQuorumDebateResult>(
-      `/v1/tenants/${this.tenantId}/swarm/debate`,
+    const roleAliases: Record<string, string> = {
+      auditor: "forensic_auditor",
+      synthesizer: "code_synthesizer",
+      skeptic: "skeptic_critic",
+    };
+    const activeRoles = roles.map((r) => roleAliases[r] ?? r);
+    const res = await this.request<any>(
+      `/v1/tenants/${encodeURIComponent(this.tenantId)}/agentic/swarm/debate`,
       {
         method: "POST",
-        body: JSON.stringify({ task, roles, max_rounds: rounds }),
+        body: JSON.stringify({
+          tenant_id: this.tenantId,
+          prompt: task,
+          active_roles: activeRoles,
+          max_rounds: rounds,
+        }),
       }
     );
+    return {
+      debate_id: res.debate_id ?? "",
+      consensus_response: res.consensus_response ?? res.winning_consensus ?? "",
+      quorum_confidence: res.quorum_confidence ?? res.consensus_confidence ?? 0,
+      rounds_evaluated: res.rounds_evaluated ?? res.rounds_completed ?? 0,
+      participating_roles: res.participating_roles ?? res.active_roles ?? activeRoles,
+      pruned_hallucinations_count:
+        res.pruned_hallucinations_count ??
+        (Array.isArray(res.hallucinations_pruned) ? res.hallucinations_pruned.length : 0),
+      consensus_reached: Boolean(res.consensus_reached ?? res.quorum_reached),
+    };
   }
 
-  // ── Universal Model Context Protocol (MCP) Server (Battery #23) ────────────
+  // ── Universal Model Context Protocol (MCP) Server (Battery #19) ────────────
 
   async listMcpTools(): Promise<McpToolDefinition[]> {
     const res = await this.request<{ tools: McpToolDefinition[] }>("/v1/mcp/tools");
@@ -489,38 +515,19 @@ export class RetrieverClient {
     });
   }
 
-  // ── Zero-Trust Micro-Enclave Encryption & Attestation (Battery #21) ────────
-
-  async getEnclaveAttestation(challengeNonce?: string): Promise<EnclaveAttestationEvidence> {
-    return this.request<EnclaveAttestationEvidence>(
-      `/v1/tenants/${this.tenantId}/enclave/attestation`,
-      {
-        method: "POST",
-        body: JSON.stringify({ challenge_nonce: challengeNonce }),
-      }
-    );
-  }
-
-  async sealMemoryEnclave(data: string): Promise<{ ciphertext: string; tag: string; pcr_bound: boolean }> {
-    return this.request<{ ciphertext: string; tag: string; pcr_bound: boolean }>(
-      `/v1/tenants/${this.tenantId}/enclave/seal`,
-      {
-        method: "POST",
-        body: JSON.stringify({ plaintext: data }),
-      }
-    );
-  }
-
   // ── Recursive Language Model (RLM) Code Execution (Battery #5) ─────────────
 
   async executeRlmCode(prompt: string, maxDepth: number = 3): Promise<any> {
-    return this.request<any>("/v1/rlm/execute", {
-      method: "POST",
-      body: JSON.stringify({ prompt, depth: maxDepth }),
-    });
+    return this.request<any>(
+      `/v1/tenants/${encodeURIComponent(this.tenantId)}/rlm/analyze`,
+      {
+        method: "POST",
+        body: JSON.stringify({ tenant_id: this.tenantId, prompt, max_depth: maxDepth }),
+      }
+    );
   }
 
-  // ── Community Connectors & CDC Pipeline (Battery #27) ──────────────────────
+  // ── Community Connectors & CDC Pipeline (Battery #23) ──────────────────────
 
   async listConnectorManifests(): Promise<ConnectorManifest[]> {
     const res = await this.request<{ manifests: ConnectorManifest[]; total: number }>(
@@ -549,7 +556,7 @@ export class RetrieverClient {
     );
   }
 
-  // ── Multimodal Vision GraphRAG & Schematic Ingestion (Battery #29) ─────────
+  // ── Multimodal Vision GraphRAG & Schematic Ingestion (Battery #25) ─────────
 
   async extractSchematicText(
     content: string,
@@ -595,7 +602,7 @@ export class RetrieverClient {
     );
   }
 
-  // ── Voice Streaming & Real-Time Audio (Battery #30 / Milestone 114) ────────
+  // ── Voice Streaming & Real-Time Audio (Battery #18 / Milestone 114) ────────
 
   createVoiceStream(
     sessionId: string,
@@ -706,154 +713,6 @@ export class RetrieverClient {
     };
   }
 
-  // ── Distributed Model Context Protocol (MCP) Mesh & Agent Federation (Battery #30) ────
-
-  async getMeshStatus(): Promise<MeshStatusSummary> {
-    return this.request<MeshStatusSummary>("/v1/mesh/status");
-  }
-
-  async listMeshNodes(statusFilter?: MeshNodeStatus): Promise<MeshPeerNode[]> {
-    const query = statusFilter ? `?status=${statusFilter}` : "";
-    return this.request<MeshPeerNode[]>(`/v1/mesh/nodes${query}`);
-  }
-
-  async registerMeshNode(node: Partial<MeshPeerNode> & { node_id: string; cluster_id: string; endpoint_url: string }): Promise<MeshPeerNode> {
-    return this.request<MeshPeerNode>("/v1/mesh/nodes/register", {
-      method: "POST",
-      body: JSON.stringify(node),
-    });
-  }
-
-  async sendMeshHeartbeat(nodeId: string, latencyMs?: number): Promise<MeshPeerNode> {
-    return this.request<MeshPeerNode>("/v1/mesh/nodes/heartbeat", {
-      method: "POST",
-      body: JSON.stringify({ node_id: nodeId, latency_ms: latencyMs }),
-    });
-  }
-
-  async listMeshTools(): Promise<any[]> {
-    return this.request<any[]>("/v1/mesh/tools");
-  }
-
-  async executeMeshTool(
-    toolName: string,
-    args: Record<string, any> = {},
-    targetClusterId: string = "cluster_local",
-    policy: MeshRoutingPolicy = "local_first"
-  ): Promise<any> {
-    return this.request<any>(`/v1/mesh/tools/execute?policy=${policy}`, {
-      method: "POST",
-      body: JSON.stringify({
-        call_id: `call_${Math.random().toString(36).slice(2, 10)}`,
-        tool_name: toolName,
-        arguments: args,
-        tenant_id: this.tenantId,
-        source_cluster_id: "cluster_client_sdk",
-        target_cluster_id: targetClusterId,
-      }),
-    });
-  }
-
-  async delegateFederatedTask(request: {
-    target_cluster_id: string;
-    intent: string;
-    target_agent_role?: string;
-    context_scope?: Record<string, any>;
-    max_depth?: number;
-    visited_clusters?: string[];
-  }): Promise<FederatedDelegationResponse> {
-    return this.request<FederatedDelegationResponse>("/v1/mesh/federation/delegate", {
-      method: "POST",
-      body: JSON.stringify({
-        target_cluster_id: request.target_cluster_id,
-        tenant_id: this.tenantId,
-        intent: request.intent,
-        target_agent_role: request.target_agent_role ?? "forensic_auditor",
-        context_scope: request.context_scope ?? {},
-        max_depth: request.max_depth ?? 2,
-        visited_clusters: request.visited_clusters ?? [],
-      }),
-    });
-  }
-
-  async getFederatedTaskStatus(delegationId: string): Promise<FederatedDelegationResponse> {
-    return this.request<FederatedDelegationResponse>(`/v1/mesh/federation/tasks/${delegationId}`);
-  }
-
-  // ── Autonomous Mesh Dynamic Load-Balancing & Autoscaling (Battery #31 / M116) ──
-
-  async getMeshLoadMetrics(): Promise<ClusterLoadSummary> {
-    return this.request<ClusterLoadSummary>("/v1/mesh/load/metrics");
-  }
-
-  async getAutoscalingEvents(limit: number = 50): Promise<AutoscalingEvent[]> {
-    return this.request<AutoscalingEvent[]>(`/v1/mesh/load/autoscaling/events?limit=${limit}`);
-  }
-
-  async updateAutoscalingPolicy(policy: AutoscalingPolicy): Promise<AutoscalingPolicy> {
-    return this.request<AutoscalingPolicy>("/v1/mesh/load/autoscaling/policy", {
-      method: "POST",
-      body: JSON.stringify(policy),
-    });
-  }
-
-  async reportNodeCapacityTelemetry(nodeId: string, metrics: NodeCapacityMetrics): Promise<MeshPeerNode> {
-    return this.request<MeshPeerNode>("/v1/mesh/load/heartbeat-telemetry", {
-      method: "POST",
-      body: JSON.stringify({ node_id: nodeId, metrics }),
-    });
-  }
-
-  async reapIdleEnclaves(clusterId: string = "cluster-primary"): Promise<AutoscalingEvent[]> {
-    return this.request<AutoscalingEvent[]>(`/v1/mesh/load/scale-down/reap?cluster_id=${encodeURIComponent(clusterId)}`, {
-      method: "POST",
-    });
-  }
-
-  // ── Decentralized Vector Sharding & Distributed Raft Consensus (Battery #32 / M117) ──
-
-  async getShardTopology(): Promise<ShardTopologyResponse> {
-    return this.request<ShardTopologyResponse>("/v1/shards/topology");
-  }
-
-  async queryShardedVectors(query: ScatterGatherQuery): Promise<ScatterGatherResponse> {
-    return this.request<ScatterGatherResponse>("/v1/shards/query", {
-      method: "POST",
-      body: JSON.stringify(query),
-    });
-  }
-
-  async mutateShardedVectors(mutation: ShardMutationRequest): Promise<ShardMutationResponse> {
-    return this.request<ShardMutationResponse>("/v1/shards/mutate", {
-      method: "POST",
-      body: JSON.stringify(mutation),
-    });
-  }
-
-  async getRaftConsensusStatus(): Promise<RaftConsensusStatus> {
-    return this.request<RaftConsensusStatus>("/v1/shards/raft/status");
-  }
-
-  async triggerRaftElection(candidateNodeId: string): Promise<{ success: boolean; current_term: number; active_leader_id: string }> {
-    return this.request<{ success: boolean; current_term: number; active_leader_id: string }>("/v1/shards/election", {
-      method: "POST",
-      body: JSON.stringify({ candidate_node_id: candidateNodeId }),
-    });
-  }
-
-  async rebalanceShards(payload?: { source_node_id?: string; target_node_id?: string; shard_id?: string }): Promise<ShardRebalancePlan> {
-    return this.request<ShardRebalancePlan>("/v1/shards/rebalance", {
-      method: "POST",
-      body: payload ? JSON.stringify(payload) : undefined,
-    });
-  }
-
-  async snapshotShard(shardId: string): Promise<Record<string, any>> {
-    return this.request<Record<string, any>>(`/v1/shards/${encodeURIComponent(shardId)}/snapshot`, {
-      method: "POST",
-    });
-  }
-
   // --- Zero-Knowledge Proof (ZKP) Vector Attestation & Grounding (M118) ---
 
   async getZkpHealth(): Promise<Record<string, any>> {
@@ -892,7 +751,7 @@ export class RetrieverClient {
     return this.request<ZkpGroundingCertificate[]>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/zkp/certificates?limit=${limit}`);
   }
 
-  // --- Enterprise Identity Federation & RB-VAC (M119, Battery #34) ---
+  // --- Enterprise Identity Federation & RB-VAC (M119, Battery #27) ---
 
   async getSamlConfig(): Promise<SamlIdpConfig> {
     return this.request<SamlIdpConfig>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/identity/saml/config`);
@@ -1063,98 +922,7 @@ export class RetrieverClient {
     });
   }
 
-  // --- Confidential Multi-Party Vector Computation (MPC) Privacy Enclaves (M121 / Battery #36) ---
-
-  async createMpcSession(payload: {
-    title: string;
-    protocol?: MpcProtocolType;
-    required_parties_count?: number;
-    dimension?: number;
-    privacy_threshold?: number;
-    top_k?: number;
-    epsilon_budget?: number;
-  }): Promise<MpcSession> {
-    return this.request<MpcSession>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/mpc/sessions`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-  }
-
-  async listMpcSessions(): Promise<MpcSession[]> {
-    return this.request<MpcSession[]>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/mpc/sessions`);
-  }
-
-  async getMpcSession(sessionId: string): Promise<MpcSession> {
-    return this.request<MpcSession>(
-      `/v1/tenants/${encodeURIComponent(this.tenantId)}/mpc/sessions/${encodeURIComponent(sessionId)}`
-    );
-  }
-
-  async joinMpcSession(
-    sessionId: string,
-    party: {
-      party_id: string;
-      display_name: string;
-      public_key: string;
-      role?: EnclavePartyRole;
-    }
-  ): Promise<MpcSession> {
-    return this.request<MpcSession>(
-      `/v1/tenants/${encodeURIComponent(this.tenantId)}/mpc/sessions/${encodeURIComponent(sessionId)}/join`,
-      {
-        method: "POST",
-        body: JSON.stringify(party),
-      }
-    );
-  }
-
-  async submitMpcVectorShares(
-    sessionId: string,
-    payload: {
-      party_id: string;
-      shares: EncryptedVectorShare[];
-    }
-  ): Promise<MpcSession> {
-    return this.request<MpcSession>(
-      `/v1/tenants/${encodeURIComponent(this.tenantId)}/mpc/sessions/${encodeURIComponent(sessionId)}/shares`,
-      {
-        method: "POST",
-        body: JSON.stringify(payload),
-      }
-    );
-  }
-
-  async executeMpcCompute(sessionId: string): Promise<MpcResultsResponse> {
-    return this.request<MpcResultsResponse>(
-      `/v1/tenants/${encodeURIComponent(this.tenantId)}/mpc/sessions/${encodeURIComponent(sessionId)}/compute`,
-      { method: "POST" }
-    );
-  }
-
-  async getMpcResults(sessionId: string): Promise<MpcResultsResponse> {
-    return this.request<MpcResultsResponse>(
-      `/v1/tenants/${encodeURIComponent(this.tenantId)}/mpc/sessions/${encodeURIComponent(sessionId)}/results`
-    );
-  }
-
-  async abortMpcSession(sessionId: string, reason = "User aborted"): Promise<MpcSession> {
-    return this.request<MpcSession>(
-      `/v1/tenants/${encodeURIComponent(this.tenantId)}/mpc/sessions/${encodeURIComponent(sessionId)}/abort`,
-      {
-        method: "POST",
-        body: JSON.stringify({ reason }),
-      }
-    );
-  }
-
-  async simulateMpcMath(request: MpcMathSimulationRequest): Promise<MpcMathSimulationResponse> {
-    return this.request<MpcMathSimulationResponse>("/v1/mpc/math/simulate", {
-      method: "POST",
-      body: JSON.stringify(request),
-    });
-  }
-
-  // --- Continuous Benchmark & Regression Gatekeeper (M122 / Battery #37) ---
+  // --- Continuous Benchmark & Regression Gatekeeper (M122 / Battery #29) ---
 
   async listBenchmarkSuites(): Promise<BenchmarkSuite[]> {
     return this.request<BenchmarkSuite[]>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/benchmarks/suites`);
@@ -1218,7 +986,7 @@ export class RetrieverClient {
     });
   }
 
-  // ── Hierarchical Memory Augmentation with Graph-of-Thoughts (GoT) Planning (Battery #38 / M123) ──
+  // ── Hierarchical Memory Augmentation with Graph-of-Thoughts (GoT) Planning (Battery #30 / M123) ──
 
   async createGoTPlan(payload: GoTPlanRequest): Promise<GoTPlanResponse> {
     return this.request<GoTPlanResponse>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/got/plans`, {
@@ -1264,16 +1032,20 @@ export class RetrieverClient {
 
   async getHierarchicalMemory(): Promise<HierarchicalMemoryView> {
     return this.request<HierarchicalMemoryView>(
-      `/v1/tenants/${encodeURIComponent(this.tenantId)}/got/memory`
+      `/v1/tenants/${encodeURIComponent(this.tenantId)}/got/memory/hierarchy`
     );
   }
 
   async distillGoTPlan(planId: string, payload?: DistillationRequest): Promise<DistillationResult> {
     return this.request<DistillationResult>(
-      `/v1/tenants/${encodeURIComponent(this.tenantId)}/got/plans/${encodeURIComponent(planId)}/distill`,
+      `/v1/tenants/${encodeURIComponent(this.tenantId)}/got/memory/distill`,
       {
         method: "POST",
-        body: JSON.stringify(payload || { target_tier: "L3_SEMANTIC" }),
+        body: JSON.stringify({
+          graph_id: planId,
+          target_layer: payload?.target_layer || payload?.target_tier || "L3_SEMANTIC",
+          ...(payload?.distillation_prompt ? { distillation_prompt: payload.distillation_prompt } : {}),
+        }),
       }
     );
   }
@@ -1284,249 +1056,6 @@ export class RetrieverClient {
       body: JSON.stringify(payload || {}),
     });
   }
-}
-
-export type MeshNodeRole = "seed_gateway" | "sovereign_node" | "edge_enclave" | "remote_peer";
-export type MeshNodeStatus = "online" | "degraded" | "standby" | "unreachable";
-export type MeshRoutingPolicy = "local_first" | "lowest_latency" | "round_robin" | "failover" | "load_balanced_ewma";
-export type FederatedTaskStatus = "pending" | "executing" | "completed" | "failed" | "rejected";
-
-export interface NodeCapacityMetrics {
-  cpu_utilization_pct: number;
-  memory_utilization_pct: number;
-  active_execution_slots: number;
-  max_execution_slots: number;
-  queue_depth: number;
-  ewma_latency_ms: number;
-  is_ephemeral: boolean;
-  ephemeral_idle_seconds: number;
-}
-
-export interface AutoscalingPolicy {
-  scale_up_utilization_pct: number;
-  scale_up_queue_depth: number;
-  scale_up_latency_ms: number;
-  scale_down_idle_seconds: number;
-  min_enclaves: number;
-  max_ephemeral_enclaves: number;
-  load_shedding_threshold_pct: number;
-}
-
-export interface AutoscalingEvent {
-  event_id: string;
-  timestamp: number;
-  cluster_id: string;
-  action: "scale_up" | "scale_down" | "shed_load" | "rebalance";
-  reason: string;
-  node_id?: string | null;
-  trigger_metric: string;
-  metric_value: number;
-  details?: Record<string, any>;
-}
-
-export interface ClusterLoadSummary {
-  total_nodes: number;
-  online_nodes: number;
-  ephemeral_nodes: number;
-  clusters: Record<
-    string,
-    {
-      total_nodes: number;
-      online_nodes: number;
-      ephemeral_nodes: number;
-      active_execution_slots: number;
-      max_execution_slots: number;
-      utilization_pct: number;
-      avg_ewma_latency_ms: number;
-      queue_depth: number;
-      nodes: {
-        node_id: string;
-        role: string;
-        status: string;
-        is_ephemeral: boolean;
-        active_slots: number;
-        max_slots: number;
-        cpu_pct: number;
-        ewma_latency_ms: number;
-        queue_depth: number;
-        idle_seconds: number;
-      }[];
-    }
-  >;
-}
-
-export interface MeshPeerNode {
-  node_id: string;
-  cluster_id: string;
-  endpoint_url: string;
-  role: MeshNodeRole;
-  status: MeshNodeStatus;
-  advertised_tools: any[];
-  latency_ms: number;
-  last_heartbeat: number;
-  public_key_fingerprint?: string;
-  metadata?: Record<string, any>;
-  capacity?: NodeCapacityMetrics;
-}
-
-export interface MeshStatusSummary {
-  battery_id: string;
-  status: string;
-  total_nodes: number;
-  active_nodes: number;
-  total_mesh_tools: number;
-  routing_policy: MeshRoutingPolicy;
-  nodes: MeshPeerNode[];
-}
-
-export interface FederatedDelegationResponse {
-  delegation_id: string;
-  status: FederatedTaskStatus;
-  source_cluster_id: string;
-  target_cluster_id: string;
-  tenant_id: string;
-  synthesis: string;
-  tool_trace_summary: Record<string, any>[];
-  execution_latency_ms: number;
-  signature: string;
-  error_message?: string | null;
-}
-
-// ── Vector Sharding & Raft Consensus Types (Battery #32 / M117) ──────────────
-
-export type ShardStatus = "healthy" | "rebalancing" | "snapshot_sync" | "degraded" | "offline";
-export type RaftRole = "leader" | "follower" | "candidate";
-export type ReadQuorum = "local" | "one" | "quorum" | "all";
-export type WriteQuorum = "one" | "quorum" | "all";
-
-export interface ShardPartition {
-  shard_id: string;
-  tenant_id?: string | null;
-  hash_range_start: number;
-  hash_range_end: number;
-  leader_node_id: string;
-  replica_node_ids: string[];
-  status: ShardStatus;
-  vector_count: number;
-  index_size_bytes: number;
-  created_at: number;
-  updated_at: number;
-}
-
-export interface ShardTopologyResponse {
-  cluster_id: string;
-  total_shards: number;
-  replication_factor: number;
-  shards: ShardPartition[];
-  skew_metrics: {
-    cluster_id?: string;
-    node_distribution?: Record<string, number>;
-    mean_vectors_per_node?: number;
-    skew_std_dev?: number;
-    is_skewed?: boolean;
-    [key: string]: any;
-  };
-}
-
-export interface RaftLogEntry {
-  index: number;
-  term: number;
-  command_type: string;
-  payload: Record<string, any>;
-  timestamp: number;
-}
-
-export interface RaftNodeState {
-  node_id: string;
-  current_term: number;
-  voted_for?: string | null;
-  role: RaftRole;
-  commit_index: number;
-  last_applied: number;
-  leader_id?: string | null;
-  log_length: number;
-  heartbeat_timestamp: number;
-}
-
-export interface RaftConsensusStatus {
-  cluster_id: string;
-  current_term: number;
-  active_leader_id?: string | null;
-  total_nodes: number;
-  leader_elected: boolean;
-  quorum_healthy: boolean;
-  nodes: RaftNodeState[];
-  recent_log_entries: RaftLogEntry[];
-}
-
-export interface ScatterGatherQuery {
-  tenant_id: string;
-  query_vector: number[];
-  top_k?: number;
-  read_quorum?: ReadQuorum;
-  filter_metadata?: Record<string, any>;
-}
-
-export interface ShardCandidate {
-  chunk_id: string;
-  score: number;
-  text: string;
-  metadata: Record<string, any>;
-  shard_id: string;
-  node_id: string;
-}
-
-export interface ShardQueryBreakdown {
-  shard_id: string;
-  node_id: string;
-  latency_ms: number;
-  candidates_count: number;
-  status: string;
-}
-
-export interface ScatterGatherResponse {
-  query_id: string;
-  tenant_id: string;
-  total_shards_queried: number;
-  successful_shards: number;
-  quorum_achieved: boolean;
-  total_latency_ms: number;
-  shard_breakdown: ShardQueryBreakdown[];
-  results: ShardCandidate[];
-}
-
-export interface ShardMutationRequest {
-  tenant_id: string;
-  document_id: string;
-  vectors: {
-    chunk_id?: string;
-    vector: number[];
-    text?: string;
-    metadata?: Record<string, any>;
-  }[];
-  write_quorum?: WriteQuorum;
-}
-
-export interface ShardMutationResponse {
-  shard_id: string;
-  committed_log_index: number;
-  term: number;
-  vectors_written: number;
-  quorum_achieved: boolean;
-  elapsed_ms: number;
-}
-
-export interface ShardRebalancePlan {
-  plan_id: string;
-  source_node_id: string;
-  target_node_id: string;
-  shard_id: string;
-  status: string;
-  vectors_transferred: number;
-  total_vectors: number;
-  start_time: number;
-  completion_time?: number | null;
-  error_message?: string | null;
 }
 
 // --- Zero-Knowledge Proof (ZKP) Vector Attestation Types (M118) ---
@@ -1815,98 +1344,6 @@ export interface TuningMathSimulationResult {
   orpo_loss: number;
 }
 
-// ── Confidential Multi-Party Vector Computation (MPC) Types (M121) ──────────
-
-export type MpcProtocolType = "additive_sharing" | "beaver_triples" | "shamir_threshold";
-export type EnclaveSessionStatus = "initializing" | "key_exchange" | "shares_ingested" | "computing" | "completed" | "aborted";
-export type EnclavePartyRole = "initiator" | "evaluator" | "observer";
-
-export interface EnclaveParty {
-  party_id: string;
-  tenant_id: string;
-  display_name: string;
-  role: EnclavePartyRole;
-  public_key: string;
-  has_submitted_shares: boolean;
-  joined_at: string;
-}
-
-export interface EncryptedVectorShare {
-  share_id: string;
-  party_id: string;
-  vector_id: string;
-  dimension: number;
-  share_values: number[];
-  share_signature: string;
-  submitted_at: string;
-}
-
-export interface BeaverTripleDTO {
-  triple_id: string;
-  party_id: string;
-  a_share: number;
-  b_share: number;
-  c_share: number;
-}
-
-export interface MpcSession {
-  session_id: string;
-  tenant_id: string;
-  title: string;
-  protocol: MpcProtocolType;
-  status: EnclaveSessionStatus;
-  required_parties_count: number;
-  participating_parties: EnclaveParty[];
-  dimension: number;
-  fixed_point_scale: number;
-  privacy_threshold: number;
-  top_k: number;
-  epsilon_budget_total: number;
-  epsilon_budget_consumed: number;
-  created_at: string;
-  expires_at: string;
-}
-
-export interface MpcSimilarityResult {
-  rank: number;
-  item_id: string;
-  owner_party_id: string;
-  cosine_similarity: number;
-  passed_threshold: boolean;
-  privacy_cost_epsilon: number;
-}
-
-export interface MpcResultsResponse {
-  session_id: string;
-  status: EnclaveSessionStatus;
-  candidates_evaluated: number;
-  matches_above_threshold: number;
-  results: MpcSimilarityResult[];
-  computation_time_ms: number;
-  epsilon_remaining: number;
-}
-
-export interface MpcMathSimulationRequest {
-  vector_dimension?: number;
-  parties_count?: number;
-  fixed_point_scale?: number;
-  query_vector?: number[];
-  candidate_vector?: number[];
-}
-
-export interface MpcMathSimulationResponse {
-  vector_dimension: number;
-  parties_count: number;
-  plaintext_dot_product: number;
-  plaintext_cosine_similarity: number;
-  mpc_reconstructed_dot_product: number;
-  mpc_cosine_similarity: number;
-  numerical_error_absolute: number;
-  shares_distribution_entropy: number;
-  shares_sample: number[][];
-  beaver_triples_verified: boolean;
-}
-
 // --- Benchmark Gatekeeper Types (M122) ---
 
 export type BenchmarkMetricType =
@@ -2042,7 +1479,7 @@ export interface BenchmarkMathSimulationResponse {
   explanation: string;
 }
 
-// ── Hierarchical Memory Augmentation with Graph-of-Thoughts (GoT) Types (Battery #38 / M123) ──
+// ── Hierarchical Memory Augmentation with Graph-of-Thoughts (GoT) Types (Battery #30 / M123) ──
 
 export type GoTThoughtType = "ORIGIN" | "GENERATION" | "REFINEMENT" | "AGGREGATION" | "PRUNED";
 export type GoTThoughtStatus = "PENDING" | "EVALUATING" | "EXPLORING" | "PRUNED" | "CONVERGED";
@@ -2132,7 +1569,9 @@ export interface HierarchicalMemoryView {
 }
 
 export interface DistillationRequest {
+  target_layer?: MemoryTier;
   target_tier?: MemoryTier;
+  distillation_prompt?: string;
 }
 
 export interface DistillationResult {

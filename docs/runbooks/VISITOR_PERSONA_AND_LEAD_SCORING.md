@@ -81,7 +81,7 @@ Score < 0.40   ──> ⚪ COLD / CASUAL: Standard analytics logging; no outboun
 
 ### 1. Classify Visitor Persona
 ```bash
-curl -X POST "http://localhost:8000/v1/admin/intelligence/persona/classify" \
+curl -X POST "http://localhost:8000/v1/ml/classify-visitor" \
   -H "X-Admin-Key: <ADMIN_MASTER_KEY>" \
   -H "Content-Type: application/json" \
   -d '{
@@ -107,7 +107,7 @@ curl -X POST "http://localhost:8000/v1/admin/intelligence/persona/classify" \
 
 ### 2. Score Lead Conversion Propensity
 ```bash
-curl -X POST "http://localhost:8000/v1/admin/intelligence/leads/score" \
+curl -X POST "http://localhost:8000/v1/ml/score-lead" \
   -H "X-Admin-Key: <ADMIN_MASTER_KEY>" \
   -H "Content-Type: application/json" \
   -d '{

@@ -265,7 +265,7 @@ for f in 2026-07-31-*.csv.gz; do
 done
 ```
 
-4. Rebuild vector indexes if needed (`POST /v1/admin/tenants/{tenantId}/documents/reindex` or the batch `scripts/process-pending.sh`).
+4. Rebuild vector indexes if needed (`POST /v1/admin/tenants/{tenantId}/reindex` or the batch `scripts/process-pending.sh`).
 
 ### LLM Key Quota Alerting
 

@@ -111,3 +111,71 @@ async def test_tenant_isolation_wildcard_admin_allowed() -> None:
         tenantId="fin_audit",
         user_context=admin_ctx,
     )
+
+
+@pytest.mark.asyncio
+async def test_tenant_isolation_rejects_empty_and_non_admin_wildcard() -> None:
+    """Empty tenant_id or non-admin wildcard '*' must trigger violation and revocation."""
+    empty_ctx = UserContext(
+        user_id="usr-empty",
+        tenant_id="",
+        roles=["client"],
+        scopes=["document:read"],
+    )
+    non_admin_wildcard_ctx = UserContext(
+        user_id="usr-spoof",
+        tenant_id="*",
+        roles=["client"],
+        scopes=["document:read"],
+    )
+
+    with patch(
+        "src.adapters.api.security.identity_provider.revoke_api_key_by_hash",
+        new_callable=AsyncMock,
+    ) as mock_revoke:
+        with pytest.raises(TenantIsolationViolationError):
+            await verify_tenant_isolation(
+                tenantId="fin_audit",
+                user_context=empty_ctx,
+                token="Bearer ret_live_empty_tenant_key",
+            )
+        with pytest.raises(TenantIsolationViolationError):
+            await verify_tenant_isolation(
+                tenantId="*",
+                user_context=non_admin_wildcard_ctx,
+                token="Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c3IifQ.sig",
+            )
+        assert mock_revoke.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_kill_switch_revokes_jwt_in_get_current_user() -> None:
+    """After a JWT triggers verify_tenant_isolation, get_current_user must reject it."""
+    from fastapi import HTTPException
+    from starlette.requests import Request
+
+    from src.adapters.api.security import get_current_user
+
+    rogue_jwt = "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJqd3QtdGVzdCJ9.killswitchsig"
+    rogue_ctx = UserContext(
+        user_id="jwt-test",
+        tenant_id="a8f18df7-4ba3-4de9-9837-772a3d0ac582",
+        roles=["client"],
+        scopes=["document:read"],
+    )
+
+    with patch(
+        "src.adapters.api.security.identity_provider.revoke_api_key_by_hash",
+        new_callable=AsyncMock,
+    ):
+        with pytest.raises(TenantIsolationViolationError):
+            await verify_tenant_isolation(
+                tenantId="fin_audit",
+                user_context=rogue_ctx,
+                token=rogue_jwt,
+            )
+
+    req = Request({"type": "http", "headers": [], "method": "GET", "path": "/"})
+    with pytest.raises(HTTPException) as exc_info:
+        await get_current_user(request=req, token=rogue_jwt)
+    assert exc_info.value.status_code == 401

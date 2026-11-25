@@ -13,14 +13,14 @@ During deep architectural inspection of the Retriever cognitive engine for agent
 
 ## Decision
 We implemented **Milestone 124: Agent-Native Enterprise Modernization**:
-1. **PostgreSQL RLS Persistence for Cognitive State (Battery #25 & #38)**:
+1. **PostgreSQL RLS Persistence for Cognitive State (Battery #21 & #30):**
    - Authored Alembic migration `o1p2q3r4s5t6_add_cognitive_memory_and_got_tables.py` provisioning `cognitive_memories`, `got_graphs`, and `got_thoughts`.
    - Implemented database models `CognitiveMemoryDb`, `GoTGraphDb`, `GoTThoughtDb` with PostgreSQL Row-Level Security (`tenant_isolation_policy`) enforcing strict multi-tenant isolation.
    - Built write-through repository adapters `PgCognitiveMemoryRepository` and `PgGoTRepository` implementing domain repository protocols (`CognitiveMemoryRepositoryProtocol`, `GoTRepositoryProtocol`).
 2. **True Dual-Channel Concurrent Retrieval Fan-Out (Battery #2)**:
    - Refactored `HybridSearchService.search()` to execute dense vector search and BM25 sparse keyword search concurrently via `asyncio.gather(..., return_exceptions=True)`.
    - Added fault-tolerant partial success handling: if either channel fails or times out, the healthy channel's results are returned without crashing the user request.
-3. **Dynamic LLM Cognitive Synthesis (Battery #26 & #38)**:
+3. **Dynamic LLM Cognitive Synthesis (Battery #22 & #30):**
    - Upgraded `GoTPlannerAdapter` to dynamically prompt an injected `LLMInferenceProvider` for branch generation, thought aggregation, and recursive refinement with structured JSON parsing and graceful heuristic fallback.
    - Upgraded `MultiAgentSwarmQuorumEngine` with LLM-backed dialectic argumentation, critiques, and final consensus synthesis across agent roles (Strategic Planner, Adversarial Skeptic, Forensic Auditor, Code Synthesizer).
 4. **Neural ColBERT Late-Interaction ONNX Engine (Battery #3)**:

@@ -40,7 +40,7 @@ sequenceDiagram
     participant Embed as Local Embedding Worker
     participant DB as PostgreSQL 16 (pgvector)
 
-    Client->>Router: POST /v1/tenants/{id}/documents (multipart/form-data)
+    Client->>Router: POST /v1/tenants/{tenantId}/documents (multipart/form-data)
     Router->>Storage: Persist raw binary to secure bucket/path
     Router->>DB: Insert record into documents (status = 'processing')
     Router->>Celery: Dispatch task process_document_pipeline(doc_id)
@@ -103,6 +103,15 @@ curl -X POST "http://localhost:8000/v1/tenants/c9a28c30-e34d-4871-bc01-e9451d6c8
 
 ---
 
+### 2.1b List Tenant Documents
+
+- **HTTP Method:** `GET`
+- **Path:** `/v1/tenants/{tenantId}/documents`
+- **Query Parameters:** `limit`, `cursor`, `collectionId`
+- **Responses:** `200 OK`, `422 Unprocessable Entity`
+
+---
+
 ### 2.2 Get Document Status & Ingestion Metadata
 
 Check processing status, token count, page count, and generated chunk summaries.
@@ -139,7 +148,7 @@ Generates an HMAC-SHA256 signed temporary download URL expiring in 3600 seconds.
 ```json
 {
   "documentId": "doc_01928374-e5f6-4a3b-9c8d-1234567890cd",
-  "downloadUrl": "http://localhost:8000/v1/storage/signed/doc_01928374?expires=1787635200&signature=a9f8b7...",
+  "downloadUrl": "http://localhost:8000/v1/local-downloads/c9a28c30-e34d-4871-bc01-e9451d6c8b09/Quarterly_Report_2026.pdf?expires=1787635200&signature=a9f8b7...",
   "expiresAt": "2026-08-25T06:36:00Z"
 }
 ```
@@ -171,6 +180,29 @@ Permanently deletes a document, removing all associated raw binaries from storag
 | `400 Bad Request` | `UNSUPPORTED_FILE_TYPE` | File extension not supported by parser. |
 | `413 Payload Too Large` | `FILE_SIZE_EXCEEDED` | File exceeds maximum allowable tenant size (100MB). |
 | `404 Not Found` | `DOCUMENT_NOT_FOUND` | Document ID not found under authenticated tenant. |
+
+---
+
+### 2.5 Ingest Raw Document Payload
+
+- **HTTP Method:** `POST`
+- **Path:** `/v1/tenants/{tenantId}/documents/raw`
+- **Request Body (`RawDocumentRequest`):** `title` (required), `content` (required), `source_url`, `mime_type`, `tags`.
+- **Responses:** `201 Created`, `422 Unprocessable Entity`
+
+### 2.6 Extract Structured JSON from Document
+
+- **HTTP Method:** `POST`
+- **Path:** `/v1/tenants/{tenantId}/documents/{documentId}/extract`
+- **Request Body (`ExtractRequest`):** `json_schema` (required), `model`.
+- **Responses:** `200 OK`, `422 Unprocessable Entity`
+
+### 2.7 Serve Local Presigned Download
+
+- **HTTP Method:** `GET`
+- **Path:** `/v1/local-downloads/{tenantId}/{filename}`
+- **Query Parameters:** `expires`, `signature` (HMAC-signed token from `download-url`).
+- **Responses:** `200 OK`, `422 Unprocessable Entity`
 
 ---
 

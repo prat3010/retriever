@@ -33,7 +33,7 @@ sequenceDiagram
     participant Critic as Critic Agent (Auditor)
     participant Context as Grounded Context Chunks
 
-    Client->>Router: POST /v1/tenants/{id}/consensus/debate
+    Client->>Router: POST /v1/tenants/{tenantId}/agentic/swarm/debate
     Router->>Gen: Draft initial synthesis from context
     Gen-->>Router: Initial Draft Proposal
     loop Adversarial Reflection (Rounds 1 to N)
@@ -56,7 +56,7 @@ sequenceDiagram
 ### 2.1 Run Multi-Agent Consensus Debate
 
 - **HTTP Method:** `POST`
-- **Path:** `/v1/tenants/{tenantId}/consensus/debate`
+- **Path:** `/v1/tenants/{tenantId}/agentic/swarm/debate` (direct consensus synthesis also available at `POST /v1/tenants/{tenantId}/consensus/generate`)
 - **Authentication:** `Bearer <TOKEN>`
 - **Request Body:**
 ```json

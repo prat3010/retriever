@@ -1,4 +1,4 @@
-"""Automated Test Suite for Battery #42: System 1 Fast-Path Decision Plane (TypeSafe Jev).
+"""Automated Test Suite for Battery #33: System 1 Fast-Path Decision Plane (TypeSafe Jev).
 
 Verifies JevClient circuit breaker, non-autoregressive decision schemas,
 JevQueryIntentAdapter sub-100ms intent classification, JevCorrectiveRetrievalAdapter

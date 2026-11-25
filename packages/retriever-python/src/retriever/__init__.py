@@ -1,4 +1,4 @@
-"""Retriever Python Client SDK (26 Batteries Included)."""
+"""Retriever Python Client SDK."""
 
 from retriever.client import AsyncRetrieverClient, RetrieverClient
 from retriever.exceptions import (
@@ -12,7 +12,6 @@ from retriever.exceptions import (
 from retriever.models import (
     CognitiveMemoryNode,
     DocumentResponse,
-    EnclaveEvidence,
     McpToolDefinition,
     ReActEvent,
     SearchResponse,
@@ -38,5 +37,4 @@ __all__ = [
     "CognitiveMemoryNode",
     "SwarmDebateResult",
     "McpToolDefinition",
-    "EnclaveEvidence",
 ]

@@ -20,7 +20,7 @@ invariants:
 
 #api #connectors #cdc #database #s3 #slack #github #retriever
 
-> **Authoritative REST API specification for connector manifest introspection, tenant data source lifecycle, and incremental high-watermark synchronization (Platform Battery #27).**
+> **Authoritative REST API specification for connector manifest introspection, tenant data source lifecycle, and incremental high-watermark synchronization (Platform Battery #23).**
 
 ---
 
@@ -38,12 +38,12 @@ The Community Connectors API manages continuous data replication from external b
              ├────────────────────────────────────────────────────────►│ (Return descriptor schemas)
              │◄────────────────────────────────────────────────────────┤
              │                                                         │
-             │ 2. POST /v1/admin/tenants/{id}/connectors               │
+             │ 2. POST /v1/admin/tenants/{tenantId}/connectors         │
              │    { "type": "database_cdc", "config": { ... } }        │
              ├────────────────────────────────────────────────────────►│ (Store encrypted config)
              │◄────────────────────────────────────────────────────────┤
              │                                                         │
-             │ 3. POST /v1/admin/tenants/{id}/connectors/{cId}/sync    │
+             │ 3. POST /v1/admin/tenants/{tenantId}/connectors/{connectorId}/sync │
              ├────────────────────────────────────────────────────────►│ (Run incremental sync)
              │◄────────────────────────────────────────────────────────┤
              │    { "documents_ingested": 42, "watermark": "..." }     │
@@ -146,7 +146,13 @@ The Community Connectors API manages continuous data replication from external b
 
 ---
 
-### 2.4 Trigger Connector Synchronization
+### 2.4 Inspect, Update & Delete Tenant Connector
+* **Endpoints:**
+  - `GET /v1/admin/tenants/{tenantId}/connectors/{connectorId}` — Retrieve connector configuration and sync state
+  - `PUT /v1/admin/tenants/{tenantId}/connectors/{connectorId}` — Update connector schedule or config (`UpdateConnectorRequest`)
+  - `DELETE /v1/admin/tenants/{tenantId}/connectors/{connectorId}` — Remove connector
+
+### 2.5 Trigger Connector Synchronization
 * **Endpoint:** `POST /v1/admin/tenants/{tenantId}/connectors/{connectorId}/sync`
 * **Auth:** `X-Admin-Master-Key: <ADMIN_MASTER_KEY>`
 * **Request Body:**

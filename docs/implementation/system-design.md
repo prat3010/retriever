@@ -1230,3 +1230,4 @@ PHASE 5: Operational Hardening
 - [Engineering Constitution](../constitution/master-vision.md)
 - [Core Platform Features](../features/core-platform.md)
 - [RAG Audit Report](../engineering/rag-audit-report.md)
+- [Database Schemas & Partitions](../infrastructure/database_and_schemas.md)

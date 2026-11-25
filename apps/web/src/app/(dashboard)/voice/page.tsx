@@ -107,7 +107,7 @@ export default function VoiceDashboardPage() {
               M100 • v0.85.0
             </Badge>
             <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-400 font-mono text-xs">
-              Battery #20: Active
+              Battery #18: Active
             </Badge>
           </div>
           <p className="text-sm text-muted-foreground mt-1">

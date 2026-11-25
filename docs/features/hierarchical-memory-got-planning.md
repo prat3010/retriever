@@ -1,7 +1,7 @@
-# Hierarchical Memory Augmentation with Graph-of-Thoughts (GoT) Planning (Platform Battery #38)
+# Hierarchical Memory Augmentation with Graph-of-Thoughts (GoT) Planning
 
 ## 1. Overview
-The **Hierarchical Memory Augmentation with Graph-of-Thoughts (GoT) Planning (Battery #38)** introduces non-linear cognitive planning and multi-tiered associative memory into the Retriever Cognitive Engine.
+The **Hierarchical Memory Augmentation with Graph-of-Thoughts (GoT) Planning** introduces non-linear cognitive planning and multi-tiered associative memory into the Retriever Cognitive Engine.
 
 While traditional Chain-of-Thought (CoT) and Tree-of-Thoughts (ToT) models restrict reasoning to sequential chains or strictly hierarchical branching trees, **Graph-of-Thoughts (GoT)** models cognitive reasoning as an arbitrary **Directed Acyclic Graph (DAG)** $G = (V, E)$. This enables:
 1. **Multi-Parent Thought Aggregation ($M \to 1$):** Synthesizing, reconciling, and cross-validating divergent reasoning paths into a unified synergistic thought.
@@ -77,14 +77,14 @@ Consolidating verbose reasoning steps into dense, associative semantic represent
 ## 3. Architecture & Hexagonal Structure
 
 ```
-                      FastAPI Router: /v1/got/* & /v1/tenants/{tenant_id}/got/*
+                      FastAPI Router: /v1/got/health & /v1/tenants/{tenant_id}/got/*
                                              │
                                              ▼
                  Domain Abstraction Interface: GoTPlannerProtocol
                       (apps/api/src/domain/abstractions/got_planner.py)
                                              │
                                              ▼
-                      Adapter: GoTPlannerAdapter (Battery #38)
+                      Adapter: GoTPlannerAdapter
                       (apps/api/src/adapters/cognitive/got_planner_adapter.py)
                                  ┌───────────┴───────────┐
                                  ▼                       ▼
@@ -155,15 +155,15 @@ ALTER TABLE got_thoughts ENABLE ROW LEVEL SECURITY;
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `POST` | `/v1/got/plans` | Create a new GoT planning session and root thought |
-| `GET` | `/v1/got/plans/{plan_id}` | Retrieve full GoT DAG, topological path, and metrics |
-| `POST` | `/v1/got/plans/{plan_id}/step` | Execute a discrete transformation (generate, aggregate, refine, prune) |
-| `POST` | `/v1/got/plans/{plan_id}/execute` | Run autonomous convergence loop up to `max_iterations` |
-| `POST` | `/v1/got/plans/{plan_id}/aggregate` | Multi-parent thought aggregation ($M \to 1$) |
-| `GET` | `/v1/got/memory` | Retrieve 3-tier hierarchical memory view (L1, L2, L3) |
-| `POST` | `/v1/got/plans/{plan_id}/distill` | Distill converged plan DAG into L3 Semantic memory |
-| `POST` | `/v1/got/simulate` | Mathematical simulation of DAG search space & Ebbinghaus decay |
-| `GET` | `/v1/got/health` | Health and diagnostic status of GoT planner battery |
+| `POST` | `/v1/tenants/{tenantId}/got/plans` | Create a new GoT planning session and root thought |
+| `GET` | `/v1/tenants/{tenantId}/got/plans/{plan_id}` | Retrieve full GoT DAG, topological path, and metrics |
+| `POST` | `/v1/tenants/{tenantId}/got/plans/{plan_id}/step` | Execute a discrete transformation (generate, aggregate, refine, prune) |
+| `POST` | `/v1/tenants/{tenantId}/got/plans/{plan_id}/execute` | Run autonomous convergence loop up to `max_iterations` |
+| `POST` | `/v1/tenants/{tenantId}/got/plans/{plan_id}/aggregate` | Multi-parent thought aggregation ($M \to 1$) |
+| `GET` | `/v1/tenants/{tenantId}/got/memory/hierarchy` | Retrieve 3-tier hierarchical memory view (L1, L2, L3) |
+| `POST` | `/v1/tenants/{tenantId}/got/memory/distill` | Distill converged plan DAG into L3 Semantic memory |
+| `POST` | `/v1/tenants/{tenantId}/got/simulate` | Mathematical simulation of DAG search space & Ebbinghaus decay |
+| `GET` | `/v1/got/health` | Health and diagnostic status of GoT planner |
 
 ---
 

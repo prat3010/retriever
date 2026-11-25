@@ -68,10 +68,10 @@ export default {
       } else if (path === "/documents") {
         targetPath = `/v1/tenants/${tenantId}/documents`;
       } else if (path === "/documents/upload") {
-        targetPath = `/v1/tenants/${tenantId}/documents/upload`;
+        targetPath = `/v1/tenants/${tenantId}/documents`;
       } else if (path.startsWith("/documents/") && path.endsWith("/download")) {
         const docId = path.split("/")[2];
-        targetPath = `/v1/tenants/${tenantId}/documents/${docId}/download`;
+        targetPath = `/v1/tenants/${tenantId}/documents/${docId}/download-url`;
       } else if (path === "/got/plans") {
         targetPath = `/v1/tenants/${tenantId}/got/plans`;
       } else if (path.startsWith("/got/plans/")) {
@@ -171,7 +171,7 @@ function setCorsHeaders(headers: Headers, request?: Request): void {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Access-Control-Allow-Credentials", "true");
   } else {
-    headers.set("Access-Control-Allow-Origin", origin || "*");
+    headers.set("Access-Control-Allow-Origin", "*");
     // Do not set allow-credentials: true when origin is wildcard
   }
 }

@@ -1,7 +1,7 @@
 """FastAPI Router for Enterprise Identity Federation & Role-Based Vector Access Control (M119).
 
 Exposes:
-- Battery #34 operational health probe (`/v1/identity/health`)
+- Battery #27 operational health probe (`/v1/identity/health`)
 - SAML 2.0 IdP configuration & SP metadata (`/v1/tenants/{tenantId}/identity/saml/...`)
 - SAML 2.0 Assertion Consumer Service (ACS) validation (`/v1/tenants/{tenantId}/identity/saml/acs`)
 - SCIM 2.0 automated employee directory lifecycle (`/v1/scim/v2/...`)
@@ -35,7 +35,7 @@ router = APIRouter(tags=["Enterprise Identity Federation & RB-VAC"])
 
 
 class IdentityHealthResponse(BaseModel):
-    """Health check and parameter status for Platform Battery #34."""
+    """Health check and parameter status for Platform Battery #27."""
 
     battery_id: str = "enterprise_identity_federation"
     status: str = "healthy"
@@ -89,7 +89,7 @@ class RbVacSimulateRequest(BaseModel):
 @router.get(
     "/v1/identity/health",
     response_model=IdentityHealthResponse,
-    summary="Battery #34 Operational Health Probe",
+    summary="Battery #27 Operational Health Probe",
 )
 async def get_identity_health() -> IdentityHealthResponse:
     return IdentityHealthResponse()

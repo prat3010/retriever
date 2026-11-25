@@ -59,4 +59,4 @@ unzip retriever-chrome-extension.zip -d retriever-extension
 
 1. Navigate to any article or documentation page (e.g. `https://arxiv.org/abs/...` or blog post).
 2. Click the Retriever extension icon and click **"Ingest Active Tab"**.
-3. The content script extracts page text, dispatches `POST /v1/documents/ingest` with `source: "chrome_extension"`, and confirms index status within 2 seconds.
+3. The content script extracts page text, dispatches `POST /v1/tenants/{tenantId}/documents/raw` (or `POST /v1/admin/tenants/{tenantId}/documents/ingest`), and confirms index status within 2 seconds.

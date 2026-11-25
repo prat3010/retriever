@@ -41,7 +41,7 @@ flowchart LR
 ### 2.1 Compress Context Prompt
 
 - **HTTP Method:** `POST`
-- **Path:** `/v1/tenants/{tenantId}/compress`
+- **Path:** `/v1/tenants/{tenantId}/context/compress`
 - **Authentication:** `Bearer <TOKEN>`
 - **Request Body:**
 ```json
@@ -62,6 +62,24 @@ flowchart LR
   "compressedText": "Non-compete duration: 24 months post termination."
 }
 ```
+
+---
+
+### 2.2 Encrypt Tenant Field Data
+
+- **HTTP Method:** `POST`
+- **Path:** `/v1/tenants/{tenantId}/security/encrypt`
+- **Authentication:** `X-Admin-Master-Key`
+- **Request Body (`EncryptionRequest`):** `tenant_id` (required), `plaintext` (required).
+- **Responses:** `200 OK`, `422 Unprocessable Entity`
+
+### 2.3 Decrypt Tenant Field Data
+
+- **HTTP Method:** `POST`
+- **Path:** `/v1/tenants/{tenantId}/security/decrypt`
+- **Authentication:** `X-Admin-Master-Key`
+- **Request Body (`DecryptionRequest`):** `tenant_id` (required), `ciphertext` (required).
+- **Responses:** `200 OK`, `422 Unprocessable Entity`
 
 ---
 

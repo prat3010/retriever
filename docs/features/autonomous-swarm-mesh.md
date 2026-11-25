@@ -1,3 +1,6 @@
+> [!WARNING] **Superseded / Purged Subsystem**
+> The decentralized Swarm Mesh (`autonomous_swarm_mesh`, `/v1/mesh/*`) described below was subsequently pruned from the active runtime codebase in `retriever` (`apps/api/src/`). It is retained strictly for historical milestone context; the active platform tracks 33 production batteries.
+
 # Autonomous Edge Fleet Swarm Mesh & P2P Gossip Replication
 
 **Milestone:** M102 (v0.87.0)  

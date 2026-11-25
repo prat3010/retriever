@@ -20,7 +20,7 @@ Deploying Retriever in enterprise cloud environments requires orchestrating mult
 
 Prior to Milestone 112, deployment was handled via local Docker Compose or bare-metal systemd scripts. Enterprise organizations on AWS EKS, GCP GKE, and Azure AKS require declarative, production-grade cloud-native primitives.
 
-To resolve this, Retriever introduced **Platform Battery #28: Kubernetes Native Operator & Helm Cluster Orchestrator** (`v1.2.0-alpha1`, Milestone 112).
+To resolve this, Retriever introduced **Platform Battery #24: Kubernetes Native Operator & Helm Cluster Orchestrator** (`v1.2.0-alpha1`, Milestone 112).
 
 ---
 
@@ -48,8 +48,8 @@ To resolve this, Retriever introduced **Platform Battery #28: Kubernetes Native 
    - `GET /v1/admin/operator/clusters`
    - `POST /v1/admin/operator/reconcile`
    - `POST /v1/admin/operator/clusters/{cluster_name}/backup`
-5. **Platform Battery #28 Registration:**
-   - Cataloged `kubernetes_native_operator` in `BatteryService` under `SYSTEM_EXTENSIBILITY` (28 platform batteries).
+5. **Platform Battery #24 Registration:**
+   - Cataloged `kubernetes_native_operator` in `BatteryService` under `SYSTEM_EXTENSIBILITY` (canonical Battery #24 in the 33-battery catalog).
 
 ### Positive Consequences
 - **Enterprise Turnkey Deployment:** Full multi-tier cluster installation with a single `helm install` command.

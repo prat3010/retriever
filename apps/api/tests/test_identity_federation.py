@@ -418,6 +418,9 @@ async def test_rbvac_retrieval_filtering(test_tenant_id: str):
 @pytest.mark.asyncio
 async def test_fastapi_identity_endpoints(test_tenant_id: str):
     """Verify FastAPI routes for identity health, SAML, SCIM, and RB-VAC simulation."""
+    from src.config import settings
+
+    headers = {"X-Admin-Master-Key": settings.ADMIN_MASTER_KEY}
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         # 1. Health Probe
@@ -436,14 +439,32 @@ async def test_fastapi_identity_endpoints(test_tenant_id: str):
         assert schema_res.status_code == 200
         assert schema_res.json()["totalResults"] == 2
 
+        # Unauthenticated tenant calls must fail closed
+        unauth_tok = await client.post(f"/v1/tenants/{test_tenant_id}/identity/scim/token")
+        assert unauth_tok.status_code in (401, 403)
+
         # 3. SCIM Token Issuance
-        tok_res = await client.post(f"/v1/tenants/{test_tenant_id}/identity/scim/token")
+        tok_res = await client.post(
+            f"/v1/tenants/{test_tenant_id}/identity/scim/token",
+            headers=headers,
+        )
         assert tok_res.status_code == 200
-        assert "scim_live_" in tok_res.json()["token"]
+        scim_token = tok_res.json()["token"]
+        assert "scim_live_" in scim_token
+
+        # SCIM directory routes require SCIM Bearer token
+        unauth_scim = await client.get(f"/v1/scim/v2/tenants/{test_tenant_id}/Users")
+        assert unauth_scim.status_code == 401
+        auth_scim = await client.get(
+            f"/v1/scim/v2/tenants/{test_tenant_id}/Users",
+            headers={"Authorization": f"Bearer {scim_token}"},
+        )
+        assert auth_scim.status_code == 200
 
         # 4. RB-VAC Simulation Route
         sim_res = await client.post(
             f"/v1/tenants/{test_tenant_id}/identity/rbvac/simulate",
+            headers=headers,
             json={
                 "user_id": "usr_intern_01",
                 "email": "intern@corp.local",
@@ -468,3 +489,109 @@ async def test_battery_34_registration():
     assert b.status == BatteryStatus.ACTIVE
     assert "M119" in b.milestone
     assert b.health_check_endpoint == "/v1/identity/health"
+
+
+@pytest.mark.asyncio
+async def test_scim_token_sha256_hashed_and_persisted():
+    """Verify IdentityFederationAdapter hashes SCIM bearer tokens with SHA-256."""
+    import hashlib
+    import uuid
+    from contextlib import asynccontextmanager
+    from unittest.mock import MagicMock, patch
+
+    from src.adapters.security.identity_federation_adapter import (
+        IdentityFederationAdapter,
+    )
+
+    saved_hashes: dict[str, str] = {}
+
+    class FakeSession:
+        async def execute(self, stmt):
+            res = MagicMock()
+            if "INSERT" in str(stmt).upper():
+                params = stmt.compile().params
+                saved_hashes[str(params["tenant_id"])] = params["token_hash"]
+                return res
+            tid = next(iter(saved_hashes), None)
+            res.scalar_one_or_none.return_value = saved_hashes.get(tid)
+            return res
+
+        async def commit(self):
+            return None
+
+    @asynccontextmanager
+    async def fake_tenant_session(tenant_id: str):
+        yield FakeSession()
+
+    tid = str(uuid.uuid4())
+    with patch(
+        "src.adapters.security.identity_federation_adapter.tenant_session",
+        side_effect=fake_tenant_session,
+    ):
+        a1 = IdentityFederationAdapter(enable_db=True)
+        raw_token = await a1.generate_scim_token(tid)
+        assert saved_hashes[tid] == hashlib.sha256(raw_token.encode()).hexdigest()
+        assert saved_hashes[tid] != raw_token
+
+        a2 = IdentityFederationAdapter(enable_db=True)
+        assert await a2.verify_scim_token(tid, raw_token) is True
+        assert await a2.verify_scim_token(tid, "scim_live_wrong") is False
+
+
+@pytest.mark.asyncio
+async def test_scim_router_verifies_db_backed_token_when_cache_empty():
+    """Verify SCIM HTTP dependency validates against Postgres even when worker RAM cache is empty."""
+    import hashlib
+    import uuid
+    from contextlib import asynccontextmanager
+    from unittest.mock import MagicMock, patch
+
+    from src.adapters.security.identity_federation_adapter import (
+        IdentityFederationAdapter,
+    )
+    from src.routers import identity_federation as id_router
+
+    tid = str(uuid.uuid4())
+    fresh_adapter = IdentityFederationAdapter(enable_db=True)
+    raw_token = "scim_live_persisted_across_workers"
+    stored_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+
+    class FakeSession:
+        async def execute(self, stmt):
+            res = MagicMock()
+            sql_text = str(stmt)
+            if "tenant_scim_tokens" in sql_text:
+                res.scalar_one_or_none.return_value = stored_hash
+            else:
+                res.scalars.return_value.all.return_value = []
+            return res
+
+        async def commit(self):
+            return None
+
+    @asynccontextmanager
+    async def fake_tenant_session(tenant_id: str):
+        yield FakeSession()
+
+    with (
+        patch.object(id_router.container, "identity_federation_adapter", fresh_adapter),
+        patch(
+            "src.adapters.security.identity_federation_adapter.tenant_session",
+            side_effect=fake_tenant_session,
+        ),
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            bad = await client.get(
+                f"/v1/scim/v2/tenants/{tid}/Users",
+                headers={"Authorization": "Bearer wrong_token"},
+            )
+            assert bad.status_code == 401
+
+            good = await client.get(
+                f"/v1/scim/v2/tenants/{tid}/Users",
+                headers={"Authorization": f"Bearer {raw_token}"},
+            )
+            assert good.status_code == 200
+            assert good.json()["totalResults"] == 0

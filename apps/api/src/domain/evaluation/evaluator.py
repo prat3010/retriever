@@ -135,6 +135,7 @@ class EvalRunService:
                 generated_answer=generated_answer,
                 retrieved_chunk_ids=retrieved_chunk_ids,
                 scores=EvalRunResultScores(
+                    evaluation_mode="deterministic_heuristic",
                     ragas=ragas_scores,
                     deepeval=deepeval_scores,
                     search_metrics=search_metrics,

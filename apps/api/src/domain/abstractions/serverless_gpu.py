@@ -14,6 +14,10 @@ from pydantic import BaseModel, Field
 from src.domain.abstractions.inference import InferenceRequest, InferenceResponse
 
 
+class ServerlessEndpointUnconfiguredError(RuntimeError):
+    """Raised when serverless GPU endpoint URL is not configured."""
+
+
 class ServerlessProviderType(StrEnum):
     """Supported serverless GPU provider platforms."""
 
@@ -78,6 +82,10 @@ class LoraAdapterMetadata(BaseModel):
     created_at: str = Field(default="", description="ISO timestamp of adapter creation")
     description: str = Field(
         default="", description="Operational notes and fine-tuning domain context"
+    )
+    weights: dict[str, Any] | None = Field(
+        default=None,
+        description="Optional serialized LoRA matrix weights (matrix_a, matrix_b) for embedding adapters",
     )
 
 

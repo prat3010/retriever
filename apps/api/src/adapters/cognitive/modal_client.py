@@ -25,6 +25,7 @@ from src.domain.abstractions.serverless_gpu import (
     LoraAdapterMetadata,
     ServerlessCostComparison,
     ServerlessDeploymentStatus,
+    ServerlessEndpointUnconfiguredError,
     ServerlessGpuClientProtocol,
     ServerlessGpuTier,
     ServerlessProviderType,
@@ -68,11 +69,11 @@ class ServerlessGpuClientAdapter(LlmProvider, ServerlessGpuClientProtocol):
         now = time.monotonic()
         idle_duration = now - self._last_active_time
 
-        # If no endpoint configured, return standby status
+        # If no endpoint configured, return unconfigured status
         if not self.endpoint_url:
             return ServerlessDeploymentStatus(
                 provider=self.provider_type,
-                cluster_status="cold",
+                cluster_status="unconfigured",
                 active_containers=0,
                 base_model=self.base_model,
                 gpu_tier=self.gpu_tier,
@@ -123,16 +124,8 @@ class ServerlessGpuClientAdapter(LlmProvider, ServerlessGpuClientProtocol):
         start_t = time.monotonic()
 
         if not self.endpoint_url:
-            # Emulated probe for offline / CI environments
-            time.sleep(0.015)
-            elapsed_ms = int((time.monotonic() - start_t) * 1000)
-            return WarmBootMetrics(
-                is_cold_boot=False,
-                handshake_latency_ms=elapsed_ms,
-                inference_ttft_ms=elapsed_ms + 12,
-                total_latency_ms=elapsed_ms + 25,
-                container_id="emulated-serverless-worker-0",
-                provider=self.provider_type,
+            raise ServerlessEndpointUnconfiguredError(
+                "MODAL_ENDPOINT_URL or BENTOML_ENDPOINT_URL is not configured"
             )
 
         client = await self._get_client()
@@ -203,23 +196,8 @@ class ServerlessGpuClientAdapter(LlmProvider, ServerlessGpuClientProtocol):
         }
 
         if not self.endpoint_url:
-            # High-fidelity offline generator for test and fallback execution
-            time.sleep(0.02)
-            duration = time.monotonic() - start_t
-            self._total_active_seconds += duration
-            self._last_active_time = time.monotonic()
-            lora_note = f" [LoRA: {lora_adapter.name}]" if lora_adapter else ""
-            content = f"Serverless GPU response ({target_model}){lora_note} completed in {int(duration * 1000)}ms."
-            return InferenceResponse(
-                content=content,
-                usage=Usage(
-                    input_tokens=sum(len(m.content.split()) for m in request.messages),
-                    output_tokens=len(content.split()),
-                    total_tokens=sum(len(m.content.split()) for m in request.messages)
-                    + len(content.split()),
-                    cost_usd=0.0001,
-                ),
-                finish_reason="stop",
+            raise ServerlessEndpointUnconfiguredError(
+                "MODAL_ENDPOINT_URL or BENTOML_ENDPOINT_URL is not configured"
             )
 
         client = await self._get_client()
@@ -291,12 +269,9 @@ class ServerlessGpuClientAdapter(LlmProvider, ServerlessGpuClientProtocol):
         }
 
         if not self.endpoint_url:
-            # Emulated SSE stream for test coverage
-            tokens = ["Serverless ", "GPU ", f"stream ({target_model})", " verified."]
-            for t in tokens:
-                yield {"delta": t, "finish_reason": None}
-            yield {"delta": "", "finish_reason": "stop"}
-            return
+            raise ServerlessEndpointUnconfiguredError(
+                "MODAL_ENDPOINT_URL or BENTOML_ENDPOINT_URL is not configured"
+            )
 
         client = await self._get_client()
         async with client.stream(

@@ -56,9 +56,6 @@ class GitHubConnector(BaseConnector):
     async def validate_credentials(self, config: ConnectorConfig) -> bool:
         """Validate GitHub repository access."""
         cfg = config.configuration
-        if cfg.get("offline_sandbox", False):
-            return True
-
         repo = cfg.get("repo")
         if not repo or "/" not in repo:
             return False
@@ -149,25 +146,6 @@ class GitHubConnector(BaseConnector):
         highest_watermark = watermark
         discovered_docs: list[DiscoveredDocument] = []
         now_iso = datetime.now(UTC).isoformat()
-
-        # Offline sandbox / mock data
-        if cfg.get("offline_sandbox", False) or cfg.get("mock_data"):
-            mock_data = cfg.get("mock_data", {})
-            for issue in mock_data.get("issues", []):
-                i_updated = str(issue.get("updated_at", "1970-01-01T00:00:00Z"))
-                if i_updated > watermark:
-                    doc = self._format_issue_to_document(repo, issue)
-                    discovered_docs.append(doc)
-                    if i_updated > highest_watermark:
-                        highest_watermark = i_updated
-
-            new_state = ConnectorSyncState(
-                cursor=f"gh_{highest_watermark}",
-                watermark=highest_watermark,
-                last_sync_at=now_iso,
-                metadata={"repo": repo, "synced_count": len(discovered_docs)},
-            )
-            return discovered_docs, new_state
 
         # Live GitHub REST API extraction
         headers = self._get_headers(config)

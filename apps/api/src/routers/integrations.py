@@ -25,6 +25,7 @@ from src.container import (
     slack_service,
 )
 from src.domain.abstractions.inference import ChatMessage, InferenceRequest
+from src.domain.abstractions.retrieval import SearchQuery
 
 logger = logging.getLogger(__name__)
 
@@ -46,22 +47,26 @@ async def handle_slack_slash_command(
     """Handle incoming Slack slash command (e.g. `/ask-retriever <query>`)."""
     raw_body = await request.body()
 
-    # 1. Verify cryptographic Slack signature if secret is configured
+    # 1. Fail-closed cryptographic Slack signature verification
     slack_secret = getattr(settings, "SLACK_SIGNING_SECRET", None) or os.environ.get(
         "SLACK_SIGNING_SECRET"
     )
-    if slack_secret:
-        is_valid = slack_service.verify_slack_signature(
-            signing_secret=slack_secret,
-            timestamp=x_slack_request_timestamp,
-            signature=x_slack_signature,
-            raw_body=raw_body,
+    if not slack_secret:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="SLACK_SIGNING_SECRET is not configured on server.",
         )
-        if not is_valid:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid Slack request signature.",
-            )
+    is_valid = slack_service.verify_slack_signature(
+        signing_secret=slack_secret,
+        timestamp=x_slack_request_timestamp,
+        signature=x_slack_signature,
+        raw_body=raw_body,
+    )
+    if not is_valid:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid Slack request signature.",
+        )
 
     # 2. Parse form body (Slack transmits application/x-www-form-urlencoded)
     try:
@@ -106,12 +111,14 @@ async def handle_slack_slash_command(
     context_blocks: list[str] = []
 
     try:
-        search_results = await search_service.search_hybrid(
-            tenant_id=tenant_id,
-            query=query_text,
-            limit=4,
+        search_response = await search_service.search(
+            SearchQuery(
+                tenant_id=tenant_id,
+                query=query_text,
+                top_k=4,
+            )
         )
-        for res in search_results:
+        for res in search_response.results:
             snippet = res.content[:300].strip()
             context_blocks.append(f"[{res.document_id}]: {snippet}")
             citations.append(
@@ -143,7 +150,7 @@ async def handle_slack_slash_command(
             ],
             stream=False,
         )
-        inference_res = await inference_orchestrator.chat(inference_req)
+        inference_res = await inference_orchestrator.generate(inference_req)
         answer_text = inference_res.content
     except Exception as exc:
         logger.warning("Slack inference failed: %s", exc)
@@ -170,8 +177,34 @@ async def handle_slack_slash_command(
     "/slack/events",
     status_code=status.HTTP_200_OK,
 )
-async def handle_slack_events(request: Request) -> dict[str, Any]:
+async def handle_slack_events(
+    request: Request,
+    x_slack_signature: str | None = Header(None, alias="X-Slack-Signature"),
+    x_slack_request_timestamp: str | None = Header(
+        None, alias="X-Slack-Request-Timestamp"
+    ),
+) -> dict[str, Any]:
     """Handle Slack event subscription handshakes and webhooks."""
+    raw_body = await request.body()
+    slack_secret = getattr(settings, "SLACK_SIGNING_SECRET", None) or os.environ.get(
+        "SLACK_SIGNING_SECRET"
+    )
+    if not slack_secret:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="SLACK_SIGNING_SECRET is not configured on server.",
+        )
+    if not slack_service.verify_slack_signature(
+        signing_secret=slack_secret,
+        timestamp=x_slack_request_timestamp,
+        signature=x_slack_signature,
+        raw_body=raw_body,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid Slack request signature.",
+        )
+
     payload = await request.json()
 
     # Handle Slack URL verification challenge

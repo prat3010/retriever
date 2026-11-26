@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -41,6 +41,7 @@ class SearchMetrics(BaseModel):
 
 
 class EvalRunResultScores(BaseModel):
+    evaluation_mode: Literal["deterministic_heuristic"] = "deterministic_heuristic"
     ragas: RagasScores = Field(default_factory=RagasScores)
     deepeval: DeepEvalScores = Field(default_factory=DeepEvalScores)
     search_metrics: SearchMetrics = Field(default_factory=SearchMetrics)
@@ -57,6 +58,7 @@ class EvalRunResult(BaseModel):
 
 
 class AggregateScores(BaseModel):
+    evaluation_mode: Literal["deterministic_heuristic"] = "deterministic_heuristic"
     ragas: RagasScores = Field(default_factory=RagasScores)
     deepeval: DeepEvalScores = Field(default_factory=DeepEvalScores)
     search_metrics: SearchMetrics = Field(default_factory=SearchMetrics)

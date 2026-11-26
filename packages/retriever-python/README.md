@@ -78,14 +78,6 @@ async def main():
         results = await client.search("scale-to-zero vLLM compute")
         print(f"Async search returned {len(results.results)} chunks.")
 
-        # Asynchronous Swarm Quorum Debate
-        debate = await client.swarm_debate(
-            task="Evaluate PostgreSQL vs ClickHouse for petabyte telemetry",
-            roles=["planner", "forensic_auditor", "code_synthesizer", "skeptic_critic"],
-        )
-        print(f"Consensus Confidence: {debate.quorum_confidence * 100:.1f}%")
-        print(debate.consensus_response)
-
 asyncio.run(main())
 ```
 

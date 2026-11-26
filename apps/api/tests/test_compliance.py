@@ -100,14 +100,14 @@ async def test_retention_worker_scans_expired():
 
 
 @patch(
-    "src.routers.admin.hard_purge_service.hard_purge_document", new_callable=AsyncMock
+    "src.routers.admin_tenants.hard_purge_service.hard_purge_document", new_callable=AsyncMock
 )
 @patch(
-    "src.routers.admin.hard_purge_service.hard_purge_tenant_data",
+    "src.routers.admin_tenants.hard_purge_service.hard_purge_tenant_data",
     new_callable=AsyncMock,
 )
 @patch(
-    "src.routers.admin.retention_worker.scan_and_purge_expired_documents",
+    "src.routers.admin_tenants.retention_worker.scan_and_purge_expired_documents",
     new_callable=AsyncMock,
 )
 def test_admin_compliance_endpoints(mock_retention, mock_forget, mock_purge_doc):

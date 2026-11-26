@@ -35,6 +35,33 @@ async def test_sandbox_ast_safety_blocks_imports():
     res2 = await sandbox.execute_script("t1", "from sys import exit\nexit(0)")
     assert res2.is_error is True
 
+    res_fmt = await sandbox.execute_script(
+        "t1", 'result = "{0.__class__.__mro__}".format(1)'
+    )
+    assert res_fmt.is_error is True
+    assert "SecurityError" in str(res_fmt.return_value)
+
+    res_fstr = await sandbox.execute_script("t1", 'result = f"{(1).__class__}"')
+    assert res_fstr.is_error is True
+    assert "SecurityError" in str(res_fstr.return_value)
+
+
+@pytest.mark.asyncio
+async def test_sandbox_timeout_kills_runaway_loop():
+    """Verify infinite loops are terminated by subprocess kill without hanging."""
+    sandbox = RestrictedPythonSandboxAdapter()
+    res = await sandbox.execute_script("t1", "while True:\n    pass", timeout_seconds=0.5)
+    assert res.is_error is True
+    assert "TimeoutError" in str(res.return_value)
+
+
+@pytest.mark.asyncio
+async def test_sandbox_memory_limit_aborts_huge_allocation():
+    """Verify huge memory allocations abort cleanly inside the child process."""
+    sandbox = RestrictedPythonSandboxAdapter(memory_limit_bytes=128 * 1024 * 1024)
+    res = await sandbox.execute_script("t1", "x = [0] * (10**12)")
+    assert res.is_error is True
+
 
 @pytest.mark.asyncio
 async def test_sandbox_safe_math_execution():

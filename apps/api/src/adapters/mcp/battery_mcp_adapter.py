@@ -1,6 +1,6 @@
 """Battery MCP Adapter.
 
-Exposes Retriever's 20 platform batteries and registered tools as standardized
+Exposes Retriever's platform batteries and registered tools as standardized
 Model Context Protocol (MCP) tool definitions and execution handlers.
 """
 
@@ -25,6 +25,12 @@ class BatteryMcpAdapter:
 
     def __init__(self, container: Any) -> None:
         self._container = container
+
+    def _get_active_battery_count(self) -> int:
+        battery_service = getattr(self._container, "battery_service", None)
+        if battery_service is not None:
+            return len(battery_service.get_platform_batteries().batteries)
+        return 0
 
     def get_tool_definitions(self, tenant_id: str) -> list[McpToolDefinition]:
         """Return standardized MCP tool declarations exposed to external AI models."""
@@ -66,7 +72,7 @@ class BatteryMcpAdapter:
                 ),
                 category="retrieval",
                 risk_level="low",
-                battery_id="docling_ocr_parser",
+                battery_id="pdfplumber_layout_parser",
             ),
             McpToolDefinition(
                 name="graph_query",
@@ -137,7 +143,7 @@ class BatteryMcpAdapter:
             ),
             McpToolDefinition(
                 name="guardrail_check",
-                description="Evaluate a prompt or response against Llama Guard 3 safety rules, jailbreak filters, and PII redaction.",
+                description="Evaluate a prompt or response against programmable safety rules, jailbreak filters, and PII redaction.",
                 inputSchema=McpToolInputSchema(
                     type="object",
                     properties={
@@ -150,11 +156,11 @@ class BatteryMcpAdapter:
                 ),
                 category="safety_defense",
                 risk_level="low",
-                battery_id="llama_guard_safety",
+                battery_id="programmable_rule_guardrails",
             ),
             McpToolDefinition(
                 name="summarize_context",
-                description="Compress verbose context chunks via LongLLMLingua perplexity-directed token reduction.",
+                description="Compress verbose context chunks via deterministic lexical redundancy and filler pruning.",
                 inputSchema=McpToolInputSchema(
                     type="object",
                     properties={
@@ -172,11 +178,11 @@ class BatteryMcpAdapter:
                 ),
                 category="retrieval",
                 risk_level="low",
-                battery_id="longllmlingua_compressor",
+                battery_id="heuristic_context_compression",
             ),
             McpToolDefinition(
                 name="list_batteries",
-                description="List all 20 platform batteries and inspect their live architectural foundations and operational statuses.",
+                description="List all active platform batteries and inspect their live architectural foundations and operational statuses.",
                 inputSchema=McpToolInputSchema(
                     type="object",
                     properties={},
@@ -281,7 +287,7 @@ class BatteryMcpAdapter:
                     metrics_data = {
                         "tenant_id": tenant_id,
                         "status": "operational",
-                        "active_batteries": 20,
+                        "active_batteries": self._get_active_battery_count(),
                         "cache_tier": "semantic_redis",
                     }
                     return McpToolExecutionResult(
@@ -457,7 +463,7 @@ class BatteryMcpAdapter:
                     "action": "allow" if not is_injection else "block",
                     "reason": "Safe"
                     if not is_injection
-                    else "Disallowed prompt injection detected by Llama Guard 3 sentinel",
+                    else "Disallowed prompt injection detected by safety rails sentinel",
                 }
                 return McpToolExecutionResult(
                     content=[McpContentItem(text=json.dumps(result_payload, indent=2))],
@@ -477,7 +483,7 @@ class BatteryMcpAdapter:
                         CompressionRequest(text=text, compression_rate=ratio)
                     )
                     out_str = (
-                        f"[LongLLMLingua: {comp_res.original_tokens} -> {comp_res.compressed_tokens} tokens "
+                        f"[ContextCompressor: {comp_res.original_tokens} -> {comp_res.compressed_tokens} tokens "
                         f"(ratio: {comp_res.compression_ratio:.2f})]:\n\n{comp_res.compressed_text}"
                     )
                 else:
@@ -620,7 +626,7 @@ print(f"Loaded {{len(tools)}} tools from Retriever Platform.")
             sse_endpoint=sse_endpoint,
             message_endpoint=message_endpoint,
             total_tools=len(tools),
-            active_batteries=20,
+            active_batteries=self._get_active_battery_count(),
             cursor_config=cursor_config,
             claude_desktop_config=claude_desktop_config,
             cline_config=cline_config,

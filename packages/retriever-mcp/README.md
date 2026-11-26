@@ -1,7 +1,7 @@
 # @prat3010/retriever-mcp
 ### Universal Model Context Protocol (MCP) Server for the Retriever Cognitive Engine
 
-This package is the official **Agent-Native Interface** for the Retriever platform. It exposes administrative tenant provisioning, document ingestion, vector searching, and Battery #30 Graph-of-Thought planning directly to AI coding assistants (Antigravity, Claude Desktop, Cursor, Zed) via standard I/O (stdio).
+This package is the official **Agent-Native Interface** for the Retriever platform. It exposes administrative tenant provisioning, document ingestion, and hybrid vector searching directly to AI coding assistants (Antigravity, Claude Desktop, Cursor, Zed) via standard I/O (stdio).
 
 ---
 
@@ -9,7 +9,7 @@ This package is the official **Agent-Native Interface** for the Retriever platfo
 
 - **Zero-GUI Tenant Provisioning:** AI agents can provision workspaces (`retriever_create_tenant`) and generate scoped client API keys (`retriever_issue_api_key`) instantly.
 - **Direct Lore & Document Ingestion:** Push raw markdown, lore codices, and rulebooks directly into the tenant's vector database (`retriever_ingest_text`, `retriever_upload_file`).
-- **Cognitive & Reasoning Superpowers:** Perform hybrid dense vector + BM25 searches with cited context chunks (`retriever_hybrid_search`) and execute multi-branch Graph-of-Thought reasoning DAGs (`retriever_got_plan`).
+- **Cognitive & Reasoning Superpowers:** Perform hybrid dense vector + BM25 searches with cited context chunks (`retriever_hybrid_search`).
 - **Zero-Wipe Invariant (Built-in Security):** Destructive operations (`delete_tenant`, `wipe_vectors`) are **intentionally omitted** from the tool palette. Deletions remain strictly confined to the manual Web Admin Dashboard (`http://localhost:3000`) to prevent prompt-injection exploits or accidental deletions.
 
 ---
@@ -28,7 +28,6 @@ This package is the official **Agent-Native Interface** for the Retriever platfo
 | `retriever_ingest_directory`| **Tenant / Write** | Recursively batch-upload all documents from a folder | `tenant_id: string`, `directory_path: string`, `extensions?: string[]`, `recursive?: boolean`, `max_files?: number` |
 | `retriever_list_documents` | **Tenant / Read** | List indexed documents, chunk counts, and statuses | `tenant_id: string`, `limit?: number` |
 | `retriever_hybrid_search` | **Tenant / Read** | Query knowledge via dense vector + BM25 with citations | `tenant_id: string`, `query: string`, `top_k?: number` |
-| `retriever_got_plan` | **Tenant / AI** | Execute Battery #30 Graph-of-Thought narrative branching | `tenant_id: string`, `prompt: string`, `branching_factor?: number` |
 
 ---
 

@@ -99,33 +99,67 @@ def test_slack_block_kit_response_composition():
 
 @pytest.mark.asyncio
 async def test_google_drive_connector_discovery():
-    """Verify Google Drive connector credential probe and document discovery in sandbox mode."""
-    connector = GoogleDriveConnector()
+    """Verify Google Drive connector credential probe and document discovery via HTTP transport."""
+    from unittest.mock import patch
 
+    import httpx
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "/files/1A2B3C4D5E6F" in str(request.url) and "fields=id,name,mimeType" in str(request.url):
+            return httpx.Response(200, json={"id": "1A2B3C4D5E6F", "name": "EngDocs", "mimeType": "application/vnd.google-apps.folder"})
+        if "/files" in str(request.url) and "q=" in str(request.url):
+            return httpx.Response(
+                200,
+                json={
+                    "files": [
+                        {
+                            "id": "file_1",
+                            "name": "quarterly_all_hands_roadmap.md",
+                            "mimeType": "text/markdown",
+                            "webViewLink": "https://drive.google.com/file/d/file_1",
+                            "modifiedTime": "2026-09-23T00:00:00Z",
+                            "permissions": [{"type": "anyone", "role": "reader"}],
+                        }
+                    ]
+                },
+            )
+        if "/files/file_1" in str(request.url):
+            return httpx.Response(200, text="# Q3 Roadmap")
+        return httpx.Response(404)
+
+    connector = GoogleDriveConnector()
     config = ConnectorConfig(
         id="conn_gdrive_1",
         name="Engineering Docs GDrive",
         connector_type="google_drive",
         configuration={
             "folder_id": "1A2B3C4D5E6F",
-            "offline_sandbox": True,
+            "access_token": "tok_test",
         },
     )
 
-    is_valid = await connector.validate_credentials(config)
-    assert is_valid is True
+    with patch(
+        "src.domain.connectors.google_drive.create_http_client",
+        side_effect=lambda **kw: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kw),
+    ):
+        is_valid = await connector.validate_credentials(config)
+        assert is_valid is True
 
-    docs = await connector.fetch_documents(config)
-    assert len(docs) >= 1
-    assert "quarterly" in docs[0].filename or "gdrive" in docs[0].filename
-    assert "google" in docs[0].source_url
-    assert docs[0].metadata["source"] == "google_drive"
-    assert docs[0].metadata["folder_id"] == "1A2B3C4D5E6F"
+        docs = await connector.fetch_documents(config)
+        assert len(docs) == 1
+        assert docs[0].filename == "quarterly_all_hands_roadmap.md"
+        assert "google" in docs[0].source_url
+        assert docs[0].metadata["source"] == "google_drive"
+        assert docs[0].metadata["google_file_id"] == "file_1"
 
 
 @pytest.mark.asyncio
 async def test_notion_connector_markdown_parsing():
-    """Verify Notion connector block parsing converts headings, paragraphs, and lists to markdown."""
+    """Verify Notion connector block parsing and database fetch via HTTP transport."""
+    from unittest.mock import patch
+
+    import httpx
+
     connector = NotionConnector()
 
     sample_blocks = [
@@ -156,16 +190,41 @@ async def test_notion_connector_markdown_parsing():
     assert "- FastAPI" in md_output
     assert "```python\nprint('hello')\n```" in md_output
 
-    # Test sandbox fetch
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "/databases/db_wiki_999/query" in str(request.url):
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "id": "page_1",
+                            "last_edited_time": "2026-09-23T00:00:00Z",
+                            "url": "https://notion.so/page_1",
+                            "created_by": {"id": "user_1"},
+                            "properties": {
+                                "Name": {"type": "title", "title": [{"plain_text": "Team Wiki"}]}
+                            },
+                        }
+                    ]
+                },
+            )
+        if "/blocks/page_1/children" in str(request.url):
+            return httpx.Response(200, json={"results": sample_blocks})
+        return httpx.Response(404)
+
     config = ConnectorConfig(
         id="conn_notion_1",
         name="Team Wiki",
         connector_type="notion",
-        configuration={"database_id": "db_wiki_999", "offline_sandbox": True},
+        configuration={"database_id": "db_wiki_999", "api_key": "secret_notion"},
     )
-    docs = await connector.fetch_documents(config)
-    assert len(docs) >= 1
-    assert docs[0].metadata["source"] == "notion"
+    with patch(
+        "src.domain.connectors.notion.create_http_client",
+        side_effect=lambda **kw: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kw),
+    ):
+        docs = await connector.fetch_documents(config)
+        assert len(docs) == 1
+        assert docs[0].metadata["source"] == "notion"
 
 
 def test_connector_registry_resolution():
@@ -214,3 +273,25 @@ def test_hexagonal_architecture_integrations():
         assert "from src.routers" not in source, (
             f"{mod.__name__} violates Hexagonal boundary by importing routers"
         )
+
+
+def test_slack_routes_fail_closed_without_secret_or_signature():
+    """Verify Slack slash and events endpoints fail closed (503 unconfigured, 401 invalid sig)."""
+    import os
+    from unittest.mock import patch
+
+    client = TestClient(app)
+
+    with patch.dict(os.environ, {"SLACK_SIGNING_SECRET": ""}, clear=False):
+        r1 = client.post("/v1/integrations/slack/slash", data={"text": "hello"})
+        assert r1.status_code == 503
+        r2 = client.post("/v1/integrations/slack/events", json={"type": "url_verification"})
+        assert r2.status_code == 503
+
+    with patch.dict(os.environ, {"SLACK_SIGNING_SECRET": "test_slack_secret"}, clear=False):
+        r3 = client.post(
+            "/v1/integrations/slack/events",
+            json={"type": "url_verification"},
+            headers={"X-Slack-Signature": "v0=bad", "X-Slack-Request-Timestamp": "1700000000"},
+        )
+        assert r3.status_code == 401

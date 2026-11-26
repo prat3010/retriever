@@ -191,9 +191,6 @@ class ConfluenceConnector(BaseConnector):
         if not space_key:
             return False
 
-        if config.configuration.get("offline_sandbox", False):
-            return True
-
         cloud_url = config.configuration.get("cloud_url", "").rstrip("/")
         headers = self._get_headers(config)
         if not cloud_url or not headers.get("Authorization"):
@@ -209,61 +206,6 @@ class ConfluenceConnector(BaseConnector):
             logger.warning("Confluence credential validation error: %s", exc)
             return False
 
-    def _get_sandbox_documents(
-        self, config: ConnectorConfig
-    ) -> list[DiscoveredDocument]:
-        space_key = config.configuration.get("space_key", "ENG")
-        cloud_url = config.configuration.get(
-            "cloud_url", "https://enterprise.atlassian.net"
-        ).rstrip("/")
-        return [
-            DiscoveredDocument(
-                filename="confluence_architecture_blueprint.md",
-                content=(
-                    f"# [{space_key}] Microservices Architecture Blueprint\n\n"
-                    "High-level system topology and inter-service communications.\n\n"
-                    "> [!NOTE]\n> All external API gateways require mutual TLS and HMAC request validation.\n\n"
-                    "| Service | Tech Stack | Ownership Team |\n"
-                    "| --- | --- | --- |\n"
-                    "| API Gateway | FastAPI / Rust | Core Infra |\n"
-                    "| Vector Engine | PostgreSQL / pgvector | Search & Intelligence |\n"
-                    "| Event Bus | Apache Kafka | Data Platform |\n"
-                ),
-                mime_type="text/markdown",
-                source_url=f"{cloud_url}/wiki/spaces/{space_key}/pages/10001",
-                allowed_users=[],
-                allowed_groups=["confluence-users", "engineering-org"],
-                is_public=False,
-                metadata={
-                    "connector_id": config.id,
-                    "source": "confluence",
-                    "space_key": space_key,
-                    "page_id": "10001",
-                    "sync_mode": "sandbox",
-                },
-            ),
-            DiscoveredDocument(
-                filename="confluence_security_compliance_policy.md",
-                content=(
-                    f"# [{space_key}] Security Compliance & Secret Hygiene\n\n"
-                    "Mandatory guidelines for secret rotation and cryptographic key access.\n"
-                    "Accessible only by designated Security Council members."
-                ),
-                mime_type="text/markdown",
-                source_url=f"{cloud_url}/wiki/spaces/{space_key}/pages/10002",
-                allowed_users=["ciso@company.com", "security-lead@company.com"],
-                allowed_groups=["security-auditors"],
-                is_public=False,
-                metadata={
-                    "connector_id": config.id,
-                    "source": "confluence",
-                    "space_key": space_key,
-                    "page_id": "10002",
-                    "sync_mode": "sandbox",
-                },
-            ),
-        ]
-
     async def fetch_documents(
         self, config: ConnectorConfig
     ) -> list[DiscoveredDocument]:
@@ -271,9 +213,6 @@ class ConfluenceConnector(BaseConnector):
         if not space_key:
             logger.warning("Confluence connector '%s' missing space_key", config.id)
             return []
-
-        if config.configuration.get("offline_sandbox", False):
-            return self._get_sandbox_documents(config)
 
         cloud_url = config.configuration.get("cloud_url", "").rstrip("/")
         if not cloud_url:
@@ -379,11 +318,6 @@ class ConfluenceConnector(BaseConnector):
         space_key = config.configuration.get("space_key", "")
         if not space_key:
             return [], state
-
-        if config.configuration.get("offline_sandbox", False):
-            docs = self._get_sandbox_documents(config)
-            state.cursor = "2026-09-23T00:00:00Z"
-            return docs, state
 
         cloud_url = config.configuration.get("cloud_url", "").rstrip("/")
         if not cloud_url:
@@ -523,9 +457,6 @@ class JiraConnector(BaseConnector):
         if not project_key:
             return False
 
-        if config.configuration.get("offline_sandbox", False):
-            return True
-
         cloud_url = config.configuration.get("cloud_url", "").rstrip("/")
         headers = self._get_headers(config)
         if not cloud_url or not headers.get("Authorization"):
@@ -540,64 +471,6 @@ class JiraConnector(BaseConnector):
         except Exception as exc:
             logger.warning("Jira credential validation error: %s", exc)
             return False
-
-    def _get_sandbox_documents(
-        self, config: ConnectorConfig
-    ) -> list[DiscoveredDocument]:
-        project_key = config.configuration.get("project_key", "PROJ")
-        cloud_url = config.configuration.get(
-            "cloud_url", "https://enterprise.atlassian.net"
-        ).rstrip("/")
-        return [
-            DiscoveredDocument(
-                filename=f"{project_key}-101_oauth_gateway.md",
-                content=(
-                    f"# [{project_key}-101] Implement Multi-Tenant OAuth Gateway\n\n"
-                    f"**Project:** {project_key} | **Type:** Story | **Status:** In Progress\n"
-                    f"**Assignee:** alice@corp.internal | **Reporter:** bob@corp.internal | **Priority:** High\n\n"
-                    "## Description\n"
-                    "Implement PKCE OAuth 2.0 authorization code grant flow with tenant claim validation.\n\n"
-                    "## Comments\n"
-                    "- **alice@corp.internal** (2026-09-20T10:00:00Z): Security middleware implemented and passing test suite.\n"
-                    "- **sec-reviewer@corp.internal** (2026-09-21T15:30:00Z): Validated token expiration and session cookie attributes.\n"
-                ),
-                mime_type="text/markdown",
-                source_url=f"{cloud_url}/browse/{project_key}-101",
-                allowed_users=["alice@corp.internal", "bob@corp.internal"],
-                allowed_groups=[f"jira-developers-{project_key.lower()}"],
-                is_public=False,
-                metadata={
-                    "connector_id": config.id,
-                    "source": "jira",
-                    "project_key": project_key,
-                    "issue_key": f"{project_key}-101",
-                    "sync_mode": "sandbox",
-                },
-            ),
-            DiscoveredDocument(
-                filename=f"{project_key}-102_public_doc_portal.md",
-                content=(
-                    f"# [{project_key}-102] Public Developer API Documentation Release\n\n"
-                    f"**Project:** {project_key} | **Type:** Task | **Status:** Done\n"
-                    f"**Assignee:** docs-team@corp.internal | **Reporter:** product@corp.internal | **Priority:** Medium\n\n"
-                    "## Description\n"
-                    "Publish open OpenAPI / Swagger specs for tenant developers.\n"
-                    "This specification is public."
-                ),
-                mime_type="text/markdown",
-                source_url=f"{cloud_url}/browse/{project_key}-102",
-                allowed_users=[],
-                allowed_groups=[],
-                is_public=True,
-                metadata={
-                    "connector_id": config.id,
-                    "source": "jira",
-                    "project_key": project_key,
-                    "issue_key": f"{project_key}-102",
-                    "sync_mode": "sandbox",
-                },
-            ),
-        ]
 
     @staticmethod
     def _format_issue_markdown(
@@ -702,9 +575,6 @@ class JiraConnector(BaseConnector):
             logger.warning("Jira connector '%s' missing project_key", config.id)
             return []
 
-        if config.configuration.get("offline_sandbox", False):
-            return self._get_sandbox_documents(config)
-
         cloud_url = config.configuration.get("cloud_url", "").rstrip("/")
         if not cloud_url:
             logger.warning("Jira connector '%s' missing cloud_url", config.id)
@@ -774,11 +644,6 @@ class JiraConnector(BaseConnector):
         project_key = config.configuration.get("project_key", "")
         if not project_key:
             return [], state
-
-        if config.configuration.get("offline_sandbox", False):
-            docs = self._get_sandbox_documents(config)
-            state.cursor = "2026-09-23T00:00:00Z"
-            return docs, state
 
         cloud_url = config.configuration.get("cloud_url", "").rstrip("/")
         if not cloud_url:

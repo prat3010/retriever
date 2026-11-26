@@ -53,6 +53,7 @@ class SqlTenantLoraRepository(TenantLoraRegistryProtocol):
             adapter_type=row.adapter_type or "llm",
             created_at=row.created_at.isoformat() if row.created_at else "",
             description=row.domain_tag or "",
+            weights=row.weights_json if row.weights_json else None,
         )
 
     async def register_adapter(
@@ -94,6 +95,7 @@ class SqlTenantLoraRepository(TenantLoraRegistryProtocol):
                     target_modules=stored_adapter.target_modules,
                     adapter_type=stored_adapter.adapter_type,
                     is_active=stored_adapter.is_active,
+                    weights_json=stored_adapter.weights or {},
                 )
                 session.add(db_item)
                 await session.commit()

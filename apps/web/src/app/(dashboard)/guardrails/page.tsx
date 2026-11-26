@@ -162,7 +162,7 @@ export default function GuardrailsAdminPage() {
   return (
     <div className="flex flex-col h-full bg-background">
       <Topbar
-        title="NVIDIA NeMo Guardrails & Multi-Turn Safety"
+        title="Programmable Rule & Colang-Style Guardrails"
         description="Programmable conversational boundaries, fast-path injection screening, and factual grounding."
       >
         <div className="flex items-center gap-2">

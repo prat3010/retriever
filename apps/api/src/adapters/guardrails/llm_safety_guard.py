@@ -124,8 +124,21 @@ async def apply_llm_safety_guard(
     except HTTPException:
         raise
     except Exception as err:
+        from src.config import settings
+
         logger.warning(
-            f"Llama Guard 3 evaluation encountered error, failing open safely: {err}"
+            "LLM safety guard evaluation failed; degradation telemetry emitted",
+            extra={
+                "event": "safety_guard_degraded",
+                "fail_closed": settings.SAFETY_GUARD_FAIL_CLOSED,
+                "error_type": type(err).__name__,
+                "error": str(err)[:200],
+            },
         )
+        if settings.SAFETY_GUARD_FAIL_CLOSED:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Safety guard service unavailable (SAFETY_GUARD_FAIL_CLOSED=true).",
+            ) from err
 
     return query_text

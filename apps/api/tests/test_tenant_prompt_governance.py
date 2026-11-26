@@ -135,8 +135,8 @@ def test_admin_can_lock_and_unlock_prompts(test_tenant_id: str):
         is_locked=False,
     )
     with (
-        patch("src.routers.admin.template_registry.get_template", new_callable=AsyncMock) as mock_get,
-        patch("src.routers.admin.template_registry.save_template", new_callable=AsyncMock) as mock_save,
+        patch("src.routers.admin_tenants.template_registry.get_template", new_callable=AsyncMock) as mock_get,
+        patch("src.routers.admin_tenants.template_registry.save_template", new_callable=AsyncMock) as mock_save,
     ):
         mock_get.return_value = existing_template
 

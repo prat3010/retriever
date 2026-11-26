@@ -60,16 +60,6 @@ class CognitiveMemoryNode(BaseModel):
     created_at: str = ""
 
 
-class SwarmDebateResult(BaseModel):
-    debate_id: str
-    consensus_response: str
-    quorum_confidence: float
-    rounds_evaluated: int
-    participating_roles: list[str]
-    pruned_hallucinations_count: int = 0
-    consensus_reached: bool = True
-
-
 class McpToolDefinition(BaseModel):
     name: str
     description: str
@@ -180,23 +170,3 @@ class MultimodalGraphResponseDTO(BaseModel):
     cross_modal_links_count: int = 0
     triples_count: int = 0
     metadata: dict[str, Any] = Field(default_factory=dict)
-
-
-# ── Voice Streaming & Barge-In (Battery #18 / Milestone 114) ─────────────────
-
-
-class VoiceStreamSessionConfigDTO(BaseModel):
-    session_id: str
-    tenant_id: str
-    selected_voice: str = "neural_natural"
-    sample_rate_hz: int = 16000
-    channels: int = 1
-    sensitivity: float = 0.65
-    silence_threshold_ms: int = 400
-    speed: float = 1.0
-
-
-class VoiceStreamEventDTO(BaseModel):
-    event_type: str
-    session_id: str
-    payload: dict[str, Any] = Field(default_factory=dict)

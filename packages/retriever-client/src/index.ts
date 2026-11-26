@@ -79,16 +79,6 @@ export interface CognitiveMemoryNode {
   created_at: string;
 }
 
-export interface SwarmQuorumDebateResult {
-  debate_id: string;
-  consensus_response: string;
-  quorum_confidence: number;
-  rounds_evaluated: number;
-  participating_roles: string[];
-  pruned_hallucinations_count: number;
-  consensus_reached: boolean;
-}
-
 export interface McpToolDefinition {
   name: string;
   description: string;
@@ -213,46 +203,6 @@ export interface MultimodalGraphResponse {
   cross_modal_links_count: number;
   triples_count: number;
   metadata?: Record<string, any>;
-}
-
-// ── Voice Streaming & Barge-In (Battery #18 / Milestone 114) ─────────────────
-
-export interface VoiceStreamEvent {
-  event_type:
-    | "session_ready"
-    | "vad_state"
-    | "transcript_partial"
-    | "transcript_final"
-    | "agent_thinking"
-    | "agent_text_delta"
-    | "interrupted"
-    | "turn_complete"
-    | "error"
-    | "ping"
-    | "pong";
-  session_id: string;
-  payload: Record<string, any>;
-}
-
-export interface VoiceStreamCallbacks {
-  onSessionReady?: (payload: { codec: string; sample_rate_hz: number; channels: number }) => void;
-  onVadState?: (state: "speech_detected" | "endpoint_detected", payload: Record<string, any>) => void;
-  onTranscript?: (transcript: { text: string; confidence: number; is_final: boolean; latency_ms?: number }) => void;
-  onAgentThinking?: (payload: Record<string, any>) => void;
-  onAgentTextDelta?: (delta: string) => void;
-  onAgentAudioChunk?: (audioChunk: Uint8Array) => void;
-  onInterrupted?: (event: { reason: string; cancelled_turn_id?: string; speech_frames?: number }) => void;
-  onTurnComplete?: (turn: Record<string, any>) => void;
-  onError?: (error: Error | string) => void;
-  onClose?: () => void;
-}
-
-export interface VoiceStreamSession {
-  sendAudioFrame: (frameBytes: Uint8Array | ArrayBuffer) => void;
-  sendTextInput: (text: string) => void;
-  interrupt: (reason?: string) => void;
-  ping: () => void;
-  close: () => void;
 }
 
 export class RetrieverClient {
@@ -458,44 +408,6 @@ export class RetrieverClient {
     );
   }
 
-  // ── Multi-Agent Swarm Quorum & Dialectic Debate (Battery #22) ───────────────
-
-  async executeSwarmDebate(
-    task: string,
-    roles: string[] = ["planner", "forensic_auditor", "code_synthesizer", "skeptic_critic"],
-    rounds: number = 2
-  ): Promise<SwarmQuorumDebateResult> {
-    const roleAliases: Record<string, string> = {
-      auditor: "forensic_auditor",
-      synthesizer: "code_synthesizer",
-      skeptic: "skeptic_critic",
-    };
-    const activeRoles = roles.map((r) => roleAliases[r] ?? r);
-    const res = await this.request<any>(
-      `/v1/tenants/${encodeURIComponent(this.tenantId)}/agentic/swarm/debate`,
-      {
-        method: "POST",
-        body: JSON.stringify({
-          tenant_id: this.tenantId,
-          prompt: task,
-          active_roles: activeRoles,
-          max_rounds: rounds,
-        }),
-      }
-    );
-    return {
-      debate_id: res.debate_id ?? "",
-      consensus_response: res.consensus_response ?? res.winning_consensus ?? "",
-      quorum_confidence: res.quorum_confidence ?? res.consensus_confidence ?? 0,
-      rounds_evaluated: res.rounds_evaluated ?? res.rounds_completed ?? 0,
-      participating_roles: res.participating_roles ?? res.active_roles ?? activeRoles,
-      pruned_hallucinations_count:
-        res.pruned_hallucinations_count ??
-        (Array.isArray(res.hallucinations_pruned) ? res.hallucinations_pruned.length : 0),
-      consensus_reached: Boolean(res.consensus_reached ?? res.quorum_reached),
-    };
-  }
-
   // ── Universal Model Context Protocol (MCP) Server (Battery #19) ────────────
 
   async listMcpTools(): Promise<McpToolDefinition[]> {
@@ -602,153 +514,42 @@ export class RetrieverClient {
     );
   }
 
-  // ── Voice Streaming & Real-Time Audio (Battery #18 / Milestone 114) ────────
+  // --- Signed Merkle Vector Attestation & Grounding (M118) ---
 
-  createVoiceStream(
-    sessionId: string,
-    callbacks: VoiceStreamCallbacks,
-    options?: {
-      sensitivity?: number;
-      silenceThresholdMs?: number;
-      voice?: string;
-      speed?: number;
-    }
-  ): VoiceStreamSession {
-    const wsProto = this.baseUrl.startsWith("https") ? "wss" : "ws";
-    const host = this.baseUrl.replace(/^https?:\/\//, "").replace(/\/+$/, "");
-    const params = new URLSearchParams({
-      token: this.apiKey,
-      sensitivity: String(options?.sensitivity ?? 0.65),
-      silence_threshold_ms: String(options?.silenceThresholdMs ?? 400),
-      voice: options?.voice ?? "neural_natural",
-      speed: String(options?.speed ?? 1.0),
-    });
-    const url = `${wsProto}://${host}/v1/tenants/${this.tenantId}/voice/stream/${sessionId}?${params.toString()}`;
-
-    const WebSocketImpl = typeof WebSocket !== "undefined" ? WebSocket : (globalThis as any).WebSocket;
-    if (!WebSocketImpl) {
-      throw new Error("WebSocket implementation not found in global scope");
-    }
-
-    const ws = new WebSocketImpl(url);
-    ws.binaryType = "arraybuffer";
-
-    ws.onmessage = (event: any) => {
-      if (typeof event.data === "string") {
-        try {
-          const msg: VoiceStreamEvent = JSON.parse(event.data);
-          switch (msg.event_type) {
-            case "session_ready":
-              callbacks.onSessionReady?.(msg.payload as any);
-              break;
-            case "vad_state":
-              callbacks.onVadState?.(msg.payload?.state, msg.payload);
-              break;
-            case "transcript_partial":
-            case "transcript_final":
-              callbacks.onTranscript?.({
-                text: msg.payload?.text,
-                confidence: msg.payload?.confidence,
-                is_final: msg.event_type === "transcript_final",
-                latency_ms: msg.payload?.latency_ms,
-              });
-              break;
-            case "agent_thinking":
-              callbacks.onAgentThinking?.(msg.payload);
-              break;
-            case "agent_text_delta":
-              callbacks.onAgentTextDelta?.(msg.payload?.delta || "");
-              break;
-            case "interrupted":
-              callbacks.onInterrupted?.(msg.payload as any);
-              break;
-            case "turn_complete":
-              callbacks.onTurnComplete?.(msg.payload?.turn);
-              break;
-            case "error":
-              callbacks.onError?.(msg.payload?.error || "Unknown stream error");
-              break;
-          }
-        } catch (e: any) {
-          callbacks.onError?.(e);
-        }
-      } else if (event.data instanceof ArrayBuffer || ArrayBuffer.isView(event.data)) {
-        const chunk = event.data instanceof ArrayBuffer ? new Uint8Array(event.data) : new Uint8Array(event.data.buffer);
-        callbacks.onAgentAudioChunk?.(chunk);
-      }
-    };
-
-    ws.onerror = (err: any) => {
-      callbacks.onError?.(err);
-    };
-
-    ws.onclose = () => {
-      callbacks.onClose?.();
-    };
-
-    return {
-      sendAudioFrame: (frameBytes: Uint8Array | ArrayBuffer) => {
-        if (ws.readyState === (ws.OPEN ?? 1)) {
-          ws.send(frameBytes);
-        }
-      },
-      sendTextInput: (text: string) => {
-        if (ws.readyState === (ws.OPEN ?? 1)) {
-          ws.send(JSON.stringify({ event_type: "text_input", text }));
-        }
-      },
-      interrupt: (reason: string = "client_interrupt") => {
-        if (ws.readyState === (ws.OPEN ?? 1)) {
-          ws.send(JSON.stringify({ event_type: "interrupt", reason }));
-        }
-      },
-      ping: () => {
-        if (ws.readyState === (ws.OPEN ?? 1)) {
-          ws.send(JSON.stringify({ event_type: "ping" }));
-        }
-      },
-      close: () => {
-        ws.close();
-      },
-    };
-  }
-
-  // --- Zero-Knowledge Proof (ZKP) Vector Attestation & Grounding (M118) ---
-
-  async getZkpHealth(): Promise<Record<string, any>> {
-    return this.request<Record<string, any>>("/v1/zkp/health");
+  async getAttestationHealth(): Promise<Record<string, any>> {
+    return this.request<Record<string, any>>("/v1/attestation/health");
   }
 
   async computeDocumentMerkleRoot(documentId: string, chunks: Record<string, any>[] = []): Promise<DocumentMerkleRoot> {
-    return this.request<DocumentMerkleRoot>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/zkp/merkle-root/${encodeURIComponent(documentId)}`, {
+    return this.request<DocumentMerkleRoot>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/attestation/merkle-root/${encodeURIComponent(documentId)}`, {
       method: "POST",
       body: JSON.stringify({ chunks }),
     });
   }
 
   async getChunkInclusionProof(chunkId: string, documentId: string, chunks: Record<string, any>[] = []): Promise<ChunkMerkleProof> {
-    return this.request<ChunkMerkleProof>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/zkp/proof/chunk/${encodeURIComponent(chunkId)}`, {
+    return this.request<ChunkMerkleProof>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/attestation/proof/chunk/${encodeURIComponent(chunkId)}`, {
       method: "POST",
       body: JSON.stringify({ document_id: documentId, chunks }),
     });
   }
 
-  async issueGroundingCertificate(payload: IssueCertificatePayload): Promise<ZkpGroundingCertificate> {
-    return this.request<ZkpGroundingCertificate>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/zkp/attest`, {
+  async issueGroundingCertificate(payload: IssueCertificatePayload): Promise<GroundingCertificate> {
+    return this.request<GroundingCertificate>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/attestation/attest`, {
       method: "POST",
       body: JSON.stringify(payload),
     });
   }
 
   async verifyGroundingCertificate(payload: VerifyCertificatePayload): Promise<GroundingVerificationResult> {
-    return this.request<GroundingVerificationResult>("/v1/zkp/verify", {
+    return this.request<GroundingVerificationResult>("/v1/attestation/verify", {
       method: "POST",
       body: JSON.stringify(payload),
     });
   }
 
-  async listGroundingCertificates(limit = 50): Promise<ZkpGroundingCertificate[]> {
-    return this.request<ZkpGroundingCertificate[]>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/zkp/certificates?limit=${limit}`);
+  async listGroundingCertificates(limit = 50): Promise<GroundingCertificate[]> {
+    return this.request<GroundingCertificate[]>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/attestation/certificates?limit=${limit}`);
   }
 
   // --- Enterprise Identity Federation & RB-VAC (M119, Battery #27) ---
@@ -835,227 +636,6 @@ export class RetrieverClient {
       body: JSON.stringify({ user_id: userId, email, security_groups: securityGroups, candidates }),
     });
   }
-
-  // --- Continuous DPO / ORPO Preference Fine-Tuning (M120) ---
-
-  async getTuningConfig(): Promise<ContinuousTuningConfig> {
-    return this.request<ContinuousTuningConfig>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/tuning/config`);
-  }
-
-  async updateTuningConfig(config: Partial<ContinuousTuningConfig>): Promise<ContinuousTuningConfig> {
-    return this.request<ContinuousTuningConfig>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/tuning/config`, {
-      method: "PUT",
-      body: JSON.stringify({ ...config, tenant_id: this.tenantId }),
-    });
-  }
-
-  async listPreferencePairs(limit = 50, offset = 0): Promise<PreferenceListResponse> {
-    return this.request<PreferenceListResponse>(
-      `/v1/tenants/${encodeURIComponent(this.tenantId)}/tuning/pairs?limit=${limit}&offset=${offset}`
-    );
-  }
-
-  async harvestPreferencePair(pair: {
-    prompt: string;
-    winning_response: string;
-    losing_response: string;
-    source_message_id?: string;
-    feedback_rating?: number;
-    tags?: string[];
-  }): Promise<PreferencePair> {
-    return this.request<PreferencePair>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/tuning/pairs`, {
-      method: "POST",
-      body: JSON.stringify(pair),
-    });
-  }
-
-  async deletePreferencePair(pairId: string): Promise<void> {
-    await this.request(`/v1/tenants/${encodeURIComponent(this.tenantId)}/tuning/pairs/${encodeURIComponent(pairId)}`, {
-      method: "DELETE",
-    });
-  }
-
-  async triggerTuningJob(
-    objective: "dpo" | "orpo" | "kto" = "dpo",
-    hyperparams?: Partial<TuningHyperparameters>
-  ): Promise<TuningJob> {
-    return this.request<TuningJob>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/tuning/jobs`, {
-      method: "POST",
-      body: JSON.stringify({ objective, hyperparameters: hyperparams }),
-    });
-  }
-
-  async listTuningJobs(limit = 20): Promise<TuningJob[]> {
-    return this.request<TuningJob[]>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/tuning/jobs?limit=${limit}`);
-  }
-
-  async getTuningJob(jobId: string): Promise<TuningJob> {
-    return this.request<TuningJob>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/tuning/jobs/${encodeURIComponent(jobId)}`);
-  }
-
-  async promoteTuningJobAdapter(jobId: string): Promise<ContinuousTuningConfig> {
-    return this.request<ContinuousTuningConfig>(
-      `/v1/tenants/${encodeURIComponent(this.tenantId)}/tuning/jobs/${encodeURIComponent(jobId)}/promote`,
-      { method: "POST" }
-    );
-  }
-
-  async rollbackTuningAdapter(targetAdapterId?: string): Promise<ContinuousTuningConfig> {
-    const url = targetAdapterId
-      ? `/v1/tenants/${encodeURIComponent(this.tenantId)}/tuning/rollback?target_adapter_id=${encodeURIComponent(targetAdapterId)}`
-      : `/v1/tenants/${encodeURIComponent(this.tenantId)}/tuning/rollback`;
-    return this.request<ContinuousTuningConfig>(url, { method: "POST" });
-  }
-
-  async simulateTuningMath(req: {
-    prompt: string;
-    beta?: number;
-    lambda_orpo?: number;
-    pi_theta_win_prob?: number;
-    pi_ref_win_prob?: number;
-    pi_theta_lose_prob?: number;
-    pi_ref_lose_prob?: number;
-  }): Promise<TuningMathSimulationResult> {
-    return this.request<TuningMathSimulationResult>("/v1/tuning/math/simulate", {
-      method: "POST",
-      body: JSON.stringify(req),
-    });
-  }
-
-  // --- Continuous Benchmark & Regression Gatekeeper (M122 / Battery #29) ---
-
-  async listBenchmarkSuites(): Promise<BenchmarkSuite[]> {
-    return this.request<BenchmarkSuite[]>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/benchmarks/suites`);
-  }
-
-  async createBenchmarkSuite(payload: {
-    name: string;
-    description?: string;
-    k_cutoff?: number;
-    gate_policy?: Partial<GatePolicy>;
-  }): Promise<BenchmarkSuite> {
-    return this.request<BenchmarkSuite>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/benchmarks/suites`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-  }
-
-  async listBenchmarkRuns(suiteId?: string): Promise<BenchmarkRun[]> {
-    const query = suiteId ? `?suite_id=${encodeURIComponent(suiteId)}` : "";
-    return this.request<BenchmarkRun[]>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/benchmarks/runs${query}`);
-  }
-
-  async getBenchmarkRun(runId: string): Promise<BenchmarkRun> {
-    return this.request<BenchmarkRun>(
-      `/v1/tenants/${encodeURIComponent(this.tenantId)}/benchmarks/runs/${encodeURIComponent(runId)}`
-    );
-  }
-
-  async triggerBenchmarkRun(payload: {
-    suite_id: string;
-    checkpoint_or_commit: string;
-    is_baseline?: boolean;
-    samples?: BenchmarkItemSample[];
-  }): Promise<BenchmarkRun> {
-    return this.request<BenchmarkRun>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/benchmarks/runs`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-  }
-
-  async evaluateRegressionGate(payload: {
-    suite_id: string;
-    candidate_run_id: string;
-    baseline_run_id?: string;
-  }): Promise<GateEvaluationResult> {
-    return this.request<GateEvaluationResult>(
-      `/v1/tenants/${encodeURIComponent(this.tenantId)}/benchmarks/evaluate-gate`,
-      {
-        method: "POST",
-        body: JSON.stringify(payload),
-      }
-    );
-  }
-
-  async simulateBenchmarkMath(
-    request: BenchmarkMathSimulationRequest
-  ): Promise<BenchmarkMathSimulationResponse> {
-    return this.request<BenchmarkMathSimulationResponse>("/v1/benchmarks/math/simulate", {
-      method: "POST",
-      body: JSON.stringify(request),
-    });
-  }
-
-  // ── Hierarchical Memory Augmentation with Graph-of-Thoughts (GoT) Planning (Battery #30 / M123) ──
-
-  async createGoTPlan(payload: GoTPlanRequest): Promise<GoTPlanResponse> {
-    return this.request<GoTPlanResponse>(`/v1/tenants/${encodeURIComponent(this.tenantId)}/got/plans`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-  }
-
-  async getGoTPlan(planId: string): Promise<GoTPlanResponse> {
-    return this.request<GoTPlanResponse>(
-      `/v1/tenants/${encodeURIComponent(this.tenantId)}/got/plans/${encodeURIComponent(planId)}`
-    );
-  }
-
-  async stepGoTPlan(planId: string, payload: GoTStepRequest): Promise<GoTPlanResponse> {
-    return this.request<GoTPlanResponse>(
-      `/v1/tenants/${encodeURIComponent(this.tenantId)}/got/plans/${encodeURIComponent(planId)}/step`,
-      {
-        method: "POST",
-        body: JSON.stringify(payload),
-      }
-    );
-  }
-
-  async executeGoTPlan(planId: string, maxIterations: number = 10): Promise<GoTPlanResponse> {
-    return this.request<GoTPlanResponse>(
-      `/v1/tenants/${encodeURIComponent(this.tenantId)}/got/plans/${encodeURIComponent(planId)}/execute?max_iterations=${maxIterations}`,
-      {
-        method: "POST",
-      }
-    );
-  }
-
-  async aggregateGoTThoughts(planId: string, payload: GoTAggregateRequest): Promise<GoTPlanResponse> {
-    return this.request<GoTPlanResponse>(
-      `/v1/tenants/${encodeURIComponent(this.tenantId)}/got/plans/${encodeURIComponent(planId)}/aggregate`,
-      {
-        method: "POST",
-        body: JSON.stringify(payload),
-      }
-    );
-  }
-
-  async getHierarchicalMemory(): Promise<HierarchicalMemoryView> {
-    return this.request<HierarchicalMemoryView>(
-      `/v1/tenants/${encodeURIComponent(this.tenantId)}/got/memory/hierarchy`
-    );
-  }
-
-  async distillGoTPlan(planId: string, payload?: DistillationRequest): Promise<DistillationResult> {
-    return this.request<DistillationResult>(
-      `/v1/tenants/${encodeURIComponent(this.tenantId)}/got/memory/distill`,
-      {
-        method: "POST",
-        body: JSON.stringify({
-          graph_id: planId,
-          target_layer: payload?.target_layer || payload?.target_tier || "L3_SEMANTIC",
-          ...(payload?.distillation_prompt ? { distillation_prompt: payload.distillation_prompt } : {}),
-        }),
-      }
-    );
-  }
-
-  async simulateGoTMath(payload?: GoTSimulateRequest): Promise<GoTSimulateResponse> {
-    return this.request<GoTSimulateResponse>("/v1/got/simulate", {
-      method: "POST",
-      body: JSON.stringify(payload || {}),
-    });
-  }
 }
 
 // --- Zero-Knowledge Proof (ZKP) Vector Attestation Types (M118) ---
@@ -1090,7 +670,7 @@ export interface DocumentMerkleRoot {
   computed_at: number;
 }
 
-export interface ZkpGroundingCertificate {
+export interface GroundingCertificate {
   certificate_id: string;
   tenant_id: string;
   document_id: string;
@@ -1136,7 +716,7 @@ export interface IssueCertificatePayload {
 }
 
 export interface VerifyCertificatePayload {
-  certificate: ZkpGroundingCertificate;
+  certificate: GroundingCertificate;
   query?: string;
   response?: string;
   expected_document_root?: string;
@@ -1342,263 +922,6 @@ export interface TuningMathSimulationResult {
   orpo_odds_l: number;
   orpo_odds_ratio: number;
   orpo_loss: number;
-}
-
-// --- Benchmark Gatekeeper Types (M122) ---
-
-export type BenchmarkMetricType =
-  | "ndcg_at_k"
-  | "mrr"
-  | "recall_at_k"
-  | "precision_at_k"
-  | "faithfulness"
-  | "answer_relevancy"
-  | "latency_p50"
-  | "latency_p95"
-  | "latency_p99"
-  | "cost_per_1k";
-
-export type BenchmarkGateVerdict = "passed_clean" | "warning_degraded" | "rejected_regression";
-export type BenchmarkRunStatus = "pending" | "running" | "completed" | "failed";
-
-export interface BenchmarkItemSample {
-  query_id: string;
-  query_text: string;
-  ground_truth_chunks: string[];
-  retrieved_chunks: string[];
-  ground_truth_answer?: string;
-  generated_answer?: string;
-  latency_ms: number;
-  tokens_used: number;
-  ndcg_at_k: number;
-  mrr: number;
-  faithfulness: number;
-  answer_relevancy: number;
-}
-
-export interface BenchmarkMetricsSummary {
-  sample_count: number;
-  mean_ndcg_at_k: number;
-  mean_mrr: number;
-  mean_recall_at_k: number;
-  mean_precision_at_k: number;
-  mean_faithfulness: number;
-  mean_answer_relevancy: number;
-  latency_p50_ms: number;
-  latency_p95_ms: number;
-  latency_p99_ms: number;
-  mean_tokens_per_query: number;
-}
-
-export interface WelchTTestResult {
-  metric_name: string;
-  t_statistic: number;
-  degrees_of_freedom: number;
-  p_value: number;
-  is_statistically_significant: boolean;
-}
-
-export interface MetricRegressionDiff {
-  metric: BenchmarkMetricType;
-  baseline_value: number;
-  candidate_value: number;
-  delta_absolute: number;
-  delta_percentage: number;
-  ttest_result?: WelchTTestResult;
-  is_regression: boolean;
-  severity: "NONE" | "WARNING" | "CRITICAL";
-}
-
-export interface GatePolicy {
-  max_latency_p95_increase_pct: number;
-  max_ndcg_drop_abs: number;
-  max_faithfulness_drop_abs: number;
-  significance_alpha: number;
-  min_sample_size: number;
-  auto_rollback_on_regression: boolean;
-}
-
-export interface BenchmarkSuite {
-  suite_id: string;
-  tenant_id: string;
-  name: string;
-  description: string;
-  k_cutoff: number;
-  sample_queries_count: number;
-  gate_policy: GatePolicy;
-  created_at: string;
-}
-
-export interface BenchmarkRun {
-  run_id: string;
-  tenant_id: string;
-  suite_id: string;
-  checkpoint_or_commit: string;
-  is_baseline: boolean;
-  status: BenchmarkRunStatus;
-  summary: BenchmarkMetricsSummary;
-  samples: BenchmarkItemSample[];
-  created_at: string;
-}
-
-export interface GateEvaluationResult {
-  evaluation_id: string;
-  tenant_id: string;
-  suite_id: string;
-  baseline_run_id: string;
-  candidate_run_id: string;
-  verdict: BenchmarkGateVerdict;
-  confidence_score: number;
-  metric_diffs: MetricRegressionDiff[];
-  rejection_reasons: string[];
-  rollback_triggered: boolean;
-  evaluated_at: string;
-}
-
-export interface BenchmarkMathSimulationRequest {
-  metric_type?: BenchmarkMetricType;
-  baseline_mean: number;
-  baseline_std: number;
-  baseline_n?: number;
-  candidate_mean: number;
-  candidate_std: number;
-  candidate_n?: number;
-  alpha?: number;
-  tolerance_threshold_pct?: number;
-}
-
-export interface BenchmarkMathSimulationResponse {
-  metric_type: BenchmarkMetricType;
-  t_statistic: number;
-  degrees_of_freedom: number;
-  p_value: number;
-  delta_absolute: number;
-  delta_percentage: number;
-  is_statistically_significant: boolean;
-  verdict: BenchmarkGateVerdict;
-  explanation: string;
-}
-
-// ── Hierarchical Memory Augmentation with Graph-of-Thoughts (GoT) Types (Battery #30 / M123) ──
-
-export type GoTThoughtType = "ORIGIN" | "GENERATION" | "REFINEMENT" | "AGGREGATION" | "PRUNED";
-export type GoTThoughtStatus = "PENDING" | "EVALUATING" | "EXPLORING" | "PRUNED" | "CONVERGED";
-export type MemoryTier = "L1_SCRATCHPAD" | "L2_EPISODIC" | "L3_SEMANTIC";
-
-export interface GoTThoughtNode {
-  node_id: string;
-  plan_id: string;
-  parent_ids: string[];
-  thought_type: GoTThoughtType;
-  status: GoTThoughtStatus;
-  content: string;
-  score: number;
-  depth: number;
-  memory_tier: MemoryTier;
-  retention_strength: number;
-  metadata: Record<string, any>;
-  created_at: string;
-}
-
-export interface GoTEdge {
-  source_id: string;
-  target_id: string;
-  edge_type: string;
-  weight: number;
-}
-
-export interface GoTGraph {
-  plan_id: string;
-  tenant_id: string;
-  query: string;
-  nodes: Record<string, GoTThoughtNode>;
-  edges: GoTEdge[];
-  root_node_id: string;
-  converged_node_id?: string | null;
-  optimal_path: string[];
-  iterations_count: number;
-  is_converged: boolean;
-  created_at: string;
-}
-
-export interface GoTPlanRequest {
-  query: string;
-  context?: Record<string, any>;
-  branch_factor?: number;
-  max_depth?: number;
-  prune_threshold?: number;
-  convergence_threshold?: number;
-}
-
-export interface GoTPlanResponse {
-  plan_id: string;
-  graph: GoTGraph;
-  message: string;
-}
-
-export interface GoTStepRequest {
-  action: "generate" | "aggregate" | "refine" | "prune" | "converge";
-  node_id?: string;
-  parent_ids?: string[];
-  feedback?: string;
-}
-
-export interface GoTAggregateRequest {
-  parent_node_ids: string[];
-  prompt?: string;
-}
-
-export interface HierarchicalMemoryNode {
-  node_id: string;
-  tier: MemoryTier;
-  content: string;
-  importance: number;
-  retention_strength: number;
-  activation_energy: number;
-  last_accessed: string;
-  associations: string[];
-  metadata: Record<string, any>;
-}
-
-export interface HierarchicalMemoryView {
-  tenant_id: string;
-  l1_scratchpad: HierarchicalMemoryNode[];
-  l2_episodic: HierarchicalMemoryNode[];
-  l3_semantic: HierarchicalMemoryNode[];
-  total_nodes: number;
-}
-
-export interface DistillationRequest {
-  target_layer?: MemoryTier;
-  target_tier?: MemoryTier;
-  distillation_prompt?: string;
-}
-
-export interface DistillationResult {
-  distillation_id: string;
-  plan_id: string;
-  target_tier: MemoryTier;
-  distilled_content: string;
-  nodes_consolidated: number;
-  retention_assigned: number;
-  created_at: string;
-}
-
-export interface GoTSimulateRequest {
-  thoughts_generated?: number;
-  aggregation_in_degree?: number;
-  depth?: number;
-  ebbinghaus_elapsed_hours?: number;
-  retention_factor_s?: number;
-}
-
-export interface GoTSimulateResponse {
-  theoretical_paths: number;
-  pruned_branches: number;
-  effective_search_space: number;
-  ebbinghaus_decay_retention: number;
-  graph_contraction_ratio: number;
-  synthesis_notes: string[];
 }
 
 

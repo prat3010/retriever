@@ -28,6 +28,7 @@ from src.domain.abstractions.memory import (
     MemoryStats,
     MemoryType,
 )
+from src.domain.abstractions.retrieval import EmbeddingProvider
 
 logger = logging.getLogger(__name__)
 
@@ -37,18 +38,13 @@ def _tokenize(text: str) -> list[str]:
     return re.findall(r"\b[a-zA-Z0-9_-]+\b", text.lower())
 
 
-def _build_term_vector(tokens: list[str], dim: int = 128) -> list[float]:
-    """Build a deterministic normalized term frequency projection vector."""
-    if not tokens:
-        return [0.0] * dim
-    vec = [0.0] * dim
-    for t in tokens:
-        idx = hash(t) % dim
-        vec[idx] += 1.0
-    norm = math.sqrt(sum(x * x for x in vec))
-    if norm > 0:
-        vec = [x / norm for x in vec]
-    return vec
+def _token_jaccard_similarity(text_a: str, text_b: str) -> float:
+    """Compute deterministic token-cosine overlap in [0.0, 1.0]."""
+    toks_a = set(_tokenize(text_a))
+    toks_b = set(_tokenize(text_b))
+    if not toks_a or not toks_b:
+        return 0.0
+    return len(toks_a & toks_b) / math.sqrt(len(toks_a) * len(toks_b))
 
 
 def _cosine_similarity(vec1: list[float], vec2: list[float]) -> float:
@@ -68,34 +64,34 @@ class CognitiveMemoryEngine(CognitiveMemoryProtocol):
 
     def __init__(
         self,
-        vector_dim: int = 128,
+        vector_dim: int = 768,
         repository: CognitiveMemoryRepositoryProtocol | None = None,
+        embedder: EmbeddingProvider | None = None,
     ) -> None:
         self._vector_dim = vector_dim
         self._repo = repository
-        # Tenant-isolated storage: {tenant_id: {node_id: EpisodicMemoryNode}}
+        self._embedder = embedder
+        # In-memory store used ONLY when repository is None (offline unit tests)
         self._stores: dict[str, dict[str, EpisodicMemoryNode]] = {}
+
+    async def _get_nodes_map(
+        self, tenant_id: str
+    ) -> dict[str, EpisodicMemoryNode]:
+        if self._repo is not None:
+            try:
+                persisted = await self._repo.get_nodes(tenant_id)
+                return {n.id: n for n in persisted}
+            except Exception as ex:
+                logger.warning("Failed to fetch tenant memory store from repo: %s", ex)
+                return {}
+        if tenant_id not in self._stores:
+            self._stores[tenant_id] = {}
+        return self._stores[tenant_id]
 
     async def _ensure_tenant_store(
         self, tenant_id: str
     ) -> dict[str, EpisodicMemoryNode]:
-        if tenant_id not in self._stores:
-            self._stores[tenant_id] = {}
-            if self._repo:
-                try:
-                    persisted = await self._repo.get_nodes(tenant_id)
-                    for node in persisted:
-                        if not node.embedding:
-                            tokens = _tokenize(
-                                f"{node.query} {node.distilled_insight} {' '.join(node.tool_chain)}"
-                            )
-                            node.embedding = _build_term_vector(
-                                tokens, self._vector_dim
-                            )
-                        self._stores[tenant_id][node.id] = node
-                except Exception as ex:
-                    logger.warning("Failed to hydrate tenant memory store: %s", ex)
-        return self._stores[tenant_id]
+        return await self._get_nodes_map(tenant_id)
 
     def _get_tenant_store(self, tenant_id: str) -> dict[str, EpisodicMemoryNode]:
         if tenant_id not in self._stores:
@@ -167,11 +163,15 @@ class CognitiveMemoryEngine(CognitiveMemoryProtocol):
                 0.75 if (len(request.turns) >= 2 or len(tool_chain) >= 2) else 0.60
             )
 
-        # Build term vector embedding for query + distilled insight
-        tokens = _tokenize(
-            f"{request.query} {distilled_insight} {' '.join(tool_chain)}"
-        )
-        embedding = _build_term_vector(tokens, self._vector_dim)
+        # Compute 768-dim semantic embedding when embedder is injected; otherwise None (token-Jaccard fallback)
+        embedding: list[float] | None = None
+        if self._embedder is not None:
+            try:
+                embedding_text = f"{request.query} {distilled_insight} {' '.join(tool_chain)}"
+                embedding = await self._embedder.embed_text(embedding_text)
+            except Exception as ex:
+                logger.warning("Cognitive memory embedding failed: %s", ex)
+                embedding = None
 
         node_id = f"mem_{uuid4().hex[:12]}"
         node = EpisodicMemoryNode(
@@ -219,16 +219,22 @@ class CognitiveMemoryEngine(CognitiveMemoryProtocol):
             )
 
         now = time.time()
-        query_tokens = _tokenize(query)
-        query_vec = _build_term_vector(query_tokens, self._vector_dim)
+        query_vec: list[float] | None = None
+        if self._embedder is not None:
+            try:
+                query_vec = await self._embedder.embed_text(query)
+            except Exception as ex:
+                logger.warning("Cognitive memory query embedding failed: %s", ex)
+                query_vec = None
 
         scored_results: list[tuple[float, MemorySearchResult]] = []
 
         for node in store.values():
-            if not node.embedding:
-                continue
-
-            sim = _cosine_similarity(query_vec, node.embedding)
+            if query_vec is not None and node.embedding is not None:
+                sim = _cosine_similarity(query_vec, node.embedding)
+            else:
+                node_text = f"{node.query} {node.distilled_insight} {' '.join(node.tool_chain)}"
+                sim = _token_jaccard_similarity(query, node_text)
             retention = self._compute_retention(node, now)
             # Composite score weighting similarity higher while acknowledging memory decay
             composite_score = 0.75 * sim + 0.25 * retention

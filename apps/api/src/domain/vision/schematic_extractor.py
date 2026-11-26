@@ -139,11 +139,11 @@ class DomainSchematicExtractor(BaseSchematicExtractor):
 
         if is_svg or file_content.strip().startswith(b"<svg"):
             return self.parse_svg_schematic(
-                file_content.decode("utf-8", errors="ignore"), diagram_id, filename
+                file_content.decode("utf-8"), diagram_id, filename
             )
 
-        # Non-SVG files (PNG/JPG layout metadata or plain structured blueprint description)
-        text_content = file_content.decode("utf-8", errors="ignore")
+        # Text/JSON/Mermaid structured blueprint descriptions (strict UTF-8; never ignore binary bytes)
+        text_content = file_content.decode("utf-8")
         return self.parse_text_layout_schematic(text_content, diagram_id, filename)
 
     def parse_svg_schematic(

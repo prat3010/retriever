@@ -363,7 +363,7 @@ sequenceDiagram
 The client application accesses the RAG pipeline using this minimal configuration:
 
 ```typescript
-import { RetrieverClient } from "@prat3010/retriever-client-js";
+import { RetrieverClient } from "@prat3010/retriever-client";
 
 // Initialize client
 const client = new RetrieverClient({
@@ -404,7 +404,7 @@ During our audit, we identified several high-impact areas that could make onboar
   to output the JSON configuration package directly.
 
 ### 2. Custom Client Frontend Template Generator
-* **Goal:** Provide a boilerplate React/Next.js repository under `apps/client-boilerplate` that is pre-configured with tailwind styling, next-themes, the `@prat3010/retriever-client-js` SDK, and a responsive chat window.
+* **Goal:** Provide a boilerplate React/Next.js repository under `apps/client-boilerplate` that is pre-configured with tailwind styling, next-themes, the `@prat3010/retriever-client` SDK, and a responsive chat window.
 * **Why:** Dramatically reduces client time-to-market. Frontend developers can clone the boilerplate, modify environment variables (`NEXT_PUBLIC_TENANT_ID`, `NEXT_PUBLIC_API_KEY`), customize CSS variables, and deploy immediately.
 
 ### 3. Dynamic Vector Dimension Adaptor

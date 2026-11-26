@@ -17,6 +17,7 @@ from src.domain.abstractions.serverless_gpu import (
     LoraAdapterMetadata,
     ServerlessCostComparison,
     ServerlessDeploymentStatus,
+    ServerlessEndpointUnconfiguredError,
     ServerlessGpuTier,
     WarmBootMetrics,
 )
@@ -81,7 +82,13 @@ async def get_serverless_deployment_status() -> ServerlessDeploymentStatus:
 async def probe_serverless_cold_start() -> WarmBootMetrics:
     """Execute reachability probe to measure handshake, TTFT, and cold-start latency."""
     client = container.serverless_gpu_client
-    return await client.probe_cold_start()
+    try:
+        return await client.probe_cold_start()
+    except ServerlessEndpointUnconfiguredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
 
 
 @admin_router.get("/cost-savings", response_model=ServerlessCostComparison)

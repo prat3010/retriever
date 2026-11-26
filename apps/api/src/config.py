@@ -167,6 +167,10 @@ class Settings(BaseSettings):
                     "OIDC_AUDIENCE must be set to your Google OAuth client ID in production "
                     "so ID tokens are scoped to your app."
                 )
+            if not self.ATTESTATION_AUTHORITY_SEED.strip():
+                raise ValueError(
+                    "ATTESTATION_AUTHORITY_SEED must be set to a non-empty secret in production."
+                )
             if not self.RATE_LIMIT_ENABLED:
                 logger.warning(
                     "RATE_LIMIT_ENABLED is False in production. Set RATE_LIMIT_ENABLED=true "
@@ -211,6 +215,7 @@ class Settings(BaseSettings):
     # Session JWT signing secret. Development-only default; production requires a
     # secure random value (enforced by validate_production_secrets).
     SECRET_KEY: str = "dev-retriever-jwt-secret-change-me"
+    ATTESTATION_AUTHORITY_SEED: str = ""
 
     # Cognitive Provider Keys
     COHERE_API_KEY: str = ""
@@ -226,6 +231,7 @@ class Settings(BaseSettings):
     DEFAULT_OCR_PROVIDER: str = "rapidocr"
     TEI_RERANK_URL: str | None = None
     SPARSE_SEARCH_PROVIDER: str = "bm25"
+    ENABLE_NEURAL_COLBERT: bool = False
 
     # Serverless GPU & Custom vLLM / LoRA Serving (Milestone 96)
     MODAL_ENABLED: bool = False
@@ -244,6 +250,7 @@ class Settings(BaseSettings):
     ENABLE_SYSTEM_ONE_INTENT: bool = True
     ENABLE_SYSTEM_ONE_CRAG: bool = True
     JEV_TIMEOUT_MS: int = 400
+    SAFETY_GUARD_FAIL_CLOSED: bool = False
 
     # CORS
     CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"

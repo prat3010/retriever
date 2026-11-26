@@ -24,12 +24,11 @@ from src.adapters.cache.config_cache import RedisTenantConfigCache
 from src.adapters.cognitive.anthropic_adapter import AnthropicLLMAdapter
 from src.adapters.cognitive.brave_adapter import BraveSearchAdapter
 from src.adapters.cognitive.context_compressor_adapter import (
-    IntelligentContextCompressor,
+    HeuristicContextCompressor,
 )
 from src.adapters.cognitive.corrective_retrieval_adapter import (
     LLMCorrectiveRetrievalAdapter,
 )
-from src.adapters.cognitive.dspy_compiler_adapter import DSPyCompilerAdapter
 from src.adapters.cognitive.gateway_router import GatewayRouterAdapter
 from src.adapters.cognitive.hf_embedding_adapter import HFEmbeddingAdapter
 from src.adapters.cognitive.jev_client import JevClient
@@ -38,7 +37,10 @@ from src.adapters.cognitive.jev_decision_adapters import (
     JevQueryIntentAdapter,
 )
 from src.adapters.cognitive.langgraph_orchestrator import LangGraphOrchestrator
-from src.adapters.cognitive.local_reranker_adapter import LocalRerankerAdapter
+from src.adapters.cognitive.local_reranker_adapter import (
+    LocalRerankerAdapter,
+    vectorized_maxsim,
+)
 from src.adapters.cognitive.modal_client import ServerlessGpuClientAdapter
 from src.adapters.cognitive.ollama_embedding_adapter import OllamaEmbeddingAdapter
 from src.adapters.cognitive.openai_adapter import OpenAILLMAdapter
@@ -55,9 +57,6 @@ from src.adapters.database.agent_checkpoint_repository import (
 )
 from src.adapters.database.audit_repository import SqlAuditLogRepository
 from src.adapters.database.budget_repository import SqlBudgetRepository
-from src.adapters.database.compiled_prompt_repository import (
-    SqlCompiledPromptRepository,
-)
 from src.adapters.database.config_repository import SqlConfigRegistry
 from src.adapters.database.document_repository import SqlDocumentRepository
 from src.adapters.database.evaluation_repository import (
@@ -67,6 +66,7 @@ from src.adapters.database.evaluation_repository import (
 )
 from src.adapters.database.feedback_repository import SqlFeedbackRepository
 from src.adapters.database.graph_repository import PgGraphRepository
+from src.adapters.database.guardrail_repository import SqlGuardrailRepository
 from src.adapters.database.identity_repository import SqlIdentityProvider
 from src.adapters.database.inference_repository import (
     SqlChatSessionRepository,
@@ -78,20 +78,14 @@ from src.adapters.database.semantic_cache import PgSemanticCacheAdapter
 from src.adapters.database.tenant_lora_repository import SqlTenantLoraRepository
 from src.adapters.database.tenant_repository import SqlTenantRegistry
 from src.adapters.database.user_repository import SqlUserRepository
-from src.adapters.database.workflow_repository import SqlWorkflowRepository
 from src.adapters.edge_sync.edge_mutation_reconciler import EdgeMutationReconciler
 from src.adapters.edge_sync.edge_sync_adapter import EdgeSyncAdapter
 from src.adapters.edge_sync.sqlite_edge_engine import SqliteEdgeEngine
 from src.adapters.graph.neo4j_repository import Neo4jGraphRepository
 from src.adapters.guardrails.llm_safety_guard import apply_llm_safety_guard
-from src.adapters.guardrails.nemo_guardrails_adapter import NeMoGuardrailsAdapter
+from src.adapters.guardrails.rule_guardrails_adapter import RuleGuardrailsAdapter
 from src.adapters.ingestion.sync_ingestion_service import (
     ingest_file_sync,  # noqa: F401 — re-exported for routers
-)
-from src.adapters.ml.scikit_effort_regressor import ScikitEffortRegressor
-from src.adapters.ml.scikit_persona_classifier import (
-    ScikitLeadPropensityScorer,
-    ScikitPersonaClusterer,
 )
 from src.adapters.notification.logging_adapter import LoggingNotificationAdapter
 from src.adapters.sandbox.python_sandbox_adapter import (
@@ -102,9 +96,7 @@ from src.adapters.storage.local_storage import LocalStorage
 from src.adapters.storage.s3_storage import S3Storage
 from src.adapters.telemetry.setup import get_metrics
 from src.adapters.vector.keyword_repository import PgKeywordSearchAdapter
-from src.adapters.vector.splade_sparse_adapter import SpladeSparseSearchAdapter
 from src.adapters.vector.vector_repository import PgVectorSearchAdapter
-from src.adapters.workflow.durable_workflow_adapter import DurableWorkflowAdapter
 from src.config import InfraCapabilities, settings
 from src.domain.abstractions.batteries import (
     BatteryStatus,
@@ -114,14 +106,12 @@ from src.domain.agentic.execution_engine import AgenticExecutionEngine
 from src.domain.agentic.tool_registry import ToolRegistry
 from src.domain.backup.backup_service import BackupService
 from src.domain.batteries.battery_service import BatteryService
-from src.domain.clustering.persona_service import PersonaIntelligenceService
 from src.domain.config.config_service import ConfigurationService
 from src.domain.consensus.reflection_loop import MultiAgentConsensusEngine
 from src.domain.edge_sync.delta_calculator import EdgeDeltaCalculator
 from src.domain.edge_sync.fusion_ranker import EdgeFusionRanker
-from src.domain.estimation.effort_estimation_service import EffortEstimationService
 from src.domain.evaluation.evaluator import EvalRunService
-from src.domain.guardrails.nemo_guardrail_service import NeMoGuardrailService
+from src.domain.guardrails.guardrail_policy_service import GuardrailPolicyService
 from src.domain.inference.citation_validator import CitationValidator
 from src.domain.inference.orchestrator import InferenceOrchestrator
 from src.domain.inference.prompt_builder import PromptBuilder
@@ -130,7 +120,6 @@ from src.domain.quota.quota_service import QuotaService
 from src.domain.retrieval.corrective_retrieval_service import CorrectiveRetrievalService
 from src.domain.retrieval.search_service import HybridSearchService
 from src.domain.rlm.engine import RlmExecutionEngine
-from src.domain.workflow.durable_engine import DurableWorkflowEngine
 
 
 class Container:
@@ -252,11 +241,7 @@ class Container:
         else:
             reranker_instance = LocalRerankerAdapter()
 
-        keyword_search_instance = (
-            SpladeSparseSearchAdapter()
-            if getattr(settings, "SPARSE_SEARCH_PROVIDER", "bm25") == "splade"
-            else PgKeywordSearchAdapter()
-        )
+        keyword_search_instance = PgKeywordSearchAdapter()
 
         def web_search_factory(name: str, key: str) -> Any:
             if name == "brave":
@@ -280,6 +265,14 @@ class Container:
         else:
             intent_classifier = llm_intent_classifier
 
+        from src.domain.retrieval.colbert_onnx_engine import NeuralColbertEngine
+
+        colbert_engine = NeuralColbertEngine(
+            prefer_neural=settings.ENABLE_NEURAL_COLBERT,
+            require_neural=settings.ENABLE_NEURAL_COLBERT,
+            maxsim_fn=vectorized_maxsim,
+        )
+
         self._cache["search_service"] = HybridSearchService(
             vector_search=PgVectorSearchAdapter(),
             keyword_search=keyword_search_instance,
@@ -297,20 +290,18 @@ class Container:
             query_intent_classifier=intent_classifier,
             web_search_factory=web_search_factory,
             graph_repository=self._cache["graph_repository"],
+            colbert_engine=colbert_engine,
+            lora_repository=tenant_lora_repository,
         )
 
         # --- Inference ---
         session_repo = SqlChatSessionRepository()
         template_registry = SqlPromptTemplateRegistry()
-        compiled_prompt_repo = SqlCompiledPromptRepository()
-        dspy_compiler = DSPyCompilerAdapter(llm_provider=llm)
         log_writer = SqlInferenceLogWriter()
         budget_repo = SqlBudgetRepository()
 
         self._cache["session_repo"] = session_repo
         self._cache["template_registry"] = template_registry
-        self._cache["compiled_prompt_repo"] = compiled_prompt_repo
-        self._cache["dspy_compiler"] = dspy_compiler
         self._cache["log_writer"] = log_writer
         self._cache["budget_repo"] = budget_repo
         self._cache["feedback_repo"] = SqlFeedbackRepository()
@@ -319,7 +310,6 @@ class Container:
             llm_provider=llm,
             prompt_builder=PromptBuilder(
                 template_registry=template_registry,
-                compiled_prompt_repo=compiled_prompt_repo,
             ),
             citation_validator=CitationValidator(),
             session_repo=session_repo,
@@ -410,7 +400,7 @@ class Container:
         )
 
         # --- Security & Compression ---
-        self._cache["context_compressor"] = IntelligentContextCompressor()
+        self._cache["context_compressor"] = HeuristicContextCompressor()
         self._cache["field_encryptor"] = Aes256FieldEncryptor(
             master_key=settings.KEY_ENCRYPTION_KEY
         )
@@ -517,21 +507,6 @@ class Container:
             inference_repo=log_writer,
         )
 
-        effort_regressor = ScikitEffortRegressor()
-        self._cache["effort_regressor"] = effort_regressor
-        self._cache["effort_estimation_service"] = EffortEstimationService(
-            effort_regressor
-        )
-
-        persona_clusterer = ScikitPersonaClusterer()
-        lead_scorer = ScikitLeadPropensityScorer()
-        self._cache["persona_clusterer"] = persona_clusterer
-        self._cache["lead_scorer"] = lead_scorer
-        self._cache["persona_intelligence_service"] = PersonaIntelligenceService(
-            persona_classifier=persona_clusterer,
-            lead_scorer=lead_scorer,
-        )
-
         def _resolve_battery_statuses() -> dict[str, BatteryStatus]:
             statuses: dict[str, BatteryStatus] = {}
             infra_cap = InfraCapabilities.detect()
@@ -608,22 +583,14 @@ class Container:
         self._cache["read_replica_adapter"] = replica_adapter
         self._cache["slack_service"] = SlackService()
 
-        nemo_adapter = NeMoGuardrailsAdapter()
-        self._cache["nemo_guardrails_adapter"] = nemo_adapter
-        self._cache["nemo_guardrail_service"] = NeMoGuardrailService(
-            adapter=nemo_adapter
+        rule_guardrails_adapter = RuleGuardrailsAdapter()
+        guardrail_repo = SqlGuardrailRepository()
+        self._cache["rule_guardrails_adapter"] = rule_guardrails_adapter
+        self._cache["guardrail_repository"] = guardrail_repo
+        self._cache["guardrail_policy_service"] = GuardrailPolicyService(
+            adapter=rule_guardrails_adapter,
+            repository=guardrail_repo,
         )
-
-        # --- Milestone 95: Durable Asynchronous Execution & Background AI Workflow Engine ---
-        wf_repo = SqlWorkflowRepository()
-        dur_engine = DurableWorkflowEngine()
-        dur_adapter = DurableWorkflowAdapter(
-            repository=wf_repo,
-            engine=dur_engine,
-        )
-        self._cache["workflow_repository"] = wf_repo
-        self._cache["durable_engine"] = dur_engine
-        self._cache["durable_workflow_adapter"] = dur_adapter
 
         # --- Milestone 98: Sovereign Edge SQLite / Turso Vector Synchronization & Offline-First Edge Agent ---
         edge_delta_calc = EdgeDeltaCalculator()
@@ -640,46 +607,22 @@ class Container:
         self._cache["edge_sync_adapter"] = edge_sync
         self._cache["edge_mutation_reconciler"] = edge_reconciler
 
-        # --- Milestone 100: Sovereign Edge Voice & Local Whisper / WebRTC Speech Synthesis ---
-        from src.adapters.voice.speech_synthesis_adapter import SpeechSynthesisAdapter
-        from src.adapters.voice.webrtc_signaling_adapter import WebRtcSignalingAdapter
-        from src.adapters.voice.whisper_transcription_adapter import (
-            WhisperTranscriptionAdapter,
-        )
-        from src.domain.voice.voice_orchestrator import VoiceOrchestrator
-
-        whisper_adapter = WhisperTranscriptionAdapter()
-        speech_synth_adapter = SpeechSynthesisAdapter()
-        webrtc_signal_adapter = WebRtcSignalingAdapter()
-        voice_orch = VoiceOrchestrator(
-            transcription_adapter=whisper_adapter,
-            synthesis_adapter=speech_synth_adapter,
-            signaling_adapter=webrtc_signal_adapter,
-        )
-
-        from src.domain.voice.voice_stream_service import VoiceStreamService
-
-        voice_stream_svc = VoiceStreamService(
-            transcription_adapter=whisper_adapter,
-            synthesis_adapter=speech_synth_adapter,
-            signaling_adapter=webrtc_signal_adapter,
-        )
-
-        self._cache["whisper_transcription_adapter"] = whisper_adapter
-        self._cache["speech_synthesis_adapter"] = speech_synth_adapter
-        self._cache["webrtc_signaling_adapter"] = webrtc_signal_adapter
-        self._cache["voice_orchestrator"] = voice_orch
-        self._cache["voice_stream_service"] = voice_stream_svc
-
         # --- Milestone 103: Universal Model Context Protocol (MCP) Server ---
         from src.adapters.mcp.battery_mcp_adapter import BatteryMcpAdapter
 
         self._cache["battery_mcp_adapter"] = BatteryMcpAdapter(self)
 
         # --- Milestone 108: Cognitive Agent Memory Consolidation & Experience Distillation ---
+        from src.adapters.database.cognitive_memory_repository import (
+            PgCognitiveMemoryRepository,
+        )
         from src.domain.memory.engine import CognitiveMemoryEngine
 
-        cognitive_memory = CognitiveMemoryEngine()
+        cognitive_memory = CognitiveMemoryEngine(
+            vector_dim=768,
+            repository=PgCognitiveMemoryRepository(),
+            embedder=embedder,
+        )
         self._cache["cognitive_memory"] = cognitive_memory
 
         # --- Milestone 105: Smart Tool Gateway & Multi-Model Economic Orchestrator ---
@@ -698,27 +641,6 @@ class Container:
             memory_engine=cognitive_memory,
         )
 
-        # --- Milestone 109: Multi-Agent Swarm Quorum & Dynamic Debate Consensus Engine ---
-        from src.domain.agentic.swarm.engine import MultiAgentSwarmQuorumEngine
-
-        swarm_quorum_engine = MultiAgentSwarmQuorumEngine(
-            llm_provider=llm,
-            memory_engine=cognitive_memory,
-            tool_registry=self._cache.get("tool_registry"),
-        )
-        self._cache["swarm_quorum_engine"] = swarm_quorum_engine
-
-        # --- Milestone 112: Kubernetes Native Operator & Production Helm Charts ---
-        from src.adapters.operator.cluster_reconciler import (
-            ClusterReconciler,
-            InMemoryKubernetesClient,
-        )
-
-        operator_client = InMemoryKubernetesClient()
-        operator_reconciler = ClusterReconciler(client=operator_client)
-        self._cache["operator_client"] = operator_client
-        self._cache["operator_reconciler"] = operator_reconciler
-
         # --- Milestone 113: Multimodal Vision GraphRAG & Schematic Ingestion ---
         from src.adapters.cognitive.vision_parser_adapter import VisionParserAdapter
         from src.domain.vision.multimodal_graph_service import MultimodalGraphService
@@ -732,13 +654,13 @@ class Container:
         self._cache["schematic_extractor"] = schematic_extractor
         self._cache["multimodal_graph_service"] = multimodal_graph_service
 
-        # --- ZKP Vector Attestation & Verifiable Grounding (M118) ---
-        from src.adapters.security.zkp_attestation_adapter import (
-            ZkpAttestationAdapter,
+        # --- Signed Merkle Vector Attestation & Verifiable Grounding (M118) ---
+        from src.adapters.security.merkle_attestation_adapter import (
+            SignedMerkleAttestationAdapter,
         )
 
-        zkp_attestation_adapter = ZkpAttestationAdapter()
-        self._cache["zkp_attestation_adapter"] = zkp_attestation_adapter
+        merkle_attestation_adapter = SignedMerkleAttestationAdapter()
+        self._cache["merkle_attestation_adapter"] = merkle_attestation_adapter
 
         # --- Enterprise Identity Federation & RB-VAC (M119) ---
         from src.adapters.security.identity_federation_adapter import (
@@ -747,28 +669,6 @@ class Container:
 
         identity_federation_adapter = IdentityFederationAdapter()
         self._cache["identity_federation_adapter"] = identity_federation_adapter
-
-        # --- Continuous Preference Tuning & DPO / ORPO (M120) ---
-        from src.adapters.tuning.continuous_tuning_adapter import (
-            ContinuousTuningAdapter,
-        )
-
-        continuous_tuning_adapter = ContinuousTuningAdapter()
-        self._cache["continuous_tuning_adapter"] = continuous_tuning_adapter
-
-        # --- Autonomous Continuous Benchmark & Regression Gatekeeper (M122) ---
-        from src.adapters.eval.benchmark_gatekeeper_adapter import (
-            BenchmarkGatekeeperAdapter,
-        )
-
-        benchmark_gatekeeper_adapter = BenchmarkGatekeeperAdapter()
-        self._cache["benchmark_gatekeeper_adapter"] = benchmark_gatekeeper_adapter
-
-        # --- Hierarchical Memory Augmentation with Graph-of-Thoughts (GoT) Planning (M123) ---
-        from src.adapters.cognitive.got_planner_adapter import GoTPlannerAdapter
-
-        got_planner_adapter = GoTPlannerAdapter()
-        self._cache["got_planner_adapter"] = got_planner_adapter
 
     def reset(self) -> None:
         self._cache.clear()
@@ -837,23 +737,16 @@ anomaly_detector = container.anomaly_detector
 anomaly_repository = container.anomaly_repository
 alert_service = container.alert_service
 anomaly_sentinel_service = container.anomaly_sentinel_service
-effort_estimation_service = container.effort_estimation_service
-persona_intelligence_service = container.persona_intelligence_service
 battery_service = container.battery_service
 backup_service = container.backup_service
 compliance_certificate_service = container.compliance_certificate_service
 edge_router_service = container.edge_router_service
 read_replica_adapter = container.read_replica_adapter
 slack_service = container.slack_service
-compiled_prompt_repo = container.compiled_prompt_repo
-dspy_compiler = container.dspy_compiler
 gateway_router = container.gateway_router
 budget_repo = container.budget_repo
-nemo_guardrails_adapter = container.nemo_guardrails_adapter
-nemo_guardrail_service = container.nemo_guardrail_service
-workflow_repository = container.workflow_repository
-durable_engine = container.durable_engine
-durable_workflow_adapter = container.durable_workflow_adapter
+rule_guardrails_adapter = container.rule_guardrails_adapter
+guardrail_policy_service = container.guardrail_policy_service
 serverless_gpu_client = container.serverless_gpu_client
 tenant_lora_repository = container.tenant_lora_repository
 edge_delta_calculator = container.edge_delta_calculator
@@ -861,22 +754,11 @@ edge_fusion_ranker = container.edge_fusion_ranker
 sqlite_edge_engine = container.sqlite_edge_engine
 edge_sync_adapter = container.edge_sync_adapter
 edge_mutation_reconciler = container.edge_mutation_reconciler
-whisper_transcription_adapter = container.whisper_transcription_adapter
-speech_synthesis_adapter = container.speech_synthesis_adapter
-webrtc_signaling_adapter = container.webrtc_signaling_adapter
-voice_orchestrator = container.voice_orchestrator
 battery_mcp_adapter = container.battery_mcp_adapter
 react_engine = container.react_engine
 smart_tool_router = container.smart_tool_router
 cognitive_memory = container.cognitive_memory
-swarm_quorum_engine = container.swarm_quorum_engine
-operator_client = container.operator_client
-operator_reconciler = container.operator_reconciler
 schematic_extractor = container.schematic_extractor
 multimodal_graph_service = container.multimodal_graph_service
-voice_stream_service = container.voice_stream_service
-zkp_attestation_adapter = container.zkp_attestation_adapter
+merkle_attestation_adapter = container.merkle_attestation_adapter
 identity_federation_adapter = container.identity_federation_adapter
-continuous_tuning_adapter = container.continuous_tuning_adapter
-benchmark_gatekeeper_adapter = container.benchmark_gatekeeper_adapter
-got_planner_adapter = container.got_planner_adapter

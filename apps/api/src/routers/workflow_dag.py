@@ -38,47 +38,44 @@ logger = logging.getLogger("api")
 router = APIRouter(
     prefix="/v1/tenants/{tenantId}/workflows/dag",
     tags=["Visual DAG Workflows"],
+    dependencies=[Depends(verify_tenant_or_admin)],
 )
 
 _compiler = DAGWorkflowCompiler()
 
 
-def _get_executor() -> DAGWorkflowExecutor:
-    """Instantiate executor wiring real hybrid search and LLM inference if available."""
+def _get_executor(tenant_id: str) -> DAGWorkflowExecutor:
+    """Instantiate executor wiring real hybrid search and LLM inference ports."""
 
     async def _retrieval_wrapper(
         tenant_id: str, query: str, limit: int = 5
     ) -> list[dict[str, Any]]:
-        try:
-            from src.domain.abstractions.retrieval import SearchQuery
+        from src.domain.abstractions.retrieval import SearchQuery
 
-            sq = SearchQuery(text=query, limit=limit)
-            res = await container.search_service.search(tenant_id, sq)
-            return [
-                {
-                    "chunk_id": doc.document_id,
-                    "content": doc.content,
-                    "score": round(float(doc.score), 3),
-                    "meta_data": doc.meta_data,
-                }
-                for doc in res.documents
-            ]
-        except Exception as e:
-            logger.warning("Dynamic search execution failed: %s", e)
-            return []
+        sq = SearchQuery(tenant_id=tenant_id, query=query, top_k=limit)
+        res = await container.search_service.search(sq)
+        return [
+            {
+                "chunk_id": r.chunk_id,
+                "content": r.content,
+                "score": round(float(r.score), 3),
+                "meta_data": r.metadata,
+            }
+            for r in res.results
+        ]
 
     async def _llm_wrapper(prompt: str, model: str, system_prompt: str) -> str:
-        try:
-            from src.domain.abstractions.inference import InferenceRequest
+        from src.domain.abstractions.config import TenantConfiguration
 
-            inf_req = InferenceRequest(
-                prompt=prompt, system_prompt=system_prompt, model=model
-            )
-            res = await container.inference_service.infer(inf_req)
-            return res.text
-        except Exception as e:
-            logger.warning("Dynamic LLM execution failed: %s", e)
-            return ""
+        full_query = f"{system_prompt}\n\n{prompt}" if system_prompt else prompt
+        res = await container.inference_orchestrator.generate(
+            tenant_id=tenant_id,
+            session_id=f"dag-{tenant_id}",
+            query=full_query,
+            context_chunks=[],
+            tenant_config=TenantConfiguration(tenant_id=tenant_id),
+        )
+        return getattr(res, "answer", None) or getattr(res, "content", "")
 
     return DAGWorkflowExecutor(
         compiler=_compiler,
@@ -119,7 +116,7 @@ async def execute_workflow_dag(
     body: ExecuteDAGRequest,
 ) -> DAGExecutionResult:
     """Execute a compiled DAG workflow stage-by-stage with step auditing and token cost attribution."""
-    executor = _get_executor()
+    executor = _get_executor(tenantId)
     try:
         return await executor.execute(
             tenant_id=tenantId,
@@ -139,6 +136,12 @@ async def execute_workflow_dag(
     except TenantIsolationViolationError as err:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(err),
+        ) from err
+    except RuntimeError as err:
+        logger.error("DAG provider unavailable for tenant %s: %s", tenantId, err)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(err),
         ) from err
     except Exception as err:

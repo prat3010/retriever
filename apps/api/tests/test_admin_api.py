@@ -354,7 +354,7 @@ def test_admin_list_documents_empty(mock_list, tenant_id) -> None:
     assert response.json() == []
 
 
-@patch("src.routers.admin.celery_app.send_task")
+@patch("src.routers.admin_tenants.celery_app.send_task")
 @patch("src.main.document_repository.create_document", new_callable=AsyncMock)
 @patch("src.main.local_storage.save_file", new_callable=AsyncMock)
 @patch("src.main.document_repository.find_by_hash", new_callable=AsyncMock)
@@ -728,7 +728,7 @@ def test_admin_reindex_codebase_unauthorized() -> None:
     assert response.status_code == 401
 
 
-@patch("src.routers.admin.session_repo.list_sessions", new_callable=AsyncMock)
+@patch("src.routers.admin_tenants.session_repo.list_sessions", new_callable=AsyncMock)
 def test_admin_list_chat_sessions(mock_list, tenant_id: str) -> None:
     """GET /v1/admin/tenants/{id}/chat/sessions returns sessions summary."""
     from src.domain.abstractions.inference import ChatSessionSummary
@@ -754,7 +754,7 @@ def test_admin_list_chat_sessions(mock_list, tenant_id: str) -> None:
     assert data[0]["message_count"] == 4
 
 
-@patch("src.routers.admin.session_repo.get_messages", new_callable=AsyncMock)
+@patch("src.routers.admin_tenants.session_repo.get_messages", new_callable=AsyncMock)
 def test_admin_get_chat_session_messages(mock_msgs, tenant_id: str) -> None:
     """GET /v1/admin/tenants/{id}/chat/sessions/{sessionId}/messages returns message list."""
     from src.domain.abstractions.inference import ChatMessage
@@ -776,7 +776,7 @@ def test_admin_get_chat_session_messages(mock_msgs, tenant_id: str) -> None:
     assert data[1]["created_at"] == "2026-10-24T12:00:05"
 
 
-@patch("src.routers.admin.session_repo.get_messages", new_callable=AsyncMock)
+@patch("src.routers.admin_tenants.session_repo.get_messages", new_callable=AsyncMock)
 def test_admin_get_chat_session_messages_invalid_uuid(mock_msgs, tenant_id: str) -> None:
     """GET /v1/admin/tenants/{id}/chat/sessions/{sessionId}/messages returns 400 on ValueError."""
     mock_msgs.side_effect = ValueError("badly formed hexadecimal UUID string")

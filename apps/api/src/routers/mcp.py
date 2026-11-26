@@ -3,7 +3,7 @@
 Exposes JSON-RPC 2.0 protocol over Server-Sent Events (SSE) and HTTP POST transports,
 conforming to the official Model Context Protocol (2024-11-05 specification).
 Enables external agents (Cursor, Claude Desktop, VS Code Cline, LangChain) to discover
-and call Retriever's 20 platform batteries and retrieval engines as standardized tools.
+and call Retriever's active platform batteries and retrieval engines as standardized tools.
 """
 
 import asyncio
@@ -63,18 +63,6 @@ async def _resolve_mcp_user(
             return await identity_provider.validate_token(clean_token)
         except AuthenticationError:
             pass
-
-    # 3. Fallback for test / dev environment if configured
-    tenant_override = request.query_params.get("tenant_id") or request.headers.get(
-        "X-Tenant-ID"
-    )
-    if tenant_override:
-        return UserContext(
-            user_id="mcp-client",
-            tenant_id=tenant_override,
-            roles=["member"],
-            scopes=["document:read", "agent:execute", "admin:all"],
-        )
 
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -143,16 +131,17 @@ async def mcp_messages_endpoint(
     token: str | None = Query(None, description="Optional bearer token"),
 ) -> Response:
     """Handle incoming JSON-RPC 2.0 messages from MCP clients."""
-    # Resolve tenant either from session or auth
-    tenant_id: str | None = None
+    user = await _resolve_mcp_user(request, token_param=token)
     if sessionId and sessionId in _session_tenants:
-        tenant_id = _session_tenants[sessionId]
+        session_tenant = _session_tenants[sessionId]
+        if user.tenant_id != session_tenant and "admin:all" not in user.scopes:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Session tenant mismatch.",
+            )
+        tenant_id = session_tenant
     else:
-        try:
-            user = await _resolve_mcp_user(request, token_param=token)
-            tenant_id = user.tenant_id
-        except HTTPException:
-            tenant_id = "default"
+        tenant_id = user.tenant_id
 
     rpc_response: McpJsonRpcResponse
 
@@ -246,15 +235,11 @@ async def mcp_messages_endpoint(
 @router.get("/config", response_model=McpConfigResponse)
 async def get_mcp_configuration(
     request: Request,
-    tenant_id: str | None = Query(None, description="Optional tenant override"),
     token: str | None = Query(None, description="Optional bearer token"),
 ) -> McpConfigResponse:
     """Retrieve pre-built configuration snippets and connection parameters for AI clients."""
-    try:
-        user = await _resolve_mcp_user(request, token_param=token)
-        active_tenant = user.tenant_id
-    except HTTPException:
-        active_tenant = tenant_id or "default"
+    user = await _resolve_mcp_user(request, token_param=token)
+    active_tenant = user.tenant_id
 
     # Extract clean api key from request header if present, else provide placeholder
     auth_header = request.headers.get("Authorization", "")
@@ -276,15 +261,11 @@ async def get_mcp_configuration(
 @router.get("/tools", response_model=list[McpToolDefinition])
 async def list_mcp_tools(
     request: Request,
-    tenant_id: str | None = Query(None),
     token: str | None = Query(None),
 ) -> list[McpToolDefinition]:
     """Direct REST inspection endpoint for active MCP tool declarations."""
-    try:
-        user = await _resolve_mcp_user(request, token_param=token)
-        active_tenant = user.tenant_id
-    except HTTPException:
-        active_tenant = tenant_id or "default"
+    user = await _resolve_mcp_user(request, token_param=token)
+    active_tenant = user.tenant_id
 
     return battery_mcp_adapter.get_tool_definitions(tenant_id=active_tenant)
 
@@ -301,11 +282,8 @@ async def test_mcp_tool_probe(
     token: str | None = Query(None),
 ) -> McpToolExecutionResult:
     """Interactive execution probe for dashboard testing without a live AI client."""
-    try:
-        user = await _resolve_mcp_user(request, token_param=token)
-        active_tenant = user.tenant_id
-    except HTTPException:
-        active_tenant = "default"
+    user = await _resolve_mcp_user(request, token_param=token)
+    active_tenant = user.tenant_id
 
     return await battery_mcp_adapter.execute_tool(
         tenant_id=active_tenant,

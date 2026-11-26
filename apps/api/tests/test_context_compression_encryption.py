@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.adapters.cognitive.context_compressor_adapter import (
-    IntelligentContextCompressor,
+    HeuristicContextCompressor,
 )
 from src.adapters.security.encryption_adapter import Aes256FieldEncryptor
 from src.config import settings
@@ -21,8 +21,8 @@ from src.main import app
 
 
 def test_context_compressor_trims_fluff_and_preserves_facts():
-    """Verify IntelligentContextCompressor removes filler and keeps factual numbers."""
-    compressor = IntelligentContextCompressor()
+    """Verify HeuristicContextCompressor removes filler and keeps factual numbers."""
+    compressor = HeuristicContextCompressor()
     text = (
         "It is important to note that for the purpose of analyzing revenue, "
         "the Q3 net profit reached $4.2 million in 2026. "

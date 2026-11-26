@@ -247,7 +247,7 @@ def test_battery_service_registers_battery_decision_plane():
     service = BatteryService()
     resp = service.get_platform_batteries()
 
-    assert resp.total_batteries == 33
+    assert resp.total_batteries == 25
     battery = service.get_battery("system_one_fast_decision_plane")
     assert battery is not None
     assert battery.id == "system_one_fast_decision_plane"

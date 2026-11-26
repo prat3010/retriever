@@ -87,14 +87,6 @@ celery_app.conf.update(
             "queue": "periodic",
             "routing_key": "periodic.reconcile",
         },
-        "workers.src.tasks.eval_tasks.run_evaluation": {
-            "queue": "evaluation",
-            "routing_key": "evaluation.run",
-        },
-        "workers.src.tasks.eval_tasks.run_scheduled_evaluations": {
-            "queue": "periodic",
-            "routing_key": "periodic.evaluation",
-        },
     },
     task_annotations={
         "workers.src.tasks.process_document": {
@@ -105,11 +97,6 @@ celery_app.conf.update(
         "reconcile-stalled-documents": {
             "task": "workers.src.tasks.reconcile_stalled",
             "schedule": 900.0,
-            "args": (),
-        },
-        "nightly-evaluation": {
-            "task": "workers.src.tasks.eval_tasks.run_scheduled_evaluations",
-            "schedule": 43200.0,
             "args": (),
         },
     },

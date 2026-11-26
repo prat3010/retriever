@@ -65,9 +65,6 @@ class GoogleDriveConnector(BaseConnector):
         if not folder_id:
             return False
 
-        if not auth_token and config.configuration.get("offline_sandbox", False):
-            return True
-
         if not auth_token:
             return False
 
@@ -231,43 +228,6 @@ class GoogleDriveConnector(BaseConnector):
 
         return documents
 
-    def _get_sandbox_documents(
-        self, config: ConnectorConfig
-    ) -> list[DiscoveredDocument]:
-        folder_id = config.configuration.get("folder_id", "folder_sandbox_root")
-        return [
-            DiscoveredDocument(
-                filename="quarterly_all_hands_roadmap.md",
-                content=f"# Q3 Company Roadmap\n\nAll company OKRs and deliverables for folder {folder_id}.\nPublicly readable by all authorized tenant personnel.",
-                mime_type="text/markdown",
-                source_url="https://drive.google.com/file/d/sandbox_doc_1",
-                allowed_users=[],
-                allowed_groups=[],
-                is_public=True,
-                metadata={
-                    "connector_id": config.id,
-                    "source": "google_drive",
-                    "folder_id": folder_id,
-                    "sync_mode": "sandbox",
-                },
-            ),
-            DiscoveredDocument(
-                filename="confidential_security_audit_report.txt",
-                content="CONFIDENTIAL SECURITY AUDIT REPORT\nInternal findings, penetration testing logs, and SOC2 remediation targets.",
-                mime_type="text/plain",
-                source_url="https://drive.google.com/file/d/sandbox_doc_2",
-                allowed_users=["sec_officer@corp.internal", "ciso@enterprise.internal"],
-                allowed_groups=["security-team", "compliance-auditors"],
-                is_public=False,
-                metadata={
-                    "connector_id": config.id,
-                    "source": "google_drive",
-                    "folder_id": folder_id,
-                    "sync_mode": "sandbox",
-                },
-            ),
-        ]
-
     async def fetch_documents(
         self, config: ConnectorConfig
     ) -> list[DiscoveredDocument]:
@@ -280,9 +240,6 @@ class GoogleDriveConnector(BaseConnector):
         auth_token = config.configuration.get(
             "access_token"
         ) or config.configuration.get("api_key")
-
-        if not auth_token and config.configuration.get("offline_sandbox", False):
-            return self._get_sandbox_documents(config)
 
         if not auth_token:
             logger.error(
@@ -319,10 +276,6 @@ class GoogleDriveConnector(BaseConnector):
         auth_token = config.configuration.get(
             "access_token"
         ) or config.configuration.get("api_key")
-        if not auth_token and config.configuration.get("offline_sandbox", False):
-            docs = self._get_sandbox_documents(config)
-            state.cursor = "2026-09-23T00:00:00Z"
-            return docs, state
 
         if not auth_token:
             return [], state

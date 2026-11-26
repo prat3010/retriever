@@ -16,7 +16,6 @@ from retriever.models import (
     ReActEvent,
     SearchResponse,
     SearchResultItem,
-    SwarmDebateResult,
 )
 
 __version__ = "1.0.0"
@@ -35,6 +34,5 @@ __all__ = [
     "DocumentResponse",
     "ReActEvent",
     "CognitiveMemoryNode",
-    "SwarmDebateResult",
     "McpToolDefinition",
 ]

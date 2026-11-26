@@ -53,14 +53,9 @@ def test_celery_beat_schedule_entries() -> None:
     assert beat is not None
     task_names = {v["task"] for v in beat.values()}
     assert "workers.src.tasks.reconcile_stalled" in task_names
-    assert "workers.src.tasks.eval_tasks.run_scheduled_evaluations" in task_names
-
-
-# ── eval_tasks stubs ────────────────────────────────────────────────────────
 
 
 def test_eval_tasks_exist() -> None:
-    from workers.src.tasks.eval_tasks import run_evaluation, run_scheduled_evaluations
+    from workers.src.tasks.eval_tasks import evaluate_inference_nli
 
-    assert callable(run_evaluation)
-    assert callable(run_scheduled_evaluations)
+    assert callable(evaluate_inference_nli)

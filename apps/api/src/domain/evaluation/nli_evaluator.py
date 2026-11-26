@@ -1,7 +1,7 @@
-"""Semantic Natural Language Inference (NLI) Cross-Encoder Evaluator.
+"""Deterministic Claim-Context Entailment & Polarity Evaluator.
 
 Evaluates claim-premise entailment, contradiction, and neutral classification
-to replace naive keyword matching with calibrated semantic directional inference.
+using deterministic token overlap, literal matching, and negation polarity rules.
 """
 
 import re
@@ -15,7 +15,7 @@ from src.domain.abstractions.evaluation import (
 
 
 class NliEvaluator(BaseNliEvaluator):
-    """Fast semantic NLI evaluator detecting claim entailment and polarity contradictions."""
+    """Deterministic Claim-Context Entailment & Polarity Evaluator."""
 
     NEGATION_WORDS: ClassVar[set[str]] = {
         "not",

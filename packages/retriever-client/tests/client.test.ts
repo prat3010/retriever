@@ -112,7 +112,7 @@ describe("RetrieverClient SDK", () => {
     }
   });
 
-  it("should hit canonical OpenAPI endpoints for swarm, RLM, memory, and GoT", async () => {
+  it("should hit canonical OpenAPI endpoints for memory and RLM", async () => {
     const calls: Array<{ url: string; method: string; body?: any }> = [];
     const originalFetch = globalThis.fetch;
 
@@ -160,21 +160,11 @@ describe("RetrieverClient SDK", () => {
       assert.strictEqual(memories[0].memory_id, "mem_1");
       assert.strictEqual(memories[0].content, "Use pgvector partial indexes.");
 
-      await client.executeSwarmDebate("Evaluate pgvector", ["planner", "auditor"], 2);
       await client.executeRlmCode("Count docs", 2);
-      await client.getHierarchicalMemory();
-      await client.distillGoTPlan("plan_123", { target_layer: "L3_SEMANTIC" });
 
       assert.strictEqual(calls[0].url, "http://localhost:8000/v1/tenants/tenant-uuid-1/memory/nodes?query=pgvector&limit=3");
-      assert.strictEqual(calls[1].url, "http://localhost:8000/v1/tenants/tenant-uuid-1/agentic/swarm/debate");
-      assert.deepStrictEqual(calls[1].body.active_roles, ["planner", "forensic_auditor"]);
-      assert.strictEqual(calls[1].body.prompt, "Evaluate pgvector");
-      assert.strictEqual(calls[2].url, "http://localhost:8000/v1/tenants/tenant-uuid-1/rlm/analyze");
-      assert.strictEqual(calls[2].body.max_depth, 2);
-      assert.strictEqual(calls[3].url, "http://localhost:8000/v1/tenants/tenant-uuid-1/got/memory/hierarchy");
-      assert.strictEqual(calls[4].url, "http://localhost:8000/v1/tenants/tenant-uuid-1/got/memory/distill");
-      assert.strictEqual(calls[4].body.graph_id, "plan_123");
-      assert.strictEqual(calls[4].body.target_layer, "L3_SEMANTIC");
+      assert.strictEqual(calls[1].url, "http://localhost:8000/v1/tenants/tenant-uuid-1/rlm/analyze");
+      assert.strictEqual(calls[1].body.max_depth, 2);
     } finally {
       globalThis.fetch = originalFetch;
     }

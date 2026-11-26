@@ -85,8 +85,13 @@ def test_cost_calculator_prefix_normalization():
 
 
 @pytest.mark.asyncio
-async def test_gateway_router_catalog_and_probe():
-    """Verify catalog listing and upstream provider probe."""
+async def test_gateway_router_catalog_and_probe(monkeypatch):
+    """Verify catalog listing and fail-closed unconfigured provider probes."""
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setenv("OLLAMA_BASE_URL", "http://127.0.0.1:1")
+
     mock_openai = MagicMock()
     mock_anthropic = MagicMock()
     router = GatewayRouterAdapter(
@@ -99,11 +104,12 @@ async def test_gateway_router_catalog_and_probe():
     assert any(m.model_id == "ollama/qwen2.5:14b" for m in models)
 
     probes = await router.probe_providers()
-    assert len(probes) >= 4
+    assert len(probes) == 5
     for probe in probes:
         assert isinstance(probe, GatewayProbeResult)
-        assert probe.reachable is True
-        assert probe.latency_ms > 0
+        assert probe.reachable is False
+        assert probe.latency_ms == 0
+        assert probe.error_message
 
 
 @pytest.mark.asyncio

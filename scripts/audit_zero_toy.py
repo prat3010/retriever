@@ -41,20 +41,98 @@ FORBIDDEN_SUBSTRINGS = [
         re.compile(r"Llama Guard.*(?:drop table|ignore previous)", re.IGNORECASE),
         "Naive keyword check mislabeled as Llama Guard",
     ),
+    (
+        re.compile(r"math\.sin\("),
+        "Synthetic math.sin() waveform/signal generation in production code",
+    ),
+    (
+        re.compile(r"hash\([^)]+\)\s*%"),
+        "Deterministic hash() % N pseudo-embedding math",
+    ),
+    (
+        re.compile(r"platform\.node\("),
+        "Machine-local platform.node() in cryptographic/seed derivation",
+    ),
+    (
+        re.compile(r'b["\']retriever_workflow_secret["\']'),
+        "Hardcoded workflow secret literal",
+    ),
 ]
 
 
 def check_file(path: Path) -> None:
     text = path.read_text(encoding="utf-8", errors="ignore")
+    rel = str(path.relative_to(SRC_DIR))
 
     # 1. Regex checks
     for pattern, reason in FORBIDDEN_SUBSTRINGS:
         match = pattern.search(text)
         if match:
-            # Find line number
             start = match.start()
             line_no = text.count("\n", 0, start) + 1
-            VIOLATIONS.append(f"{path.relative_to(SRC_DIR)}:{line_no} - {reason}")
+            VIOLATIONS.append(f"{rel}:{line_no} - {reason}")
+
+    # 1b. Scoped path checks
+    if rel.startswith("adapters/"):
+        m = re.search(r"class\s+InMemory\w*(Client|Repository)\b", text)
+        if m:
+            line_no = text.count("\n", 0, m.start()) + 1
+            VIOLATIONS.append(f"{rel}:{line_no} - InMemory Client/Repository prohibited in adapters/")
+
+        if any(k in rel for k in ("health", "probe", "gateway", "synthesis")):
+            m = re.search(r"\b(?:time|asyncio)\.sleep\(", text)
+            if m:
+                line_no = text.count("\n", 0, m.start()) + 1
+                VIOLATIONS.append(f"{rel}:{line_no} - Fake sleep() in health/probe/gateway/synthesis adapter")
+
+        if any(k in rel for k in ("vision", "schematic", "ocr")):
+            m = re.search(r"\.decode\([\"']utf-8[\"'],\s*errors=[\"']ignore[\"']\)", text)
+            if m:
+                line_no = text.count("\n", 0, m.start()) + 1
+                VIOLATIONS.append(f"{rel}:{line_no} - Lossy utf-8 errors='ignore' decode in vision/OCR handler")
+
+    if rel.startswith("domain/"):
+        m = re.search(r"\b(?:offline_sandbox|mock_messages|mock_objects|mock_records|mock_data)\b", text)
+        if m:
+            line_no = text.count("\n", 0, m.start()) + 1
+            VIOLATIONS.append(f"{rel}:{line_no} - Sandbox/mock branch prohibited in domain/")
+
+    if rel.startswith("routers/"):
+        if "/slack/command" in text or "/slack/events" in text:
+            if "verify_slack_signature" not in text and "X-Slack-Signature" not in text:
+                VIOLATIONS.append(f"{rel}:1 - Slack webhook route missing HMAC signature verification")
+
+        # Check router-level tenant prefixes (e.g. tenant_router = APIRouter(prefix="/v1/tenants/{tenantId}/..."))
+        for m in re.finditer(r'APIRouter\([^)]*?prefix\s*=\s*["\']([^"\']*?/tenants/\{([^}]+)\}[^"\']*)["\']([^)]*?)\)', text, re.DOTALL):
+            route_path, param_name = m.group(1), m.group(2)
+            block = m.group(0)
+            has_auth = any(
+                auth in block
+                for auth in ("verify_tenant_or_admin", "verify_tenant_isolation", "verify_admin_key", "verify_scim_bearer", "verify_api_key")
+            )
+            if not has_auth:
+                line_no = text.count("\n", 0, m.start()) + 1
+                VIOLATIONS.append(f"{rel}:{line_no} - APIRouter '{route_path}' missing dependencies auth guard")
+            if "verify_tenant_or_admin" in block and param_name != "tenantId":
+                line_no = text.count("\n", 0, m.start()) + 1
+                VIOLATIONS.append(f"{rel}:{line_no} - APIRouter param '{{{param_name}}}' must be '{{tenantId}}' for verify_tenant_or_admin")
+
+        # Check endpoint-level tenant-scoped routes for auth dependency and parameter casing
+        for m in re.finditer(r'@router\.\w+\(\s*["\']([^"\']*?/tenants/\{([^}]+)\}[^"\']*)["\']([^\)]*)\)', text, re.DOTALL):
+            route_path, param_name, decorator_args = m.group(1), m.group(2), m.group(3)
+            if route_path.endswith("/identity/saml/acs"):
+                continue
+            window = text[m.start():m.end() + 450]
+            has_auth = any(
+                auth in window
+                for auth in ("verify_tenant_or_admin", "verify_tenant_isolation", "verify_admin_key", "verify_scim_bearer", "verify_api_key")
+            )
+            if not has_auth:
+                line_no = text.count("\n", 0, m.start()) + 1
+                VIOLATIONS.append(f"{rel}:{line_no} - Unauthenticated tenant route '{route_path}'")
+            if "verify_tenant_or_admin" in window and param_name != "tenantId":
+                line_no = text.count("\n", 0, m.start()) + 1
+                VIOLATIONS.append(f"{rel}:{line_no} - Route param '{{{param_name}}}' must be '{{tenantId}}' for verify_tenant_or_admin")
 
     # 2. AST checks for Mock classes in production code
     try:

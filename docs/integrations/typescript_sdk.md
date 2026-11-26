@@ -1,6 +1,6 @@
 ---
 id: Guide_TypeScript_SDK
-title: "Client Integration Guide: @prat3010/retriever-client-js TypeScript SDK"
+title: "Client Integration Guide: @prat3010/retriever-client TypeScript SDK"
 tier: 5_core_domain
 platform: retriever
 tags:
@@ -14,22 +14,22 @@ invariants:
   - "TypeScript SDK MUST support async iterators for streaming token events."
 ---
 
-# Client Integration Guide: `@prat3010/retriever-client-js` TypeScript SDK
+# Client Integration Guide: `@prat3010/retriever-client` TypeScript SDK
 
 #integrations #sdk #typescript #javascript #client #retriever
 
-> **Comprehensive guide, API reference, and production examples for the `@prat3010/retriever-client-js` SDK (or the full `@prat3010/retriever-client` SDK).**
+> **Comprehensive guide, API reference, and production examples for the official `@prat3010/retriever-client` TypeScript SDK.**
 
 ---
 
 ## 1. Installation
 
 ```bash
-npm install @prat3010/retriever-client-js
+npm install @prat3010/retriever-client
 # or
-pnpm add @prat3010/retriever-client-js
+pnpm add @prat3010/retriever-client
 # or
-bun add @prat3010/retriever-client-js
+bun add @prat3010/retriever-client
 ```
 
 ---
@@ -37,21 +37,21 @@ bun add @prat3010/retriever-client-js
 ## 2. Quickstart & Core Methods
 
 ```typescript
-import { RetrieverClient } from "@prat3010/retriever-client-js";
+import { RetrieverClient } from "@prat3010/retriever-client";
 
 // Initialize client
 const client = new RetrieverClient({
   baseUrl: "http://localhost:8000",
   apiKey: "ret_live_a1b2c3d4e5f67890abcdef...",
+  tenantId: "tenant-uuid",
 });
 
 // 1. Upload a Document
-const doc = await client.documents.upload({
-  file: myFileBlob,
-  filename: "Quarterly_Report_2026.pdf",
-  chunkStrategy: "docling_layout",
-  metadata: { department: "finance" },
-});
+const doc = await client.uploadDocument(
+  myFileBlob,
+  "Quarterly_Report_2026.pdf",
+  "application/pdf",
+);
 console.log("Uploaded Document ID:", doc.documentId);
 
 // 2. Stream Grounded Chat Completion

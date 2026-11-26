@@ -61,12 +61,9 @@ class NotionConnector(BaseConnector):
         token = config.configuration.get("api_key") or config.configuration.get(
             "access_token"
         )
-        database_id = config.configuration.get("database_id")
 
         if not token:
-            return bool(
-                config.configuration.get("offline_sandbox", False) and database_id
-            )
+            return False
 
         try:
             async with create_http_client(timeout=8.0) as client:
@@ -222,56 +219,6 @@ class NotionConnector(BaseConnector):
 
         return "".join(markdown_chunks).strip()
 
-    def _get_sandbox_documents(
-        self, config: ConnectorConfig
-    ) -> list[DiscoveredDocument]:
-        database_id = config.configuration.get("database_id", "notion_sandbox_db")
-        return [
-            DiscoveredDocument(
-                filename="engineering_onboarding_guide.md",
-                content=(
-                    "# Engineering Onboarding Guide\n\n"
-                    "Welcome to the technical engineering team. Below is our standard infrastructure matrix:\n\n"
-                    "| Component | Technology | Cluster Tier |\n"
-                    "| --- | --- | --- |\n"
-                    "| Vector Engine | PostgreSQL + pgvector | Production High-Avail |\n"
-                    "| Sparse Inverted Index | SPLADE + BM25 | Production Memory |\n"
-                    "| LLM Reasoning Router | Local Ollama / vLLM | Self-Hosted GPU Cluster |\n\n"
-                    "All engineers must complete onboarding checklist within 7 days."
-                ),
-                mime_type="text/markdown",
-                source_url=f"https://notion.so/{database_id}_onboarding",
-                allowed_users=[],
-                allowed_groups=["engineering", "product"],
-                is_public=False,
-                metadata={
-                    "connector_id": config.id,
-                    "source": "notion",
-                    "database_id": database_id,
-                    "sync_mode": "sandbox",
-                },
-            ),
-            DiscoveredDocument(
-                filename="general_company_faq.md",
-                content=(
-                    "# General Company FAQ\n\n"
-                    "Frequently asked questions regarding company policies, office hours, and public announcements.\n"
-                    "This document is accessible to all verified organization members."
-                ),
-                mime_type="text/markdown",
-                source_url=f"https://notion.so/{database_id}_faq",
-                allowed_users=[],
-                allowed_groups=[],
-                is_public=True,
-                metadata={
-                    "connector_id": config.id,
-                    "source": "notion",
-                    "database_id": database_id,
-                    "sync_mode": "sandbox",
-                },
-            ),
-        ]
-
     async def fetch_documents(
         self, config: ConnectorConfig
     ) -> list[DiscoveredDocument]:
@@ -284,9 +231,6 @@ class NotionConnector(BaseConnector):
         token = config.configuration.get("api_key") or config.configuration.get(
             "access_token"
         )
-
-        if not token and config.configuration.get("offline_sandbox", False):
-            return self._get_sandbox_documents(config)
 
         if not token:
             logger.error("Notion connector '%s' missing API token", config.id)
@@ -384,10 +328,6 @@ class NotionConnector(BaseConnector):
         token = config.configuration.get("api_key") or config.configuration.get(
             "access_token"
         )
-        if not token and config.configuration.get("offline_sandbox", False):
-            docs = self._get_sandbox_documents(config)
-            state.cursor = "2026-09-23T00:00:00Z"
-            return docs, state
 
         if not token:
             return [], state

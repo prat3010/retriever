@@ -4,7 +4,6 @@ Implements LiteLLM-compatible architecture, dynamic fallback cascades,
 circuit-breaker cooldowns, and multi-provider model routing.
 """
 
-import asyncio
 import logging
 import os
 import time
@@ -516,35 +515,161 @@ class GatewayRouterAdapter(LlmProvider, GatewayRouterProtocol):
         )
 
     async def probe_providers(self) -> list[GatewayProbeResult]:
-        """Probe connectivity and latency across upstream providers."""
-        results: list[GatewayProbeResult] = []
-        test_targets = [
-            ("gemini", "gemini-2.5-flash"),
-            ("openai", "openai/gpt-4o-mini"),
-            ("anthropic", "anthropic/claude-3-haiku"),
-            ("ollama", "ollama/qwen2.5:14b"),
-            ("modal", "modal/vllm-llama-3.1-8b"),
-        ]
+        """Probe authentic connectivity and credentials across upstream providers."""
+        import os
 
-        for provider, model in test_targets:
+        import httpx
+
+        from src.config import settings
+
+        results: list[GatewayProbeResult] = []
+        ollama_base = (
+            os.environ.get("OLLAMA_BASE_URL")
+            or getattr(settings, "OLLAMA_BASE_URL", "http://localhost:11434")
+        ).rstrip("/")
+
+        async def _http_probe(
+            provider: str,
+            model: str,
+            url: str,
+            headers: dict[str, str] | None = None,
+        ) -> GatewayProbeResult:
             start = time.monotonic()
             try:
-                # Dry run / light probe simulation
-                await asyncio.sleep(0.01)
+                async with httpx.AsyncClient(timeout=3.0) as client:
+                    resp = await client.get(url, headers=headers or {})
                 latency = int((time.monotonic() - start) * 1000)
-                results.append(
-                    GatewayProbeResult(
+                if resp.status_code < 400:
+                    return GatewayProbeResult(
                         provider=provider,
                         target_model=model,
                         reachable=True,
-                        latency_ms=max(latency, 18),
+                        latency_ms=latency,
+                    )
+                return GatewayProbeResult(
+                    provider=provider,
+                    target_model=model,
+                    reachable=False,
+                    latency_ms=0,
+                    error_message=f"HTTP {resp.status_code}",
+                )
+            except Exception as exc:
+                return GatewayProbeResult(
+                    provider=provider,
+                    target_model=model,
+                    reachable=False,
+                    latency_ms=0,
+                    error_message=str(exc),
+                )
+
+        # 1. Gemini
+        gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
+        if not gemini_key:
+            results.append(
+                GatewayProbeResult(
+                    provider="gemini",
+                    target_model="gemini-2.5-flash",
+                    reachable=False,
+                    latency_ms=0,
+                    error_message="GEMINI_API_KEY not configured",
+                )
+            )
+        else:
+            results.append(
+                await _http_probe(
+                    "gemini",
+                    "gemini-2.5-flash",
+                    f"https://generativelanguage.googleapis.com/v1beta/models?key={gemini_key}",
+                )
+            )
+
+        # 2. OpenAI
+        openai_key = os.environ.get("OPENAI_API_KEY", "").strip()
+        if not openai_key:
+            results.append(
+                GatewayProbeResult(
+                    provider="openai",
+                    target_model="openai/gpt-4o-mini",
+                    reachable=False,
+                    latency_ms=0,
+                    error_message="OPENAI_API_KEY not configured",
+                )
+            )
+        else:
+            results.append(
+                await _http_probe(
+                    "openai",
+                    "openai/gpt-4o-mini",
+                    "https://api.openai.com/v1/models",
+                    headers={"Authorization": f"Bearer {openai_key}"},
+                )
+            )
+
+        # 3. Anthropic
+        anthropic_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+        if not anthropic_key:
+            results.append(
+                GatewayProbeResult(
+                    provider="anthropic",
+                    target_model="anthropic/claude-3-haiku",
+                    reachable=False,
+                    latency_ms=0,
+                    error_message="ANTHROPIC_API_KEY not configured",
+                )
+            )
+        else:
+            results.append(
+                await _http_probe(
+                    "anthropic",
+                    "anthropic/claude-3-haiku",
+                    "https://api.anthropic.com/v1/models",
+                    headers={
+                        "x-api-key": anthropic_key,
+                        "anthropic-version": "2023-06-01",
+                    },
+                )
+            )
+
+        # 4. Ollama
+        results.append(
+            await _http_probe(
+                "ollama",
+                "ollama/qwen2.5:14b",
+                f"{ollama_base}/api/tags",
+            )
+        )
+
+        # 5. Modal / BentoML Serverless GPU
+        if self.serverless_gpu_client is None:
+            results.append(
+                GatewayProbeResult(
+                    provider="modal",
+                    target_model="modal/vllm-llama-3.1-8b",
+                    reachable=False,
+                    latency_ms=0,
+                    error_message="Serverless GPU client not configured",
+                )
+            )
+        else:
+            start = time.monotonic()
+            try:
+                status = await self.serverless_gpu_client.check_deployment_status()
+                latency = int((time.monotonic() - start) * 1000)
+                is_up = status.cluster_status not in ("unconfigured", "unhealthy")
+                results.append(
+                    GatewayProbeResult(
+                        provider="modal",
+                        target_model="modal/vllm-llama-3.1-8b",
+                        reachable=is_up,
+                        latency_ms=latency if is_up else 0,
+                        error_message=None if is_up else f"cluster_status={status.cluster_status}",
                     )
                 )
             except Exception as exc:
                 results.append(
                     GatewayProbeResult(
-                        provider=provider,
-                        target_model=model,
+                        provider="modal",
+                        target_model="modal/vllm-llama-3.1-8b",
                         reachable=False,
                         latency_ms=0,
                         error_message=str(exc),

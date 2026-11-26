@@ -140,3 +140,20 @@ async def test_hybrid_search_integration_with_colbert_engine() -> None:
     resp: SearchResponse = await service.search(query)
     assert "_colbert_maxsim" in resp.search_meta.strategy
     assert len(resp.results) >= 1
+
+
+def test_vectorized_numpy_maxsim_and_fail_fast() -> None:
+    """Verify NumPy vectorized_maxsim and ENABLE_NEURAL_COLBERT fail-fast guard."""
+    from unittest.mock import patch
+
+    from src.adapters.cognitive.local_reranker_adapter import vectorized_maxsim
+
+    q_emb = [[1.0, 0.0], [0.0, 1.0]]
+    d_emb = [[1.0, 0.0], [0.0, 0.5]]
+    assert pytest.approx(vectorized_maxsim(q_emb, d_emb), rel=1e-4) == 0.75
+
+    with (
+        patch("src.domain.retrieval.colbert_onnx_engine.load_colbert_model", return_value=None),
+        pytest.raises(RuntimeError, match="ENABLE_NEURAL_COLBERT=true"),
+    ):
+        NeuralColbertEngine(prefer_neural=True, require_neural=True)

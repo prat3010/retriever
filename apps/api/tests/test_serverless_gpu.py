@@ -27,7 +27,6 @@ from src.domain.abstractions.batteries import BatteryCategory
 from src.domain.abstractions.inference import (
     ChatMessage,
     InferenceRequest,
-    InferenceResponse,
 )
 from src.domain.abstractions.serverless_gpu import (
     LoraAdapterMetadata,
@@ -82,7 +81,7 @@ async def test_serverless_client_offline_scale_to_zero_status() -> None:
     )
 
     status = await client.check_deployment_status()
-    assert status.cluster_status == "cold"
+    assert status.cluster_status == "unconfigured"
     assert status.active_containers == 0
     assert status.min_containers == 0
     assert status.max_containers == 5
@@ -92,22 +91,23 @@ async def test_serverless_client_offline_scale_to_zero_status() -> None:
 
 @pytest.mark.asyncio
 async def test_serverless_probe_cold_start() -> None:
-    """Verify reachability and warm-boot measurement."""
+    """Verify probe_cold_start fails closed when endpoint_url is unconfigured."""
+    from src.adapters.cognitive.modal_client import ServerlessEndpointUnconfiguredError
+
     client = ServerlessGpuClientAdapter(
         endpoint_url=None,
         provider_type=ServerlessProviderType.MODAL,
     )
 
-    metrics = await client.probe_cold_start()
-    assert metrics.handshake_latency_ms >= 0
-    assert metrics.inference_ttft_ms >= 0
-    assert metrics.provider == ServerlessProviderType.MODAL
-    assert metrics.container_id is not None
+    with pytest.raises(ServerlessEndpointUnconfiguredError, match="not configured"):
+        await client.probe_cold_start()
 
 
 @pytest.mark.asyncio
 async def test_serverless_completion_with_dynamic_lora() -> None:
-    """Verify generation with dynamic LoRA adapter metadata injection."""
+    """Verify completion fails closed when endpoint_url is unconfigured."""
+    from src.adapters.cognitive.modal_client import ServerlessEndpointUnconfiguredError
+
     client = ServerlessGpuClientAdapter(
         endpoint_url=None,
         base_model="meta-llama/Meta-Llama-3.1-8B-Instruct",
@@ -132,30 +132,25 @@ async def test_serverless_completion_with_dynamic_lora() -> None:
         temperature=0.3,
     )
 
-    resp = await client.execute_serverless_completion(
-        req, configuration={}, lora_adapter=lora
-    )
-    assert isinstance(resp, InferenceResponse)
-    assert "Enterprise SOW Adapter" in resp.content
-    assert resp.usage.total_tokens > 0
-    assert resp.usage.cost_usd > 0.0
+    with pytest.raises(ServerlessEndpointUnconfiguredError, match="not configured"):
+        await client.execute_serverless_completion(
+            req, configuration={}, lora_adapter=lora
+        )
 
 
 @pytest.mark.asyncio
 async def test_serverless_streaming_generation() -> None:
-    """Verify SSE streaming yields tokens with finish reason."""
+    """Verify SSE streaming fails closed when endpoint_url is unconfigured."""
+    from src.adapters.cognitive.modal_client import ServerlessEndpointUnconfiguredError
+
     client = ServerlessGpuClientAdapter(endpoint_url=None)
     req = InferenceRequest(
         messages=[ChatMessage(role="user", content="Hello serverless!")],
     )
 
-    chunks = []
-    async for chunk in client.execute_serverless_stream(req, configuration={}):
-        chunks.append(chunk)
-
-    assert len(chunks) > 1
-    assert any("Serverless" in c.get("delta", "") for c in chunks)
-    assert chunks[-1]["finish_reason"] == "stop"
+    with pytest.raises(ServerlessEndpointUnconfiguredError, match="not configured"):
+        async for _ in client.execute_serverless_stream(req, configuration={}):
+            pass
 
 
 # ── 3. Empirical Cost Savings Math ──────────────────────────────────────────
@@ -271,12 +266,14 @@ async def test_gateway_router_serverless_dispatch_and_cascade() -> None:
     assert "modal/vllm-llama-3.1-8b" in model_ids
     assert "bentoml/vllm-qwen-2.5-7b" in model_ids
 
-    # Execute generation through serverless model
+    # Execute generation through serverless model without endpoint_url fails closed
+    from src.domain.abstractions.exceptions import ProviderUnavailableError
+
     req = InferenceRequest(
         messages=[ChatMessage(role="user", content="Test gateway")],
     )
-    resp = await gw.generate(req, configuration={"model": "modal/vllm-llama-3.1-8b"})
-    assert "Serverless GPU response" in resp.content
+    with pytest.raises(ProviderUnavailableError, match="All models in fallback cascade failed"):
+        await gw.generate(req, configuration={"model": "modal/vllm-llama-3.1-8b"})
 
 
 # ── 6. Platform Battery #16 Registration ────────────────────────────────────
@@ -316,11 +313,10 @@ def test_admin_serverless_endpoints(test_client: TestClient) -> None:
     assert "active_containers" in data
     assert data["min_containers"] == 0
 
-    # 2. Probe
+    # 2. Probe (returns 503 when MODAL_ENDPOINT_URL / BENTOML_ENDPOINT_URL is unset)
     probe_res = test_client.post("/v1/admin/serverless/probe", headers=headers)
-    assert probe_res.status_code == 200
-    pdata = probe_res.json()
-    assert "handshake_latency_ms" in pdata
+    assert probe_res.status_code == 503
+    assert "not configured" in probe_res.json()["detail"]
 
     # 3. Cost savings
     savings_res = test_client.get(

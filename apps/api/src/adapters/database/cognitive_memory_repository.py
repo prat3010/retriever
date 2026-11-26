@@ -107,7 +107,7 @@ class PgCognitiveMemoryRepository(CognitiveMemoryRepositoryProtocol):
                     last_accessed_at=last_acc,
                     access_count=row.access_count,
                     created_at=created,
-                    embedding=row.embedding,
+                    embedding=[float(x) for x in row.embedding] if row.embedding is not None else None,
                     metadata=row.meta_data or {},
                 )
                 nodes.append(node)

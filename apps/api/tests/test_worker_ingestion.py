@@ -128,7 +128,7 @@ async def test_worker_processing_task_empty_text_triggers_ocr(
             f.write("")
 
         with patch(
-            "workers.src.tasks._ocr_with_tesseract", return_value=""
+            "workers.src.tasks._ocr_with_rapidocr", return_value=""
         ) as mock_ocr:
             with patch(
                 "workers.src.tasks._describe_with_vision", return_value=""

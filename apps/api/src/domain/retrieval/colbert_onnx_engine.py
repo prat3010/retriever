@@ -11,6 +11,7 @@ in minimal environments or without pre-warmed weights.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from src.domain.abstractions.retrieval import SearchResult
@@ -44,18 +45,26 @@ class NeuralColbertEngine:
         self,
         model_name: str = "colbert-ir/colbertv2.0",
         dim: int = 128,
-        prefer_neural: bool = True,
+        prefer_neural: bool = False,
+        require_neural: bool = False,
         neural_model: Any | None = None,
+        maxsim_fn: Callable[[Any, Any], float] | None = None,
     ) -> None:
         self.model_name = model_name
         self.dim = dim
         self.prefer_neural = prefer_neural
+        self.require_neural = require_neural
         self._neural_model: Any | None = neural_model
+        self._maxsim_fn = maxsim_fn or _compute_embedding_maxsim
         self._fallback_engine = BatchColbertMaxSimEngine(dim=dim)
         self._is_neural = neural_model is not None
 
-        if prefer_neural and neural_model is None:
+        if (prefer_neural or require_neural) and neural_model is None:
             self._try_load_neural_model()
+            if require_neural and not self._is_neural:
+                raise RuntimeError(
+                    f"ENABLE_NEURAL_COLBERT=true requires fastembed and model '{model_name}', but weights could not be loaded."
+                )
 
     def _try_load_neural_model(self) -> None:
         """Attempt to lazily load ONNX ColBERT embedding model via adapter loader."""
@@ -95,13 +104,13 @@ class NeuralColbertEngine:
             try:
                 q_embeddings = next(iter(self._neural_model.embed([query])))
                 d_embeddings = next(iter(self._neural_model.embed([document_text])))
-                return _compute_embedding_maxsim(q_embeddings, d_embeddings)
+                return self._maxsim_fn(q_embeddings, d_embeddings)
             except Exception as exc:
                 logger.debug(
-                    "Neural MaxSim score_pair failed: %s, falling back to hash", exc
+                    "Neural MaxSim score_pair failed: %s, falling back to lexical MaxSim", exc
                 )
 
-        # Fallback to deterministic token MaxSim
+        # Fallback to deterministic lexical token MaxSim
         q_tokens = tokenize_technical_terms(query)
         d_tokens = tokenize_technical_terms(document_text)
         return compute_colbert_maxsim(q_tokens, d_tokens)
@@ -125,7 +134,7 @@ class NeuralColbertEngine:
 
                 scored_candidates: list[SearchResult] = []
                 for idx, c in enumerate(candidates):
-                    neural_score = _compute_embedding_maxsim(
+                    neural_score = self._maxsim_fn(
                         q_embeddings, d_embeddings_list[idx]
                     )
 

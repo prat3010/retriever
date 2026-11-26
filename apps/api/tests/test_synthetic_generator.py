@@ -115,7 +115,7 @@ def test_synthetic_dataset_format_dataset():
 
 def test_admin_synthesize_dataset_endpoint():
     """Verify POST /v1/admin/tenants/{tenantId}/datasets/synthesize endpoint."""
-    with patch("src.routers.admin.eval_dataset_repo") as mock_repo:
+    with patch("src.routers.admin_eval.eval_dataset_repo") as mock_repo:
         mock_repo.create_dataset = AsyncMock()
         mock_repo.add_question = AsyncMock()
 

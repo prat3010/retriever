@@ -1,5 +1,7 @@
 import base64
 import copy
+import hashlib
+import logging
 import secrets
 import time
 import uuid
@@ -10,7 +12,16 @@ from typing import Any
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from src.adapters.database.connection import tenant_session
+from src.adapters.database.models import (
+    ScimGroupDb,
+    ScimUserDb,
+    TenantSamlConfigDb,
+    TenantScimTokenDb,
+)
 from src.domain.abstractions.identity_federation import (
     AccessControlContext,
     IdentityFederationPort,
@@ -27,16 +38,259 @@ from src.domain.abstractions.identity_federation import (
     ScimUser,
 )
 
+logger = logging.getLogger("api")
+
 
 class IdentityFederationAdapter(IdentityFederationPort):
     """Adapter for SAML 2.0 SSO, SCIM 2.0 directory lifecycle, and RB-VAC."""
 
-    def __init__(self) -> None:
+    def __init__(self, enable_db: bool = True) -> None:
+        self.enable_db = enable_db
         self._saml_configs: dict[str, SamlIdpConfig] = {}
         self._scim_tokens: dict[str, str] = {}
         # Multi-tenant SCIM storage: tenant_id -> {id -> ScimUser / ScimGroup}
         self._users: dict[str, dict[str, ScimUser]] = {}
         self._groups: dict[str, dict[str, ScimGroup]] = {}
+
+    @staticmethod
+    def _hash_token(token: str) -> str:
+        return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+    async def _db_save_saml(self, config: SamlIdpConfig) -> None:
+        if not self.enable_db:
+            return
+        try:
+            tenant_uuid = uuid.UUID(config.tenant_id)
+            payload = config.model_dump(mode="json")
+            async with tenant_session(tenant_id=str(tenant_uuid)) as session:
+                stmt = (
+                    pg_insert(TenantSamlConfigDb)
+                    .values(tenant_id=tenant_uuid, config_json=payload)
+                    .on_conflict_do_update(
+                        index_elements=["tenant_id"],
+                        set_={"config_json": payload},
+                    )
+                )
+                await session.execute(stmt)
+                await session.commit()
+        except Exception as exc:
+            logger.debug("IdentityFederationAdapter._db_save_saml skipped: %s", exc)
+
+    async def _db_load_saml(self, tenant_id: str) -> SamlIdpConfig | None:
+        if not self.enable_db:
+            return None
+        try:
+            tenant_uuid = uuid.UUID(tenant_id)
+            async with tenant_session(tenant_id=str(tenant_uuid)) as session:
+                res = await session.execute(
+                    select(TenantSamlConfigDb).where(
+                        TenantSamlConfigDb.tenant_id == tenant_uuid
+                    )
+                )
+                row = res.scalar_one_or_none()
+                if row and row.config_json:
+                    return SamlIdpConfig.model_validate(row.config_json)
+        except Exception as exc:
+            logger.debug("IdentityFederationAdapter._db_load_saml skipped: %s", exc)
+        return None
+
+    async def _db_save_scim_token(self, tenant_id: str, token_hash: str) -> None:
+        if not self.enable_db:
+            return
+        try:
+            tenant_uuid = uuid.UUID(tenant_id)
+            async with tenant_session(tenant_id=str(tenant_uuid)) as session:
+                stmt = (
+                    pg_insert(TenantScimTokenDb)
+                    .values(tenant_id=tenant_uuid, token_hash=token_hash)
+                    .on_conflict_do_update(
+                        index_elements=["tenant_id"],
+                        set_={"token_hash": token_hash},
+                    )
+                )
+                await session.execute(stmt)
+                await session.commit()
+        except Exception as exc:
+            logger.debug("IdentityFederationAdapter._db_save_scim_token skipped: %s", exc)
+
+    async def _db_get_scim_token_hash(self, tenant_id: str) -> str | None:
+        if not self.enable_db:
+            return None
+        try:
+            tenant_uuid = uuid.UUID(tenant_id)
+            async with tenant_session(tenant_id=str(tenant_uuid)) as session:
+                res = await session.execute(
+                    select(TenantScimTokenDb.token_hash).where(
+                        TenantScimTokenDb.tenant_id == tenant_uuid
+                    )
+                )
+                return res.scalar_one_or_none()
+        except Exception as exc:
+            logger.debug("IdentityFederationAdapter._db_get_scim_token_hash skipped: %s", exc)
+        return None
+
+    async def verify_scim_token(self, tenant_id: str, token: str) -> bool:
+        """Verify a SCIM bearer token against stored SHA-256 hash."""
+        candidate_hash = self._hash_token(token)
+        db_hash = await self._db_get_scim_token_hash(tenant_id)
+        if db_hash is not None:
+            return secrets.compare_digest(db_hash, candidate_hash)
+        mem_hash = self._scim_tokens.get(tenant_id)
+        return bool(mem_hash and secrets.compare_digest(mem_hash, candidate_hash))
+
+    async def _db_upsert_user(self, tenant_id: str, user: ScimUser) -> None:
+        if not self.enable_db:
+            return
+        try:
+            tenant_uuid = uuid.UUID(tenant_id)
+            payload = user.model_dump(mode="json")
+            async with tenant_session(tenant_id=str(tenant_uuid)) as session:
+                stmt = (
+                    pg_insert(ScimUserDb)
+                    .values(
+                        tenant_id=tenant_uuid,
+                        id=user.id,
+                        user_name=user.userName,
+                        data_json=payload,
+                    )
+                    .on_conflict_do_update(
+                        index_elements=["tenant_id", "id"],
+                        set_={"user_name": user.userName, "data_json": payload},
+                    )
+                )
+                await session.execute(stmt)
+                await session.commit()
+        except Exception as exc:
+            logger.debug("IdentityFederationAdapter._db_upsert_user skipped: %s", exc)
+
+    async def _db_list_users(self, tenant_id: str) -> list[ScimUser] | None:
+        if not self.enable_db:
+            return None
+        try:
+            tenant_uuid = uuid.UUID(tenant_id)
+            async with tenant_session(tenant_id=str(tenant_uuid)) as session:
+                res = await session.execute(
+                    select(ScimUserDb).where(ScimUserDb.tenant_id == tenant_uuid)
+                )
+                rows = res.scalars().all()
+                return [ScimUser.model_validate(r.data_json) for r in rows if r.data_json]
+        except Exception as exc:
+            logger.debug("IdentityFederationAdapter._db_list_users skipped: %s", exc)
+        return None
+
+    async def _db_get_user(self, tenant_id: str, user_id: str) -> ScimUser | None:
+        if not self.enable_db:
+            return None
+        try:
+            tenant_uuid = uuid.UUID(tenant_id)
+            async with tenant_session(tenant_id=str(tenant_uuid)) as session:
+                res = await session.execute(
+                    select(ScimUserDb).where(
+                        ScimUserDb.tenant_id == tenant_uuid,
+                        ScimUserDb.id == user_id,
+                    )
+                )
+                row = res.scalar_one_or_none()
+                if row and row.data_json:
+                    return ScimUser.model_validate(row.data_json)
+        except Exception as exc:
+            logger.debug("IdentityFederationAdapter._db_get_user skipped: %s", exc)
+        return None
+
+    async def _db_delete_user(self, tenant_id: str, user_id: str) -> bool | None:
+        if not self.enable_db:
+            return None
+        try:
+            tenant_uuid = uuid.UUID(tenant_id)
+            async with tenant_session(tenant_id=str(tenant_uuid)) as session:
+                res = await session.execute(
+                    delete(ScimUserDb).where(
+                        ScimUserDb.tenant_id == tenant_uuid,
+                        ScimUserDb.id == user_id,
+                    )
+                )
+                await session.commit()
+                return bool(res.rowcount and res.rowcount > 0)
+        except Exception as exc:
+            logger.debug("IdentityFederationAdapter._db_delete_user skipped: %s", exc)
+        return None
+
+    async def _db_upsert_group(self, tenant_id: str, group: ScimGroup) -> None:
+        if not self.enable_db:
+            return
+        try:
+            tenant_uuid = uuid.UUID(tenant_id)
+            payload = group.model_dump(mode="json")
+            async with tenant_session(tenant_id=str(tenant_uuid)) as session:
+                stmt = (
+                    pg_insert(ScimGroupDb)
+                    .values(
+                        tenant_id=tenant_uuid,
+                        id=group.id,
+                        display_name=group.displayName,
+                        data_json=payload,
+                    )
+                    .on_conflict_do_update(
+                        index_elements=["tenant_id", "id"],
+                        set_={"display_name": group.displayName, "data_json": payload},
+                    )
+                )
+                await session.execute(stmt)
+                await session.commit()
+        except Exception as exc:
+            logger.debug("IdentityFederationAdapter._db_upsert_group skipped: %s", exc)
+
+    async def _db_list_groups(self, tenant_id: str) -> list[ScimGroup] | None:
+        if not self.enable_db:
+            return None
+        try:
+            tenant_uuid = uuid.UUID(tenant_id)
+            async with tenant_session(tenant_id=str(tenant_uuid)) as session:
+                res = await session.execute(
+                    select(ScimGroupDb).where(ScimGroupDb.tenant_id == tenant_uuid)
+                )
+                rows = res.scalars().all()
+                return [ScimGroup.model_validate(r.data_json) for r in rows if r.data_json]
+        except Exception as exc:
+            logger.debug("IdentityFederationAdapter._db_list_groups skipped: %s", exc)
+        return None
+
+    async def _db_get_group(self, tenant_id: str, group_id: str) -> ScimGroup | None:
+        if not self.enable_db:
+            return None
+        try:
+            tenant_uuid = uuid.UUID(tenant_id)
+            async with tenant_session(tenant_id=str(tenant_uuid)) as session:
+                res = await session.execute(
+                    select(ScimGroupDb).where(
+                        ScimGroupDb.tenant_id == tenant_uuid,
+                        ScimGroupDb.id == group_id,
+                    )
+                )
+                row = res.scalar_one_or_none()
+                if row and row.data_json:
+                    return ScimGroup.model_validate(row.data_json)
+        except Exception as exc:
+            logger.debug("IdentityFederationAdapter._db_get_group skipped: %s", exc)
+        return None
+
+    async def _db_delete_group(self, tenant_id: str, group_id: str) -> bool | None:
+        if not self.enable_db:
+            return None
+        try:
+            tenant_uuid = uuid.UUID(tenant_id)
+            async with tenant_session(tenant_id=str(tenant_uuid)) as session:
+                res = await session.execute(
+                    delete(ScimGroupDb).where(
+                        ScimGroupDb.tenant_id == tenant_uuid,
+                        ScimGroupDb.id == group_id,
+                    )
+                )
+                await session.commit()
+                return bool(res.rowcount and res.rowcount > 0)
+        except Exception as exc:
+            logger.debug("IdentityFederationAdapter._db_delete_group skipped: %s", exc)
+        return None
 
     def _ensure_tenant_storage(self, tenant_id: str) -> None:
         if tenant_id not in self._users:
@@ -71,13 +325,18 @@ class IdentityFederationAdapter(IdentityFederationPort):
         config.updated_at = now
         self._saml_configs[config.tenant_id] = config
         self._ensure_tenant_storage(config.tenant_id)
+        await self._db_save_saml(config)
         return config
 
     async def get_saml_idp_config(self, tenant_id: str) -> SamlIdpConfig | None:
+        db_cfg = await self._db_load_saml(tenant_id)
+        if db_cfg is not None:
+            self._saml_configs[tenant_id] = db_cfg
+            return db_cfg
         return self._saml_configs.get(tenant_id)
 
     async def generate_sp_metadata(self, tenant_id: str) -> str:
-        config = self._saml_configs.get(tenant_id)
+        config = await self.get_saml_idp_config(tenant_id)
         sp_entity_id = config.sp_entity_id if config else "http://localhost:8000/saml"
         acs_url = (
             config.acs_url
@@ -205,7 +464,7 @@ class IdentityFederationAdapter(IdentityFederationPort):
     async def process_saml_response(
         self, tenant_id: str, saml_response_b64: str
     ) -> SamlAssertionPayload:
-        config = self._saml_configs.get(tenant_id)
+        config = await self.get_saml_idp_config(tenant_id)
         if not config or not config.enabled:
             raise ValueError(f"SAML IdP is not enabled for tenant '{tenant_id}'")
 
@@ -315,7 +574,9 @@ class IdentityFederationAdapter(IdentityFederationPort):
 
     async def generate_scim_token(self, tenant_id: str) -> str:
         token = f"scim_live_{secrets.token_urlsafe(32)}"
-        self._scim_tokens[tenant_id] = token
+        token_hash = self._hash_token(token)
+        self._scim_tokens[tenant_id] = token_hash
+        await self._db_save_scim_token(tenant_id, token_hash)
         return token
 
     async def list_scim_users(
@@ -326,7 +587,8 @@ class IdentityFederationAdapter(IdentityFederationPort):
         filter_query: str | None = None,
     ) -> ScimListResponse[ScimUser]:
         self._ensure_tenant_storage(tenant_id)
-        all_users = list(self._users[tenant_id].values())
+        db_users = await self._db_list_users(tenant_id)
+        all_users = db_users if db_users is not None else list(self._users[tenant_id].values())
 
         if filter_query:
             # Parse simple RFC 7644 eq filter: e.g. userName eq "user@example.com"
@@ -385,9 +647,13 @@ class IdentityFederationAdapter(IdentityFederationPort):
             ),
         )
         self._users[tenant_id][user_id] = scim_user
+        await self._db_upsert_user(tenant_id, scim_user)
         return scim_user
 
     async def get_scim_user(self, tenant_id: str, user_id: str) -> ScimUser | None:
+        db_user = await self._db_get_user(tenant_id, user_id)
+        if db_user is not None:
+            return db_user
         self._ensure_tenant_storage(tenant_id)
         return self._users[tenant_id].get(user_id)
 
@@ -395,7 +661,7 @@ class IdentityFederationAdapter(IdentityFederationPort):
         self, tenant_id: str, user_id: str, operations: list[dict[str, Any]]
     ) -> ScimUser:
         self._ensure_tenant_storage(tenant_id)
-        user = self._users[tenant_id].get(user_id)
+        user = await self.get_scim_user(tenant_id, user_id)
         if not user:
             raise KeyError(f"SCIM User '{user_id}' not found")
 
@@ -417,20 +683,21 @@ class IdentityFederationAdapter(IdentityFederationPort):
 
         user.meta.lastModified = now
         self._users[tenant_id][user_id] = user
+        await self._db_upsert_user(tenant_id, user)
         return user
 
     async def delete_scim_user(self, tenant_id: str, user_id: str) -> bool:
         self._ensure_tenant_storage(tenant_id)
-        if user_id in self._users[tenant_id]:
-            del self._users[tenant_id][user_id]
-            return True
-        return False
+        deleted_db = await self._db_delete_user(tenant_id, user_id)
+        deleted_mem = self._users[tenant_id].pop(user_id, None) is not None
+        return bool(deleted_db) if deleted_db is not None else deleted_mem
 
     async def list_scim_groups(
         self, tenant_id: str, start_index: int = 1, count: int = 20
     ) -> ScimListResponse[ScimGroup]:
         self._ensure_tenant_storage(tenant_id)
-        all_groups = list(self._groups[tenant_id].values())
+        db_groups = await self._db_list_groups(tenant_id)
+        all_groups = db_groups if db_groups is not None and len(db_groups) > 0 else list(self._groups[tenant_id].values())
         total = len(all_groups)
         start = max(1, start_index) - 1
         page_groups = all_groups[start : start + count]
@@ -473,9 +740,13 @@ class IdentityFederationAdapter(IdentityFederationPort):
             ),
         )
         self._groups[tenant_id][group_id] = scim_group
+        await self._db_upsert_group(tenant_id, scim_group)
         return scim_group
 
     async def get_scim_group(self, tenant_id: str, group_id: str) -> ScimGroup | None:
+        db_group = await self._db_get_group(tenant_id, group_id)
+        if db_group is not None:
+            return db_group
         self._ensure_tenant_storage(tenant_id)
         return self._groups[tenant_id].get(group_id)
 
@@ -483,7 +754,7 @@ class IdentityFederationAdapter(IdentityFederationPort):
         self, tenant_id: str, group_id: str, operations: list[dict[str, Any]]
     ) -> ScimGroup:
         self._ensure_tenant_storage(tenant_id)
-        group = self._groups[tenant_id].get(group_id)
+        group = await self.get_scim_group(tenant_id, group_id)
         if not group:
             raise KeyError(f"SCIM Group '{group_id}' not found")
 
@@ -518,14 +789,14 @@ class IdentityFederationAdapter(IdentityFederationPort):
 
         group.meta.lastModified = now
         self._groups[tenant_id][group_id] = group
+        await self._db_upsert_group(tenant_id, group)
         return group
 
     async def delete_scim_group(self, tenant_id: str, group_id: str) -> bool:
         self._ensure_tenant_storage(tenant_id)
-        if group_id in self._groups[tenant_id]:
-            del self._groups[tenant_id][group_id]
-            return True
-        return False
+        deleted_db = await self._db_delete_group(tenant_id, group_id)
+        deleted_mem = self._groups[tenant_id].pop(group_id, None) is not None
+        return bool(deleted_db) if deleted_db is not None else deleted_mem
 
     async def enforce_rbvac(
         self,

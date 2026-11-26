@@ -52,9 +52,6 @@ class SlackConnector(BaseConnector):
     async def validate_credentials(self, config: ConnectorConfig) -> bool:
         """Validate Slack bot token using auth.test."""
         cfg = config.configuration
-        if cfg.get("offline_sandbox", False):
-            return True
-
         token = cfg.get("bot_token") or cfg.get("access_token")
         if not token:
             return False
@@ -157,31 +154,6 @@ class SlackConnector(BaseConnector):
         highest_watermark = watermark
         discovered_docs: list[DiscoveredDocument] = []
         now_iso = datetime.now(UTC).isoformat()
-
-        # Offline sandbox / mock support
-        if cfg.get("offline_sandbox", False) or cfg.get("mock_messages"):
-            mock_msgs = cfg.get("mock_messages", {})
-            for ch in channels:
-                msgs = mock_msgs.get(ch, [])
-                for m in msgs:
-                    m_ts = str(m.get("ts", "0"))
-                    if float(m_ts) > float(watermark):
-                        replies = m.get("replies", []) if include_replies else []
-                        doc = self._format_thread_to_document(ch, m, replies)
-                        discovered_docs.append(doc)
-                        if float(m_ts) > float(highest_watermark):
-                            highest_watermark = m_ts
-
-            new_state = ConnectorSyncState(
-                cursor=f"slack_ts_{highest_watermark}",
-                watermark=highest_watermark,
-                last_sync_at=now_iso,
-                metadata={
-                    "channels": channels,
-                    "messages_synced": len(discovered_docs),
-                },
-            )
-            return discovered_docs, new_state
 
         # Live Slack Web API query
         headers = self._get_headers(config)

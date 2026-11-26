@@ -238,9 +238,13 @@ async def test_memory_stats_aggregation(memory_engine: CognitiveMemoryEngine):
 
 
 @pytest.mark.asyncio
-async def test_fastapi_memory_router():
+async def test_fastapi_memory_router(monkeypatch):
     """Verify HTTP API endpoints for Cognitive Memory."""
     from src.config import settings
+    from src.container import container
+
+    monkeypatch.setattr(container.cognitive_memory, "_repo", None)
+    monkeypatch.setattr(container.cognitive_memory, "_embedder", None)
 
     headers = {
         "X-Admin-Master-Key": settings.ADMIN_MASTER_KEY,

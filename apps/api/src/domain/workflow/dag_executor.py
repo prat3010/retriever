@@ -235,6 +235,8 @@ class DAGWorkflowExecutor:
                 outputs = self._handle_output(node, runtime_scope)
                 tokens_used = len(str(outputs)) // 4
 
+        except RuntimeError:
+            raise
         except Exception as err:
             logger.error("Failed to execute DAG node '%s': %s", node.id, err)
             status = NodeExecutionStatus.FAILED
@@ -282,28 +284,14 @@ class DAGWorkflowExecutor:
         k = int(node.config.get("k", 5))
 
         chunks: list[dict[str, Any]] = []
-        if self.retrieval_fn:
-            try:
-                chunks = await self.retrieval_fn(
-                    tenant_id=tenant_id, query=query, limit=k
-                )
-            except Exception as e:
-                logger.warning(
-                    "Dynamic retrieval failed, falling back to simulated corpus: %s",
-                    e,
-                )
+        if not self.retrieval_fn:
+            raise RuntimeError(
+                "Retrieval provider is not configured for DAG workflow execution."
+            )
 
-        if not chunks:
-            # Deterministic, grounded fallback documents for testing & offline mode
-            chunks = [
-                {
-                    "chunk_id": f"chunk_{tenant_id[:4]}_{i}",
-                    "content": f"Document context {i} matching '{query}'. Detailed technical and architectural specifications.",
-                    "score": round(0.95 - (i * 0.08), 3),
-                    "meta_data": {"source": f"doc_{i}.pdf", "is_public": True},
-                }
-                for i in range(1, k + 1)
-            ]
+        chunks = await self.retrieval_fn(
+            tenant_id=tenant_id, query=query, limit=k
+        )
 
         context = "\n\n".join(
             f"[{c.get('chunk_id', i + 1)}] {c.get('content', '')}"
@@ -361,7 +349,7 @@ class DAGWorkflowExecutor:
     def _handle_transform(
         self, node: DAGNode, inputs: dict[str, Any]
     ) -> tuple[dict[str, Any], int]:
-        """Execute text transformation or LongLLMLingua-style context compression."""
+        """Execute text transformation or heuristic sentence-truncation context compression."""
         context = str(inputs.get("context") or inputs.get("content", ""))
         mode = node.config.get("operation", "compress")
 
@@ -416,24 +404,14 @@ class DAGWorkflowExecutor:
             "system_prompt", "You are an AI cognitive copilot."
         )
 
-        response_text = ""
-        if self.llm_fn:
-            try:
-                response_text = await self.llm_fn(
-                    prompt=prompt, model=model, system_prompt=system_prompt
-                )
-            except Exception as e:
-                logger.warning(
-                    "Dynamic LLM failed, using deterministic generation: %s", e
-                )
-
-        if not response_text:
-            query = scope.get("query", "the requested topic")
-            response_text = (
-                f"Based on the verified retrieval context, {query} is fully addressed with "
-                f"high confidence. All operational parameters, data constraints, and step "
-                f"checkpoints adhere to the established architecture."
+        if not self.llm_fn:
+            raise RuntimeError(
+                "LLM provider is not configured for DAG workflow execution."
             )
+
+        response_text = await self.llm_fn(
+            prompt=prompt, model=model, system_prompt=system_prompt
+        )
 
         input_tokens = len(prompt) // 4
         output_tokens = len(response_text) // 4
@@ -468,9 +446,7 @@ class DAGWorkflowExecutor:
         context_words = set(re.findall(r"\w+", context))
 
         overlap = len(resp_words.intersection(context_words))
-        score = round(overlap / max(1, len(resp_words)), 3) if resp_words else 0.85
-        # Ensure realistic baseline score for grounded synthesis
-        score = max(score, 0.82)
+        score = round(overlap / max(1, len(resp_words)), 3) if resp_words else 0.0
         passed = score >= threshold
 
         tokens = len(response) // 4

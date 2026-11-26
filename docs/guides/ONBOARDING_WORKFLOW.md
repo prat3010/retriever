@@ -73,7 +73,7 @@ Now that the backend is fully configured and the data is verified, you can devel
 1. Initialize a new frontend project (e.g. Next.js, React, or mobile application).
 2. Install the JavaScript/TypeScript client SDK:
    ```bash
-   npm install @prat3010/retriever-client-js
+   npm install @prat3010/retriever-client
    ```
 3. Create a `.env` file in the root of the client project:
    ```env
@@ -83,7 +83,7 @@ Now that the backend is fully configured and the data is verified, you can devel
    ```
 4. Initialize the SDK in the code:
    ```typescript
-   import { RetrieverClient } from "@prat3010/retriever-client-js";
+   import { RetrieverClient } from "@prat3010/retriever-client";
 
    const client = new RetrieverClient({
      baseUrl: process.env.NEXT_PUBLIC_RETRIEVER_URL!,

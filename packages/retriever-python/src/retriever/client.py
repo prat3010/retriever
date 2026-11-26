@@ -26,34 +26,7 @@ from retriever.models import (
     SchematicDiagramDTO,
     SearchResponse,
     SearchResultItem,
-    SwarmDebateResult,
 )
-
-_SWARM_ROLE_ALIASES = {
-    "auditor": "forensic_auditor",
-    "synthesizer": "code_synthesizer",
-    "skeptic": "skeptic_critic",
-}
-
-
-def _normalize_swarm_roles(roles: list[str] | None) -> list[str]:
-    default_roles = ["planner", "forensic_auditor", "code_synthesizer", "skeptic_critic"]
-    return [_SWARM_ROLE_ALIASES.get(r, r) for r in (roles or default_roles)]
-
-
-def _parse_swarm_debate_result(data: dict[str, Any], roles: list[str]) -> SwarmDebateResult:
-    if "winning_consensus" in data or "consensus_confidence" in data:
-        pruned = data.get("hallucinations_pruned", [])
-        return SwarmDebateResult(
-            debate_id=data.get("debate_id", ""),
-            consensus_response=data.get("winning_consensus", ""),
-            quorum_confidence=data.get("consensus_confidence", 0.0),
-            rounds_evaluated=data.get("rounds_completed", 0),
-            participating_roles=data.get("active_roles", roles),
-            pruned_hallucinations_count=len(pruned) if isinstance(pruned, list) else int(pruned or 0),
-            consensus_reached=bool(data.get("quorum_reached", True)),
-        )
-    return SwarmDebateResult.model_validate(data)
 
 
 def _parse_memory_node(m: dict[str, Any], default_tenant_id: str) -> CognitiveMemoryNode:
@@ -236,28 +209,6 @@ class RetrieverClient:
         _handle_error(resp)
         return [_parse_memory_node(m, self.tenant_id) for m in resp.json()]
 
-    # ── Multi-Agent Swarm Quorum (Battery #22) ────────────────────────────────
-
-    def swarm_debate(
-        self,
-        task: str,
-        roles: list[str] | None = None,
-        max_rounds: int = 2,
-    ) -> SwarmDebateResult:
-        active_roles = _normalize_swarm_roles(roles)
-        payload = {
-            "tenant_id": self.tenant_id,
-            "prompt": task,
-            "active_roles": active_roles,
-            "max_rounds": max_rounds,
-        }
-        resp = self._client.post(
-            f"/v1/tenants/{self.tenant_id}/agentic/swarm/debate",
-            json=payload,
-        )
-        _handle_error(resp)
-        return _parse_swarm_debate_result(resp.json(), active_roles)
-
     # ── Universal MCP Protocol (Battery #19) ─────────────────────────────────
 
     def list_mcp_tools(self) -> list[McpToolDefinition]:
@@ -352,139 +303,6 @@ class RetrieverClient:
 
     def get_multimodal_vision_status(self) -> dict[str, Any]:
         resp = self._client.get("/v1/graph/multimodal/status")
-        _handle_error(resp)
-        return resp.json()
-
-    def get_voice_stream_url(
-        self,
-        session_id: str,
-        sensitivity: float = 0.65,
-        silence_threshold_ms: int = 400,
-        voice: str = "neural_natural",
-        speed: float = 1.0,
-    ) -> str:
-        """Returns the full WebSocket URL for full-duplex real-time voice streaming."""
-        ws_proto = "wss" if self.base_url.startswith("https") else "ws"
-        host = self.base_url.split("://")[-1].rstrip("/")
-        return (
-            f"{ws_proto}://{host}/v1/tenants/{self.tenant_id}/voice/stream/{session_id}"
-            f"?token={self.api_key}&sensitivity={sensitivity}&silence_threshold_ms={silence_threshold_ms}&voice={voice}&speed={speed}"
-        )
-
-    # ── Hierarchical Memory Augmentation with Graph-of-Thoughts (GoT) Planning (Battery #30 / M123) ──
-
-    def create_got_plan(
-        self,
-        query: str,
-        context: dict[str, Any] | None = None,
-        branch_factor: int = 3,
-        max_depth: int = 4,
-        prune_threshold: float = 0.35,
-        convergence_threshold: float = 0.85,
-    ) -> dict[str, Any]:
-        payload = {
-            "query": query,
-            "context": context or {},
-            "branch_factor": branch_factor,
-            "max_depth": max_depth,
-            "prune_threshold": prune_threshold,
-            "convergence_threshold": convergence_threshold,
-        }
-        resp = self._client.post(
-            f"/v1/tenants/{self.tenant_id}/got/plans", json=payload
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    def get_got_plan(self, plan_id: str) -> dict[str, Any]:
-        resp = self._client.get(f"/v1/tenants/{self.tenant_id}/got/plans/{plan_id}")
-        _handle_error(resp)
-        return resp.json()
-
-    def step_got_plan(
-        self,
-        plan_id: str,
-        action: str,
-        node_id: str | None = None,
-        parent_ids: list[str] | None = None,
-        feedback: str | None = None,
-    ) -> dict[str, Any]:
-        payload = {
-            "action": action,
-            "node_id": node_id,
-            "parent_ids": parent_ids,
-            "feedback": feedback,
-        }
-        resp = self._client.post(
-            f"/v1/tenants/{self.tenant_id}/got/plans/{plan_id}/step", json=payload
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    def execute_got_plan(
-        self, plan_id: str, max_iterations: int = 10
-    ) -> dict[str, Any]:
-        resp = self._client.post(
-            f"/v1/tenants/{self.tenant_id}/got/plans/{plan_id}/execute?max_iterations={max_iterations}"
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    def aggregate_got_thoughts(
-        self,
-        plan_id: str,
-        parent_node_ids: list[str],
-        prompt: str | None = None,
-    ) -> dict[str, Any]:
-        payload = {
-            "parent_node_ids": parent_node_ids,
-            "prompt": prompt,
-        }
-        resp = self._client.post(
-            f"/v1/tenants/{self.tenant_id}/got/plans/{plan_id}/aggregate", json=payload
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    def get_hierarchical_memory(self) -> dict[str, Any]:
-        resp = self._client.get(f"/v1/tenants/{self.tenant_id}/got/memory/hierarchy")
-        _handle_error(resp)
-        return resp.json()
-
-    def distill_got_plan(
-        self,
-        plan_id: str,
-        target_tier: str = "L3_SEMANTIC",
-        distillation_prompt: str | None = None,
-    ) -> dict[str, Any]:
-        payload: dict[str, Any] = {
-            "graph_id": plan_id,
-            "target_layer": target_tier,
-        }
-        if distillation_prompt is not None:
-            payload["distillation_prompt"] = distillation_prompt
-        resp = self._client.post(
-            f"/v1/tenants/{self.tenant_id}/got/memory/distill", json=payload
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    def simulate_got_math(
-        self,
-        thoughts_generated: int = 5,
-        aggregation_in_degree: int = 3,
-        depth: int = 4,
-        ebbinghaus_elapsed_hours: float = 24.0,
-        retention_factor_s: float = 18.0,
-    ) -> dict[str, Any]:
-        payload = {
-            "thoughts_generated": thoughts_generated,
-            "aggregation_in_degree": aggregation_in_degree,
-            "depth": depth,
-            "ebbinghaus_elapsed_hours": ebbinghaus_elapsed_hours,
-            "retention_factor_s": retention_factor_s,
-        }
-        resp = self._client.post("/v1/got/simulate", json=payload)
         _handle_error(resp)
         return resp.json()
 
@@ -598,26 +416,6 @@ class AsyncRetrieverClient:
                 except Exception:
                     yield ReActEvent(type="token", content=data_str)
 
-    async def swarm_debate(
-        self,
-        task: str,
-        roles: list[str] | None = None,
-        max_rounds: int = 2,
-    ) -> SwarmDebateResult:
-        active_roles = _normalize_swarm_roles(roles)
-        payload = {
-            "tenant_id": self.tenant_id,
-            "prompt": task,
-            "active_roles": active_roles,
-            "max_rounds": max_rounds,
-        }
-        resp = await self._client.post(
-            f"/v1/tenants/{self.tenant_id}/agentic/swarm/debate",
-            json=payload,
-        )
-        _handle_error(resp)
-        return _parse_swarm_debate_result(resp.json(), active_roles)
-
     # ── Community Connectors & CDC Pipeline (Battery #23) ──────────────────────
 
     async def list_connector_manifests(self) -> list[ConnectorManifestDTO]:
@@ -708,26 +506,10 @@ class AsyncRetrieverClient:
         _handle_error(resp)
         return resp.json()
 
-    def get_voice_stream_url(
-        self,
-        session_id: str,
-        sensitivity: float = 0.65,
-        silence_threshold_ms: int = 400,
-        voice: str = "neural_natural",
-        speed: float = 1.0,
-    ) -> str:
-        """Returns the full WebSocket URL for full-duplex real-time voice streaming."""
-        ws_proto = "wss" if self.base_url.startswith("https") else "ws"
-        host = self.base_url.split("://")[-1].rstrip("/")
-        return (
-            f"{ws_proto}://{host}/v1/tenants/{self.tenant_id}/voice/stream/{session_id}"
-            f"?token={self.api_key}&sensitivity={sensitivity}&silence_threshold_ms={silence_threshold_ms}&voice={voice}&speed={speed}"
-        )
-
     # ── Zero-Knowledge Proof (ZKP) Vector Attestation & Grounding (Battery #26 / M118) ──
 
-    async def get_zkp_health(self) -> dict[str, Any]:
-        resp = await self._client.get("/v1/zkp/health")
+    async def get_attestation_health(self) -> dict[str, Any]:
+        resp = await self._client.get("/v1/attestation/health")
         _handle_error(resp)
         return resp.json()
 
@@ -735,7 +517,7 @@ class AsyncRetrieverClient:
         self, document_id: str, chunks: list[dict[str, Any]] | None = None
     ) -> dict[str, Any]:
         resp = await self._client.post(
-            f"/v1/tenants/{self.tenant_id}/zkp/merkle-root/{document_id}",
+            f"/v1/tenants/{self.tenant_id}/attestation/merkle-root/{document_id}",
             json={"chunks": chunks or []},
         )
         _handle_error(resp)
@@ -748,7 +530,7 @@ class AsyncRetrieverClient:
         chunks: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         resp = await self._client.post(
-            f"/v1/tenants/{self.tenant_id}/zkp/proof/chunk/{chunk_id}",
+            f"/v1/tenants/{self.tenant_id}/attestation/proof/chunk/{chunk_id}",
             json={"document_id": document_id, "chunks": chunks or []},
         )
         _handle_error(resp)
@@ -774,7 +556,7 @@ class AsyncRetrieverClient:
             "ttl_seconds": ttl_seconds,
         }
         resp = await self._client.post(
-            f"/v1/tenants/{self.tenant_id}/zkp/attest", json=payload
+            f"/v1/tenants/{self.tenant_id}/attestation/attest", json=payload
         )
         _handle_error(resp)
         return resp.json()
@@ -792,7 +574,7 @@ class AsyncRetrieverClient:
             "response": response_text,
             "expected_document_root": expected_document_root,
         }
-        resp = await self._client.post("/v1/zkp/verify", json=payload)
+        resp = await self._client.post("/v1/attestation/verify", json=payload)
         _handle_error(resp)
         return resp.json()
 
@@ -800,7 +582,7 @@ class AsyncRetrieverClient:
         self, limit: int = 50
     ) -> list[dict[str, Any]]:
         resp = await self._client.get(
-            f"/v1/tenants/{self.tenant_id}/zkp/certificates", params={"limit": limit}
+            f"/v1/tenants/{self.tenant_id}/attestation/certificates", params={"limit": limit}
         )
         _handle_error(resp)
         return resp.json()
@@ -912,355 +694,5 @@ class AsyncRetrieverClient:
         resp = await self._client.post(
             f"/v1/tenants/{self.tenant_id}/identity/rbvac/simulate", json=payload
         )
-        _handle_error(resp)
-        return resp.json()
-
-    # --- Continuous DPO / ORPO Preference Fine-Tuning (M120) ---
-
-    async def get_tuning_config(self) -> dict[str, Any]:
-        resp = await self._client.get(f"/v1/tenants/{self.tenant_id}/tuning/config")
-        _handle_error(resp)
-        return resp.json()
-
-    async def update_tuning_config(
-        self, config_payload: dict[str, Any]
-    ) -> dict[str, Any]:
-        config_payload["tenant_id"] = self.tenant_id
-        resp = await self._client.put(
-            f"/v1/tenants/{self.tenant_id}/tuning/config", json=config_payload
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def list_preference_pairs(
-        self, limit: int = 50, offset: int = 0
-    ) -> dict[str, Any]:
-        params = {"limit": limit, "offset": offset}
-        resp = await self._client.get(
-            f"/v1/tenants/{self.tenant_id}/tuning/pairs", params=params
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def harvest_preference_pair(
-        self,
-        prompt: str,
-        winning_response: str,
-        losing_response: str,
-        source_message_id: str | None = None,
-        feedback_rating: int = 1,
-        tags: list[str] | None = None,
-    ) -> dict[str, Any]:
-        payload = {
-            "prompt": prompt,
-            "winning_response": winning_response,
-            "losing_response": losing_response,
-            "source_message_id": source_message_id,
-            "feedback_rating": feedback_rating,
-            "tags": tags or [],
-        }
-        resp = await self._client.post(
-            f"/v1/tenants/{self.tenant_id}/tuning/pairs", json=payload
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def delete_preference_pair(self, pair_id: str) -> bool:
-        resp = await self._client.delete(
-            f"/v1/tenants/{self.tenant_id}/tuning/pairs/{pair_id}"
-        )
-        _handle_error(resp)
-        return True
-
-    async def trigger_tuning_job(
-        self,
-        objective: str = "dpo",
-        hyperparams: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
-        payload = {"objective": objective, "hyperparameters": hyperparams}
-        resp = await self._client.post(
-            f"/v1/tenants/{self.tenant_id}/tuning/jobs", json=payload
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def list_tuning_jobs(self, limit: int = 20) -> list[dict[str, Any]]:
-        params = {"limit": limit}
-        resp = await self._client.get(
-            f"/v1/tenants/{self.tenant_id}/tuning/jobs", params=params
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def get_tuning_job(self, job_id: str) -> dict[str, Any]:
-        resp = await self._client.get(
-            f"/v1/tenants/{self.tenant_id}/tuning/jobs/{job_id}"
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def promote_tuning_adapter(self, job_id: str) -> dict[str, Any]:
-        resp = await self._client.post(
-            f"/v1/tenants/{self.tenant_id}/tuning/jobs/{job_id}/promote"
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def rollback_tuning_adapter(
-        self, target_adapter_id: str | None = None
-    ) -> dict[str, Any]:
-        url = f"/v1/tenants/{self.tenant_id}/tuning/rollback"
-        params = {"target_adapter_id": target_adapter_id} if target_adapter_id else {}
-        resp = await self._client.post(url, params=params)
-        _handle_error(resp)
-        return resp.json()
-
-    async def simulate_tuning_math(
-        self,
-        prompt: str,
-        beta: float = 0.1,
-        lambda_orpo: float = 0.1,
-        pi_theta_win_prob: float = 0.85,
-        pi_ref_win_prob: float = 0.50,
-        pi_theta_lose_prob: float = 0.15,
-        pi_ref_lose_prob: float = 0.50,
-    ) -> dict[str, Any]:
-        payload = {
-            "prompt": prompt,
-            "beta": beta,
-            "lambda_orpo": lambda_orpo,
-            "pi_theta_win_prob": pi_theta_win_prob,
-            "pi_ref_win_prob": pi_ref_win_prob,
-            "pi_theta_lose_prob": pi_theta_lose_prob,
-            "pi_ref_lose_prob": pi_ref_lose_prob,
-        }
-        resp = await self._client.post("/v1/tuning/math/simulate", json=payload)
-        _handle_error(resp)
-        return resp.json()
-
-    # --- Benchmark Gatekeeper (M122) ---
-
-    async def list_benchmark_suites(self) -> list[dict[str, Any]]:
-        resp = await self._client.get(f"/v1/tenants/{self.tenant_id}/benchmarks/suites")
-        _handle_error(resp)
-        return resp.json()
-
-    async def create_benchmark_suite(
-        self,
-        name: str,
-        description: str = "",
-        k_cutoff: int = 10,
-        gate_policy: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
-        payload = {
-            "name": name,
-            "description": description,
-            "k_cutoff": k_cutoff,
-            "gate_policy": gate_policy,
-        }
-        resp = await self._client.post(
-            f"/v1/tenants/{self.tenant_id}/benchmarks/suites", json=payload
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def list_benchmark_runs(
-        self, suite_id: str | None = None
-    ) -> list[dict[str, Any]]:
-        query = f"?suite_id={suite_id}" if suite_id else ""
-        resp = await self._client.get(
-            f"/v1/tenants/{self.tenant_id}/benchmarks/runs{query}"
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def get_benchmark_run(self, run_id: str) -> dict[str, Any]:
-        resp = await self._client.get(
-            f"/v1/tenants/{self.tenant_id}/benchmarks/runs/{run_id}"
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def trigger_benchmark_run(
-        self,
-        suite_id: str,
-        checkpoint_or_commit: str,
-        is_baseline: bool = False,
-        samples: list[dict[str, Any]] | None = None,
-    ) -> dict[str, Any]:
-        payload = {
-            "suite_id": suite_id,
-            "checkpoint_or_commit": checkpoint_or_commit,
-            "is_baseline": is_baseline,
-            "samples": samples,
-        }
-        resp = await self._client.post(
-            f"/v1/tenants/{self.tenant_id}/benchmarks/runs", json=payload
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def evaluate_regression_gate(
-        self,
-        suite_id: str,
-        candidate_run_id: str,
-        baseline_run_id: str | None = None,
-    ) -> dict[str, Any]:
-        payload = {
-            "suite_id": suite_id,
-            "candidate_run_id": candidate_run_id,
-            "baseline_run_id": baseline_run_id,
-        }
-        resp = await self._client.post(
-            f"/v1/tenants/{self.tenant_id}/benchmarks/evaluate-gate", json=payload
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def simulate_benchmark_math(
-        self,
-        baseline_mean: float,
-        baseline_std: float,
-        candidate_mean: float,
-        candidate_std: float,
-        baseline_n: int = 30,
-        candidate_n: int = 30,
-        metric_type: str = "latency_p95",
-        alpha: float = 0.05,
-        tolerance_threshold_pct: float = 10.0,
-    ) -> dict[str, Any]:
-        payload = {
-            "metric_type": metric_type,
-            "baseline_mean": baseline_mean,
-            "baseline_std": baseline_std,
-            "baseline_n": baseline_n,
-            "candidate_mean": candidate_mean,
-            "candidate_std": candidate_std,
-            "candidate_n": candidate_n,
-            "alpha": alpha,
-            "tolerance_threshold_pct": tolerance_threshold_pct,
-        }
-        resp = await self._client.post("/v1/benchmarks/math/simulate", json=payload)
-        _handle_error(resp)
-        return resp.json()
-
-    # ── Hierarchical Memory Augmentation with Graph-of-Thoughts (GoT) Planning (Battery #30 / M123) ──
-
-    async def create_got_plan(
-        self,
-        query: str,
-        context: dict[str, Any] | None = None,
-        branch_factor: int = 3,
-        max_depth: int = 4,
-        prune_threshold: float = 0.35,
-        convergence_threshold: float = 0.85,
-    ) -> dict[str, Any]:
-        payload = {
-            "query": query,
-            "context": context or {},
-            "branch_factor": branch_factor,
-            "max_depth": max_depth,
-            "prune_threshold": prune_threshold,
-            "convergence_threshold": convergence_threshold,
-        }
-        resp = await self._client.post(
-            f"/v1/tenants/{self.tenant_id}/got/plans", json=payload
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def get_got_plan(self, plan_id: str) -> dict[str, Any]:
-        resp = await self._client.get(
-            f"/v1/tenants/{self.tenant_id}/got/plans/{plan_id}"
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def step_got_plan(
-        self,
-        plan_id: str,
-        action: str,
-        node_id: str | None = None,
-        parent_ids: list[str] | None = None,
-        feedback: str | None = None,
-    ) -> dict[str, Any]:
-        payload = {
-            "action": action,
-            "node_id": node_id,
-            "parent_ids": parent_ids,
-            "feedback": feedback,
-        }
-        resp = await self._client.post(
-            f"/v1/tenants/{self.tenant_id}/got/plans/{plan_id}/step", json=payload
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def execute_got_plan(
-        self, plan_id: str, max_iterations: int = 10
-    ) -> dict[str, Any]:
-        resp = await self._client.post(
-            f"/v1/tenants/{self.tenant_id}/got/plans/{plan_id}/execute?max_iterations={max_iterations}"
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def aggregate_got_thoughts(
-        self,
-        plan_id: str,
-        parent_node_ids: list[str],
-        prompt: str | None = None,
-    ) -> dict[str, Any]:
-        payload = {
-            "parent_node_ids": parent_node_ids,
-            "prompt": prompt,
-        }
-        resp = await self._client.post(
-            f"/v1/tenants/{self.tenant_id}/got/plans/{plan_id}/aggregate", json=payload
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def get_hierarchical_memory(self) -> dict[str, Any]:
-        resp = await self._client.get(
-            f"/v1/tenants/{self.tenant_id}/got/memory/hierarchy"
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def distill_got_plan(
-        self,
-        plan_id: str,
-        target_tier: str = "L3_SEMANTIC",
-        distillation_prompt: str | None = None,
-    ) -> dict[str, Any]:
-        payload: dict[str, Any] = {
-            "graph_id": plan_id,
-            "target_layer": target_tier,
-        }
-        if distillation_prompt is not None:
-            payload["distillation_prompt"] = distillation_prompt
-        resp = await self._client.post(
-            f"/v1/tenants/{self.tenant_id}/got/memory/distill", json=payload
-        )
-        _handle_error(resp)
-        return resp.json()
-
-    async def simulate_got_math(
-        self,
-        thoughts_generated: int = 5,
-        aggregation_in_degree: int = 3,
-        depth: int = 4,
-        ebbinghaus_elapsed_hours: float = 24.0,
-        retention_factor_s: float = 18.0,
-    ) -> dict[str, Any]:
-        payload = {
-            "thoughts_generated": thoughts_generated,
-            "aggregation_in_degree": aggregation_in_degree,
-            "depth": depth,
-            "ebbinghaus_elapsed_hours": ebbinghaus_elapsed_hours,
-            "retention_factor_s": retention_factor_s,
-        }
-        resp = await self._client.post("/v1/got/simulate", json=payload)
         _handle_error(resp)
         return resp.json()

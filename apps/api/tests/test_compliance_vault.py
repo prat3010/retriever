@@ -150,11 +150,11 @@ def test_cryptographic_compliance_certificate():
 
 
 @patch(
-    "src.routers.admin.hard_purge_service.purge_document_with_certificate",
+    "src.routers.admin_tenants.hard_purge_service.purge_document_with_certificate",
     new_callable=AsyncMock,
 )
 @patch(
-    "src.routers.admin.hard_purge_service.purge_tenant_with_certificate",
+    "src.routers.admin_tenants.hard_purge_service.purge_tenant_with_certificate",
     new_callable=AsyncMock,
 )
 def test_admin_compliance_vault_endpoints(mock_purge_tenant, mock_purge_doc):

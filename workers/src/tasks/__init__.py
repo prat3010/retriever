@@ -72,35 +72,6 @@ def _build_envelope(event_type: str, payload: dict, trace_id: str = "") -> dict:
     }
 
 
-# ponytail: local OCR fallback for scanned PDFs and images
-def _ocr_with_tesseract(path: str, mime_type: str) -> str:
-    try:
-        import pytesseract
-        from PIL import Image
-        import io
-    except ImportError:
-        return ""
-    try:
-        if mime_type == "application/pdf":
-            import pdfplumber
-
-            texts = []
-            with pdfplumber.open(path) as pdf:
-                for i, page in enumerate(pdf.pages):
-                    img = page.to_image(resolution=200)
-                    buf = io.BytesIO()
-                    img.save(buf, format="PNG")
-                    buf.seek(0)
-                    text = pytesseract.image_to_string(Image.open(buf))
-                    if text.strip():
-                        texts.append(f"--- Page {i + 1} ---\n{text}")
-            return "\n\n".join(texts)
-        else:
-            return pytesseract.image_to_string(Image.open(path))
-    except Exception:
-        return ""
-
-
 # ponytail: Baidu PP-OCR fallback via rapidocr_onnxruntime for scanned PDFs and images
 def _ocr_with_rapidocr(path: str, mime_type: str) -> str:
     try:
@@ -368,25 +339,9 @@ async def _run_process_document(
 
         try:
             text_content = extract_text_from_file(parse_target_path)
-            # ponytail: OCR fallback chain — rapidocr first, then tesseract, then vision
-            ocr_cfg = config_val.get("ocr_settings", {})
-            ocr_provider = ocr_cfg.get(
-                "provider", os.environ.get("DEFAULT_OCR_PROVIDER", "rapidocr")
-            ).lower()
-
+            # ponytail: OCR fallback via rapidocr_onnxruntime, then vision
             if not text_content.strip() and mime_type:
-                if ocr_provider == "rapidocr":
-                    text_content = _ocr_with_rapidocr(parse_target_path, mime_type)
-                    if not text_content.strip():
-                        text_content = _ocr_with_tesseract(parse_target_path, mime_type)
-                elif ocr_provider == "tesseract":
-                    text_content = _ocr_with_tesseract(parse_target_path, mime_type)
-                    if not text_content.strip():
-                        text_content = _ocr_with_rapidocr(parse_target_path, mime_type)
-                else:
-                    text_content = _ocr_with_rapidocr(
-                        parse_target_path, mime_type
-                    ) or _ocr_with_tesseract(parse_target_path, mime_type)
+                text_content = _ocr_with_rapidocr(parse_target_path, mime_type)
 
             if not text_content.strip() and mime_type:
                 text_content = _describe_with_vision(

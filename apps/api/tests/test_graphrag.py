@@ -153,7 +153,7 @@ def test_infra_capabilities_graph_detection():
 # ── 5. Integration Test: Admin Graph Endpoints ──────────────────────────────
 
 
-@patch("src.routers.admin.config_service.get_tenant_config", new_callable=AsyncMock)
+@patch("src.routers.admin_graph.config_service.get_tenant_config", new_callable=AsyncMock)
 def test_admin_graph_capabilities_and_summary(mock_get_cfg):
     """Verify GET /v1/admin/tenants/{tenantId}/graph/capabilities endpoint."""
     from src.adapters.api.security import verify_admin_key

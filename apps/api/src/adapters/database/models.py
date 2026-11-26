@@ -784,111 +784,6 @@ class AgentCheckpointDb(Base):
     )
 
 
-class CompiledPromptProgramDb(Base):
-    """Persisted compiled DSPy prompt programs with metric evaluation scores and few-shot exemplars."""
-
-    __tablename__ = "compiled_prompt_programs"
-
-    program_id = Column(String(128), primary_key=True)
-    tenant_id = Column(
-        UUID(as_uuid=True),
-        ForeignKey("tenants.tenant_id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
-    name = Column(String(128), nullable=False, default="rag_cot_optimized")
-    signature_name = Column(String(128), nullable=False, default="RAGAnswerSignature")
-    optimizer = Column(String(64), nullable=False, default="BootstrapFewShot")
-    dataset_id = Column(String(128), nullable=True)
-    baseline_score = Column(Float, nullable=False, default=0.0)
-    compiled_score = Column(Float, nullable=False, default=0.0)
-    improvement_pct = Column(Float, nullable=False, default=0.0)
-    metric_name = Column(
-        String(64), nullable=False, default="faithfulness_and_relevancy"
-    )
-    compiled_instruction = Column(Text, nullable=False, default="")
-    few_shot_demos = Column(JSONB, nullable=False, default=list)
-    is_active = Column(Boolean, nullable=False, default=False)
-    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
-
-    __table_args__ = (
-        Index("ix_compiled_prompts_tenant", "tenant_id"),
-        Index("ix_compiled_prompts_tenant_active", "tenant_id", "is_active"),
-    )
-
-
-class WorkflowExecutionDb(Base):
-    """Persisted state, status, and metadata for durable asynchronous workflow executions."""
-
-    __tablename__ = "workflow_executions"
-
-    execution_id = Column(String(128), primary_key=True)
-    tenant_id = Column(
-        UUID(as_uuid=True),
-        ForeignKey("tenants.tenant_id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
-    workflow_name = Column(String(128), nullable=False, index=True)
-    status = Column(String(32), nullable=False, default="queued", index=True)
-    trigger_event = Column(String(128), nullable=True)
-    idempotency_key = Column(String(128), nullable=True, index=True)
-    input_payload = Column(JSONB, nullable=False, default=dict)
-    output_payload = Column(JSONB, nullable=False, default=dict)
-    total_steps = Column(Integer, nullable=False, default=0)
-    completed_steps = Column(Integer, nullable=False, default=0)
-    current_step_name = Column(String(128), nullable=True)
-    error_message = Column(Text, nullable=True)
-    webhook_url = Column(String(512), nullable=True)
-    started_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
-    completed_at = Column(DateTime(timezone=True), nullable=True)
-    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
-    updated_at = Column(
-        DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
-    )
-
-    __table_args__ = (
-        Index("ix_workflow_executions_tenant_status", "tenant_id", "status"),
-        Index("ix_workflow_executions_tenant_name", "tenant_id", "workflow_name"),
-        Index("ix_workflow_executions_tenant_idemp", "tenant_id", "idempotency_key"),
-    )
-
-
-class WorkflowStepCheckpointDb(Base):
-    """Persisted step-level checkpoint and memoized output for zero-loss recovery."""
-
-    __tablename__ = "workflow_step_checkpoints"
-
-    step_id = Column(String(256), primary_key=True)  # {execution_id}:{step_name}
-    execution_id = Column(
-        String(128),
-        ForeignKey("workflow_executions.execution_id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
-    tenant_id = Column(
-        UUID(as_uuid=True),
-        ForeignKey("tenants.tenant_id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
-    step_name = Column(String(128), nullable=False)
-    step_index = Column(Integer, nullable=False, default=0)
-    status = Column(String(32), nullable=False, default="pending")
-    attempts = Column(Integer, nullable=False, default=0)
-    max_attempts = Column(Integer, nullable=False, default=3)
-    memoized_output = Column(JSONB, nullable=False, default=dict)
-    error_details = Column(Text, nullable=True)
-    execution_time_ms = Column(Float, nullable=False, default=0.0)
-    started_at = Column(DateTime(timezone=True), nullable=True)
-    completed_at = Column(DateTime(timezone=True), nullable=True)
-
-    __table_args__ = (
-        Index("ix_workflow_steps_exec_step", "execution_id", "step_name"),
-        Index("ix_workflow_steps_tenant_status", "tenant_id", "status"),
-    )
-
-
 class EdgeNodeDb(Base):
     """Registered edge node device metadata for Sovereign Edge distribution (M98)."""
 
@@ -934,69 +829,6 @@ class EdgeSyncCheckpointDb(Base):
     )
 
 
-class VoiceSessionDb(Base):
-    """Sovereign edge WebRTC voice session entity (M100)."""
-
-    __tablename__ = "voice_sessions"
-
-    session_id = Column(String(128), primary_key=True)
-    tenant_id = Column(
-        UUID(as_uuid=True),
-        ForeignKey("tenants.tenant_id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
-    user_id = Column(String(128), nullable=False, default="usr_anonymous")
-    state = Column(String(32), nullable=False, default="initializing")
-    sample_rate_hz = Column(Integer, nullable=False, default=16000)
-    channels = Column(Integer, nullable=False, default=1)
-    vad_sensitivity = Column(Float, nullable=False, default=0.65)
-    selected_voice = Column(String(64), nullable=False, default="neural_natural")
-    audio_codec = Column(String(32), nullable=False, default="pcm16")
-    total_turns = Column(Integer, nullable=False, default=0)
-    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
-    connected_at = Column(DateTime(timezone=True), nullable=True)
-    last_ping_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
-    meta_data = Column(JSONB, nullable=False, default=dict)
-
-    tenant = relationship("TenantDb")
-
-    __table_args__ = (Index("ix_voice_sessions_tenant_state", "tenant_id", "state"),)
-
-
-class VoiceTurnDb(Base):
-    """Conversational voice turn with latency telemetry (M100)."""
-
-    __tablename__ = "voice_turns"
-
-    turn_id = Column(String(128), primary_key=True)
-    session_id = Column(
-        String(128),
-        ForeignKey("voice_sessions.session_id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
-    tenant_id = Column(
-        UUID(as_uuid=True),
-        ForeignKey("tenants.tenant_id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
-    user_transcript = Column(Text, nullable=False)
-    agent_response_text = Column(Text, nullable=False)
-    time_to_transcribe_ms = Column(Float, nullable=False, default=0.0)
-    time_to_first_audio_byte_ms = Column(Float, nullable=False, default=0.0)
-    total_turn_duration_ms = Column(Float, nullable=False, default=0.0)
-    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
-
-    session = relationship("VoiceSessionDb")
-    tenant = relationship("TenantDb")
-
-    __table_args__ = (
-        Index("ix_voice_turns_session_created", "session_id", "created_at"),
-    )
-
-
 class CognitiveMemoryDb(Base):
     """Consolidated cognitive agent episodic and procedural memory (M108)."""
 
@@ -1030,78 +862,152 @@ class CognitiveMemoryDb(Base):
     )
 
 
-class GoTGraphDb(Base):
-    """Persistent Graph-of-Thoughts Reasoning Plan Graph (M123)."""
+class MerkleDocumentRootDb(Base):
+    """Persistent binary Merkle tree root commitment for a document (M118)."""
 
-    __tablename__ = "got_graphs"
+    __tablename__ = "merkle_document_roots"
 
-    graph_id = Column(String(64), primary_key=True)
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     tenant_id = Column(
         UUID(as_uuid=True),
         ForeignKey("tenants.tenant_id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
-    query = Column(Text, nullable=False)
-    root_id = Column(String(64), nullable=False)
-    is_converged = Column(Boolean, nullable=False, default=False)
-    best_score = Column(Float, nullable=False, default=0.0)
-    optimal_path = Column(JSONB, nullable=False, default=list)
-    total_tokens = Column(Integer, nullable=False, default=0)
-    total_latency_ms = Column(Float, nullable=False, default=0.0)
+    document_id = Column(String(255), nullable=False, index=True)
+    root_hash = Column(String(128), nullable=False)
+    chunk_count = Column(Integer, nullable=False, default=0)
+    tree_depth = Column(Integer, nullable=False, default=0)
+    levels_json = Column(JSONB, nullable=False, default=list)
+    chunk_id_map = Column(JSONB, nullable=False, default=dict)
+    computed_at = Column(Float, nullable=False)
     created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
-    updated_at = Column(
-        DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
-    )
 
     tenant = relationship("TenantDb")
-    thoughts = relationship(
-        "GoTThoughtDb", back_populates="graph", cascade="all, delete-orphan"
-    )
 
     __table_args__ = (
-        Index("ix_got_graphs_tenant_converged", "tenant_id", "is_converged"),
+        UniqueConstraint(
+            "tenant_id", "document_id", name="uq_merkle_document_roots_tenant_doc"
+        ),
     )
 
 
-class GoTThoughtDb(Base):
-    """Discrete reasoning thought vertex in persistent GoT Graph (M123)."""
+class GroundingCertificateDb(Base):
+    """Persistent Ed25519-signed Grounding Certificate audit record (M118)."""
 
-    __tablename__ = "got_thoughts"
+    __tablename__ = "grounding_certificates"
 
-    thought_id = Column(String(64), primary_key=True)
-    graph_id = Column(
-        String(64),
-        ForeignKey("got_graphs.graph_id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
+    certificate_id = Column(String(64), primary_key=True)
     tenant_id = Column(
         UUID(as_uuid=True),
         ForeignKey("tenants.tenant_id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
-    prompt = Column(Text, nullable=False)
-    content = Column(Text, nullable=False)
-    thought_type = Column(String(50), nullable=False, default="generation")
-    status = Column(String(50), nullable=False, default="scored")
-    parent_ids = Column(JSONB, nullable=False, default=list)
-    child_ids = Column(JSONB, nullable=False, default=list)
-    score = Column(Float, nullable=False, default=0.0)
-    grounding_score = Column(Float, nullable=False, default=0.0)
-    coherence_score = Column(Float, nullable=False, default=0.0)
-    constraint_score = Column(Float, nullable=False, default=0.0)
-    token_cost = Column(Integer, nullable=False, default=0)
-    latency_ms = Column(Float, nullable=False, default=0.0)
-    iteration_depth = Column(Integer, nullable=False, default=0)
-    is_optimal_path = Column(Boolean, nullable=False, default=False)
-    meta_data = Column(JSONB, nullable=False, default=dict)
+    document_id = Column(String(255), nullable=False, index=True)
+    document_merkle_root = Column(String(128), nullable=False)
+    query_hash = Column(String(128), nullable=False)
+    response_hash = Column(String(128), nullable=False)
+    similarity_bound = Column(Float, nullable=False, default=0.7)
+    chunk_commitments = Column(JSONB, nullable=False, default=list)
+    issued_at = Column(Float, nullable=False)
+    expires_at = Column(Float, nullable=True)
+    authority_public_key = Column(String(128), nullable=False)
+    attestation_signature = Column(String(256), nullable=False)
     created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
 
-    graph = relationship("GoTGraphDb", back_populates="thoughts")
     tenant = relationship("TenantDb")
 
     __table_args__ = (
-        Index("ix_got_thoughts_graph_depth", "graph_id", "iteration_depth"),
+        Index("ix_grounding_certs_tenant_issued", "tenant_id", "issued_at"),
     )
+
+
+class TenantGuardrailPolicyDb(Base):
+    """Persisted per-tenant programmable guardrail policy (R3.4)."""
+
+    __tablename__ = "tenant_guardrail_policies"
+
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("tenants.tenant_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    config_json = Column(JSONB, nullable=False, default=dict)
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now)
+
+
+class GuardrailViolationDb(Base):
+    """Persisted per-tenant guardrail violation audit record (R3.4)."""
+
+    __tablename__ = "guardrail_violations"
+
+    violation_id = Column(String(64), primary_key=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("tenants.tenant_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    payload_json = Column(JSONB, nullable=False, default=dict)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class TenantSamlConfigDb(Base):
+    """Persisted per-tenant SAML 2.0 IdP configuration (R3.4)."""
+
+    __tablename__ = "tenant_saml_configs"
+
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("tenants.tenant_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    config_json = Column(JSONB, nullable=False, default=dict)
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now)
+
+
+class TenantScimTokenDb(Base):
+    """Persisted SHA-256 hashed SCIM 2.0 bearer token per tenant (R3.4)."""
+
+    __tablename__ = "tenant_scim_tokens"
+
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("tenants.tenant_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    token_hash = Column(String(64), nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class ScimUserDb(Base):
+    """Persisted SCIM 2.0 user entity per tenant (R3.4)."""
+
+    __tablename__ = "scim_users"
+
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("tenants.tenant_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    id = Column(String(128), primary_key=True)
+    user_name = Column(String(255), nullable=False, default="")
+    data_json = Column(JSONB, nullable=False, default=dict)
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now)
+
+
+class ScimGroupDb(Base):
+    """Persisted SCIM 2.0 group entity per tenant (R3.4)."""
+
+    __tablename__ = "scim_groups"
+
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("tenants.tenant_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    id = Column(String(128), primary_key=True)
+    display_name = Column(String(255), nullable=False, default="")
+    data_json = Column(JSONB, nullable=False, default=dict)
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now)

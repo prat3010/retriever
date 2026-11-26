@@ -1,64 +1,229 @@
 export interface Env {
-  // Configured in wrangler.toml
   RETRIEVER_API_URL: string;
-  // Uploaded via `wrangler secret put RETRIEVER_API_KEY`
   RETRIEVER_API_KEY: string;
+  SUPABASE_JWT_SECRET?: string;
+  JWKS_URL?: string;
+  ALLOWED_ORIGINS?: string;
+}
+
+interface JwtHeader {
+  alg?: string;
+  kid?: string;
+  typ?: string;
+}
+
+interface JwtPayload {
+  sub?: string;
+  tenant_id?: string;
+  exp?: number;
+  [key: string]: unknown;
+}
+
+const DEFAULT_ALLOWED_ORIGINS = [
+  "http://localhost:3000",
+  "http://127.0.0.1:3000",
+];
+
+function getAllowedOrigins(env: Env): string[] {
+  if (env.ALLOWED_ORIGINS && env.ALLOWED_ORIGINS.trim().length > 0) {
+    return env.ALLOWED_ORIGINS.split(",")
+      .map((o) => o.trim())
+      .filter(Boolean);
+  }
+  return DEFAULT_ALLOWED_ORIGINS;
+}
+
+function isOriginAllowed(origin: string | null, env: Env): boolean {
+  if (!origin) return true; // Non-browser server/CLI callers without Origin header
+  return getAllowedOrigins(env).includes(origin);
+}
+
+function base64UrlToUint8Array(input: string): Uint8Array {
+  const base64 = input.replace(/-/g, "+").replace(/_/g, "/");
+  const padLen = (4 - (base64.length % 4)) % 4;
+  const padded = base64 + "=".repeat(padLen);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+function decodeBase64UrlJson<T>(segment: string): T | null {
+  try {
+    const bytes = base64UrlToUint8Array(segment);
+    const jsonStr = new TextDecoder().decode(bytes);
+    return JSON.parse(jsonStr) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function verifyAndDecodeJwt(
+  token: string,
+  env: Env
+): Promise<JwtPayload | null> {
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+
+  const [headerB64, payloadB64, signatureB64] = parts;
+  const header = decodeBase64UrlJson<JwtHeader>(headerB64);
+  const payload = decodeBase64UrlJson<JwtPayload>(payloadB64);
+  if (!header || !payload) return null;
+
+  const signingInput = new TextEncoder().encode(`${headerB64}.${payloadB64}`);
+  const signatureBytes = base64UrlToUint8Array(signatureB64);
+
+  if (header.alg === "HS256") {
+    if (!env.SUPABASE_JWT_SECRET) return null;
+    const keyBytes = new TextEncoder().encode(env.SUPABASE_JWT_SECRET);
+    const cryptoKey = await crypto.subtle.importKey(
+      "raw",
+      keyBytes,
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["verify"]
+    );
+    const valid = await crypto.subtle.verify(
+      "HMAC",
+      cryptoKey,
+      signatureBytes as BufferSource,
+      signingInput
+    );
+    return valid ? payload : null;
+  }
+
+  if ((header.alg === "RS256" || header.alg === "ES256") && env.JWKS_URL) {
+    const jwksRes = await fetch(env.JWKS_URL);
+    if (!jwksRes.ok) return null;
+    const jwks = (await jwksRes.json()) as {
+      keys?: Array<JsonWebKey & { kid?: string }>;
+    };
+    const jwk =
+      jwks.keys?.find((k) => !header.kid || k.kid === header.kid) ??
+      jwks.keys?.[0];
+    if (!jwk) return null;
+
+    const algorithm =
+      header.alg === "RS256"
+        ? { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }
+        : { name: "ECDSA", namedCurve: "P-256" };
+    const verifyAlg =
+      header.alg === "RS256"
+        ? { name: "RSASSA-PKCS1-v1_5" }
+        : { name: "ECDSA", hash: "SHA-256" };
+
+    const cryptoKey = await crypto.subtle.importKey(
+      "jwk",
+      jwk,
+      algorithm,
+      false,
+      ["verify"]
+    );
+    const valid = await crypto.subtle.verify(
+      verifyAlg,
+      cryptoKey,
+      signatureBytes as BufferSource,
+      signingInput
+    );
+    return valid ? payload : null;
+  }
+
+  return null;
 }
 
 export default {
   async fetch(
     request: Request,
     env: Env,
-    ctx: ExecutionContext
+    _ctx?: ExecutionContext
   ): Promise<Response> {
-    // 1. Handle CORS preflight requests
+    const origin = request.headers.get("Origin");
+    if (!isOriginAllowed(origin, env)) {
+      return new Response(
+        JSON.stringify({ error: "Forbidden: Origin not allowlisted" }),
+        {
+          status: 403,
+          headers: { "Content-Type": "application/json" },
+        }
+      );
+    }
+
     if (request.method === "OPTIONS") {
-      return handleCorsPreflight(request);
+      return handleCorsPreflight(request, env);
     }
 
     try {
       const url = new URL(request.url);
       const path = url.pathname;
 
-      // 2. Parse and authenticate client JWT
+      if (!env.SUPABASE_JWT_SECRET && !env.JWKS_URL) {
+        return errorResponse(
+          "Service Unavailable: JWT verification is not configured",
+          503,
+          request,
+          env
+        );
+      }
+
       const authHeader = request.headers.get("Authorization");
       if (!authHeader || !authHeader.startsWith("Bearer ")) {
-        return errorResponse("Unauthorized: Missing or malformed Bearer Token", 401, request);
+        return errorResponse(
+          "Unauthorized: Missing or malformed Bearer Token",
+          401,
+          request,
+          env
+        );
       }
 
       const token = authHeader.substring(7);
-      const payload = parseJwtPayload(token);
+      const payload = await verifyAndDecodeJwt(token, env);
 
       if (!payload) {
-        return errorResponse("Unauthorized: Invalid JWT token structure", 401, request);
+        return errorResponse(
+          "Unauthorized: Invalid or unverified JWT signature",
+          401,
+          request,
+          env
+        );
       }
 
-      // Check token expiration (if exp claim exists)
       if (payload.exp && Date.now() >= payload.exp * 1000) {
-        return errorResponse("Unauthorized: Token has expired", 401, request);
+        return errorResponse("Unauthorized: Token has expired", 401, request, env);
       }
 
-      // Extract User ID from the token (standard 'sub' claim)
       const userId = payload.sub;
       if (!userId) {
-        return errorResponse("Unauthorized: JWT token is missing 'sub' claim", 401, request);
+        return errorResponse(
+          "Unauthorized: JWT token is missing 'sub' claim",
+          401,
+          request,
+          env
+        );
       }
 
-      // 3. Match and Route API calls
-      // Map incoming proxy requests to the underlying Retriever tenant API
-      let targetPath = "";
-      
       const tenantId = payload.tenant_id;
       if (!tenantId) {
-        return errorResponse("Bad Request: JWT token is missing 'tenant_id' claim", 400, request);
+        return errorResponse(
+          "Bad Request: JWT token is missing 'tenant_id' claim",
+          400,
+          request,
+          env
+        );
       }
 
+      let targetPath = "";
       if (path === "/chat/sessions") {
         targetPath = `/v1/tenants/${tenantId}/chat/sessions`;
       } else if (path.startsWith("/chat/sessions/") && path.endsWith("/messages")) {
         const sessionId = path.split("/")[3];
         targetPath = `/v1/tenants/${tenantId}/chat/sessions/${sessionId}/messages`;
-      } else if (path.startsWith("/chat/sessions/") && path.includes("/messages/") && path.endsWith("/feedback")) {
+      } else if (
+        path.startsWith("/chat/sessions/") &&
+        path.includes("/messages/") &&
+        path.endsWith("/feedback")
+      ) {
         const parts = path.split("/");
         const sessionId = parts[3];
         const messageId = parts[5];
@@ -72,92 +237,56 @@ export default {
       } else if (path.startsWith("/documents/") && path.endsWith("/download")) {
         const docId = path.split("/")[2];
         targetPath = `/v1/tenants/${tenantId}/documents/${docId}/download-url`;
-      } else if (path === "/got/plans") {
-        targetPath = `/v1/tenants/${tenantId}/got/plans`;
-      } else if (path.startsWith("/got/plans/")) {
-        const subPath = path.substring("/got/plans/".length);
-        targetPath = `/v1/tenants/${tenantId}/got/plans/${subPath}`;
-      } else if (path === "/got/memory/hierarchy") {
-        targetPath = `/v1/tenants/${tenantId}/got/memory/hierarchy`;
       } else {
-        return errorResponse("Not Found: Endpoint not supported by proxy gateway", 404, request);
+        return errorResponse(
+          "Not Found: Endpoint not supported by proxy gateway",
+          404,
+          request,
+          env
+        );
       }
 
       const targetUrl = `${env.RETRIEVER_API_URL}${targetPath}${url.search}`;
 
-      // 4. Construct Request Headers with Secrets Injected
       const newHeaders = new Headers();
-      
-      // Copy over essential headers
       const contentType = request.headers.get("content-type");
       if (contentType) newHeaders.set("content-type", contentType);
-
       const accept = request.headers.get("accept");
       if (accept) newHeaders.set("accept", accept);
 
-      // Securely inject tenant authorization keys
       newHeaders.set("Authorization", `Bearer ${env.RETRIEVER_API_KEY}`);
       newHeaders.set("X-User-ID", userId);
 
-      // 5. Proxy the request to the Retriever backend
-      // Cloudflare Workers natively supports streaming both request and response bodies.
       const apiResponse = await fetch(targetUrl, {
         method: request.method,
         headers: newHeaders,
-        body: request.body, // streams request payload (e.g. prompt)
+        body: request.body,
       });
 
-      // 6. Return response to client with proper CORS headers attached
       const responseHeaders = new Headers(apiResponse.headers);
-      setCorsHeaders(responseHeaders, request);
+      setCorsHeaders(responseHeaders, request, env);
 
       return new Response(apiResponse.body, {
         status: apiResponse.status,
         statusText: apiResponse.statusText,
         headers: responseHeaders,
       });
-
-    } catch (err: any) {
-      return errorResponse(`Internal Server Error: ${err.message}`, 500, request);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Unknown error";
+      return errorResponse(`Internal Server Error: ${msg}`, 500, request, env);
     }
   },
 };
 
-/**
- * Parses the base64url encoded payload of a JWT.
- * Note: For production use, you should verify the JWT signature using the Web Crypto API
- * matching your identity provider (e.g., Firebase, Supabase, or Auth0 JWKS public keys).
- */
-function parseJwtPayload(token: string): any {
-  try {
-    const parts = token.split(".");
-    if (parts.length !== 3) return null;
-    
-    const base64Url = parts[1];
-    const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
-    const jsonPayload = decodeURIComponent(
-      atob(base64)
-        .split("")
-        .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
-        .join("")
-    );
-    return JSON.parse(jsonPayload);
-  } catch {
-    return null;
-  }
-}
-
-const ALLOWED_ORIGINS = [
-  "http://localhost:3000",
-  "http://127.0.0.1:3000",
-];
-
-function handleCorsPreflight(request?: Request): Response {
+function handleCorsPreflight(request: Request, env: Env): Response {
   const headers = new Headers();
-  setCorsHeaders(headers, request);
+  setCorsHeaders(headers, request, env);
   headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With");
-  headers.set("Access-Control-Max-Age", "86400"); // 24 hours caching
+  headers.set(
+    "Access-Control-Allow-Headers",
+    "Content-Type, Authorization, X-Requested-With"
+  );
+  headers.set("Access-Control-Max-Age", "86400");
 
   return new Response(null, {
     status: 204,
@@ -165,22 +294,25 @@ function handleCorsPreflight(request?: Request): Response {
   });
 }
 
-function setCorsHeaders(headers: Headers, request?: Request): void {
-  const origin = request?.headers.get("Origin");
-  if (origin && ALLOWED_ORIGINS.includes(origin)) {
+function setCorsHeaders(headers: Headers, request: Request, env: Env): void {
+  const origin = request.headers.get("Origin");
+  if (origin && isOriginAllowed(origin, env)) {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Access-Control-Allow-Credentials", "true");
-  } else {
-    headers.set("Access-Control-Allow-Origin", "*");
-    // Do not set allow-credentials: true when origin is wildcard
+    headers.set("Vary", "Origin");
   }
 }
 
-function errorResponse(message: string, status: number, request?: Request): Response {
+function errorResponse(
+  message: string,
+  status: number,
+  request: Request,
+  env: Env
+): Response {
   const headers = new Headers({
     "Content-Type": "application/json",
   });
-  setCorsHeaders(headers, request);
+  setCorsHeaders(headers, request, env);
   return new Response(JSON.stringify({ error: message }), {
     status,
     headers,

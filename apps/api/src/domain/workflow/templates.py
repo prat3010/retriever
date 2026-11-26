@@ -56,7 +56,7 @@ def get_legal_document_analyzer_template() -> WorkflowDAGGraph:
             id="transform_compress",
             type=DAGNodeType.TRANSFORM,
             title="Context Compression",
-            description="LongLLMLingua-style information density extraction",
+            description="Heuristic information density context compression",
             position=DAGNodePosition(x=850.0, y=200.0),
             config={"operation": "compress"},
             input_keys=["context"],
@@ -124,7 +124,7 @@ def get_legal_document_analyzer_template() -> WorkflowDAGGraph:
     return WorkflowDAGGraph(
         id="tpl_legal_analyzer",
         name="Legal Document & Contract Analyzer",
-        description="Enterprise legal audit pipeline with PII scrubbing, clause retrieval, LongLLMLingua compression, and faithfulness verification.",
+        description="Enterprise legal audit pipeline with PII scrubbing, clause retrieval, heuristic context compression, and faithfulness verification.",
         nodes=nodes,
         edges=edges,
     )

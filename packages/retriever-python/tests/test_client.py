@@ -211,31 +211,6 @@ def test_extract_schematic_and_vision_methods(monkeypatch):
     client.close()
 
 
-def test_voice_streaming_url_formatting():
-    """Verify WebSocket URL generation for voice streaming."""
-    client = RetrieverClient(
-        api_key="ret_live_secret",
-        base_url="https://api.retriever.run",
-        tenant_id="tn_test_voice",
-    )
-    url = client.get_voice_stream_url(
-        session_id="vcs_12345",
-        sensitivity=0.75,
-        silence_threshold_ms=300,
-        voice="warm_conversational",
-        speed=1.1,
-    )
-    assert url.startswith(
-        "wss://api.retriever.run/v1/tenants/tn_test_voice/voice/stream/vcs_12345"
-    )
-    assert "token=ret_live_secret" in url
-    assert "sensitivity=0.75" in url
-    assert "silence_threshold_ms=300" in url
-    assert "voice=warm_conversational" in url
-    assert "speed=1.1" in url
-    client.close()
-
-
 def test_canonical_swarm_memory_and_got_endpoints():
     """Verify Python SDK targets real OpenAPI routes and schemas for memory, swarm, and GoT."""
     recorded: list[tuple[str, str, dict | None]] = []
@@ -258,19 +233,6 @@ def test_canonical_swarm_memory_and_got_endpoints():
                     }
                 ],
             )
-        if request.url.path.endswith("/agentic/swarm/debate"):
-            return httpx.Response(
-                200,
-                json={
-                    "debate_id": "deb_9",
-                    "winning_consensus": "Adopt HNSW",
-                    "consensus_confidence": 0.91,
-                    "rounds_completed": 2,
-                    "active_roles": ["planner", "forensic_auditor"],
-                    "hallucinations_pruned": [],
-                    "quorum_reached": True,
-                },
-            )
         return httpx.Response(200, json={"status": "ok"})
 
     client = RetrieverClient(
@@ -288,23 +250,6 @@ def test_canonical_swarm_memory_and_got_endpoints():
     assert nodes[0].memory_id == "node_1"
     assert nodes[0].content == "Prefer HNSW iterative scan"
 
-    debate = client.swarm_debate("Choose index", roles=["planner", "auditor"])
-    assert debate.consensus_response == "Adopt HNSW"
-    assert debate.participating_roles == ["planner", "forensic_auditor"]
-
-    client.get_hierarchical_memory()
-    client.distill_got_plan("plan_7", target_tier="L3_SEMANTIC")
-
     assert recorded[0][0] == "GET"
     assert "/v1/tenants/tn_1/memory/nodes" in recorded[0][1]
-    assert recorded[1][1] == "http://localhost:8000/v1/tenants/tn_1/agentic/swarm/debate"
-    assert recorded[1][2] == {
-        "tenant_id": "tn_1",
-        "prompt": "Choose index",
-        "active_roles": ["planner", "forensic_auditor"],
-        "max_rounds": 2,
-    }
-    assert recorded[2][1] == "http://localhost:8000/v1/tenants/tn_1/got/memory/hierarchy"
-    assert recorded[3][1] == "http://localhost:8000/v1/tenants/tn_1/got/memory/distill"
-    assert recorded[3][2] == {"graph_id": "plan_7", "target_layer": "L3_SEMANTIC"}
     client.close()

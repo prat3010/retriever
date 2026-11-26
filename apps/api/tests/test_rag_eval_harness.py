@@ -104,6 +104,7 @@ async def test_rag_eval_harness_golden_run_passes_gate():
     result = await harness.evaluate_dataset()
 
     assert result.total_questions == len(GOLDEN_BENCHMARK_DATASET)
+    assert result.aggregate_scores.evaluation_mode == "deterministic_heuristic"
     assert result.aggregate_scores.ragas.faithfulness >= 0.85
     assert result.aggregate_scores.ragas.answer_relevancy >= 0.80
     assert result.aggregate_scores.ragas.context_recall >= 0.85

@@ -1,14 +1,10 @@
-"""ColBERT Late-Interaction Token-Level MaxSim Engine.
+"""ColBERT Lexical Late-Interaction Token-Level MaxSim Engine.
 
 Hexagonal boundary rule: Pure mathematical domain logic.
-Only standard library modules and vectorized tensor mathematical operations allowed.
-Zero database, framework, or HTTP imports.
+Only standard library modules allowed. Zero database, framework, numpy, or HTTP imports.
 """
 
-import hashlib
-import math
 import re
-from collections.abc import Sequence
 
 from src.domain.abstractions.retrieval import SearchResult
 
@@ -48,69 +44,56 @@ def tokenize_technical_terms(text: str) -> list[str]:
     return tokens
 
 
-def _token_to_vector(token: str, dim: int = 128) -> list[float]:
-    """Compute a deterministic unit-normalized pseudo-embedding for a token string."""
-    hash_digest = hashlib.sha256(token.encode("utf-8")).digest()
-    vec: list[float] = []
-    for i in range(dim):
-        byte_val = hash_digest[i % len(hash_digest)]
-        # Map byte (0-255) to float (-1.0 to 1.0)
-        val = (byte_val / 127.5) - 1.0
-        vec.append(val)
-
-    # Unit L2 normalize
-    norm = math.sqrt(sum(x * x for x in vec))
-    if norm > 1e-9:
-        vec = [x / norm for x in vec]
-    return vec
+def _char_bigrams(token: str) -> set[str]:
+    """Return character bigrams for morphological token similarity."""
+    if len(token) < 2:
+        return {token} if token else set()
+    return {token[i : i + 2] for i in range(len(token) - 1)}
 
 
-def _cosine_similarity(vec_a: Sequence[float], vec_b: Sequence[float]) -> float:
-    """Compute cosine similarity between two unit-normalized vectors."""
-    dot = sum(a * b for a, b in zip(vec_a, vec_b, strict=False))
-    return max(0.0, min(1.0, (dot + 1.0) / 2.0))
+def _token_similarity(q_token: str, d_token: str) -> float:
+    """Compute bounded [0.0, 1.0] lexical similarity via character-bigram Dice coefficient."""
+    if q_token == d_token:
+        return 1.0
+    q_bg = _char_bigrams(q_token)
+    d_bg = _char_bigrams(d_token)
+    if not q_bg or not d_bg:
+        return 0.0
+    overlap = len(q_bg & d_bg)
+    return (2.0 * overlap) / (len(q_bg) + len(d_bg))
 
 
 def compute_colbert_maxsim(query_tokens: list[str], doc_tokens: list[str]) -> float:
-    """Compute the ColBERT MaxSim operator score between query tokens and document tokens.
+    """Compute lexical late-interaction MaxSim between query tokens and document tokens.
 
-    MaxSim(Q, D) = (1 / |Q|) * Σ_{q in Q} max_{d in D} (Sim(q, d))
+    MaxSim(Q, D) = (1 / |Q|) * Σ_{q in Q} max_{d in D} (LexSim(q, d))
     """
     if not query_tokens or not doc_tokens:
         return 0.0
 
-    doc_token_set = set(doc_tokens)
-    doc_vectors = [
-        _token_to_vector(d) for d in doc_tokens[:256]
-    ]  # Cap at 256 tokens for speed
+    capped_doc = doc_tokens[:256]
+    doc_token_set = set(capped_doc)
+    unique_doc_tokens = list(dict.fromkeys(capped_doc))
 
     query_scores: list[float] = []
-
-    for q_token in query_tokens[:32]:  # Cap query tokens at 32
-        # Exact token match gets full 1.0 similarity instantly
+    for q_token in query_tokens[:32]:
         if q_token in doc_token_set:
             query_scores.append(1.0)
             continue
-
-        q_vec = _token_to_vector(q_token)
-        # Find maximum similarity across all document token vectors
         max_sim = 0.0
-        for d_vec in doc_vectors:
-            sim = _cosine_similarity(q_vec, d_vec)
+        for d_token in unique_doc_tokens:
+            sim = _token_similarity(q_token, d_token)
             if sim > max_sim:
                 max_sim = sim
                 if max_sim >= 0.99:
                     break
         query_scores.append(max_sim)
 
-    if not query_scores:
-        return 0.0
-
-    return sum(query_scores) / len(query_scores)
+    return sum(query_scores) / len(query_scores) if query_scores else 0.0
 
 
 class BatchColbertMaxSimEngine:
-    """Hardware-aware batch ColBERT MaxSim late-interaction tensor reranker."""
+    """Batch lexical MaxSim late-interaction reranker."""
 
     def __init__(
         self, dim: int = 128, max_query_len: int = 32, max_doc_len: int = 256
@@ -118,10 +101,6 @@ class BatchColbertMaxSimEngine:
         self.dim = dim
         self.max_query_len = max_query_len
         self.max_doc_len = max_doc_len
-
-    def encode_tokens(self, tokens: list[str], max_len: int) -> list[list[float]]:
-        """Encode list of token strings into unit-normalized embedding matrix."""
-        return [_token_to_vector(t, dim=self.dim) for t in tokens[:max_len]]
 
     def batch_maxsim(
         self,
@@ -132,27 +111,24 @@ class BatchColbertMaxSimEngine:
         if not query_tokens or not doc_token_batches:
             return [0.0] * len(doc_token_batches)
 
-        q_matrix = self.encode_tokens(query_tokens, self.max_query_len)
-        if not q_matrix:
-            return [0.0] * len(doc_token_batches)
-
+        q_capped = query_tokens[: self.max_query_len]
         scores: list[float] = []
         for doc_tokens in doc_token_batches:
             if not doc_tokens:
                 scores.append(0.0)
                 continue
-            doc_set = set(doc_tokens)
-            doc_matrix = self.encode_tokens(doc_tokens, self.max_doc_len)
+            d_capped = doc_tokens[: self.max_doc_len]
+            doc_set = set(d_capped)
+            unique_doc = list(dict.fromkeys(d_capped))
 
             q_scores: list[float] = []
-            for i, q_tok in enumerate(query_tokens[: self.max_query_len]):
+            for q_tok in q_capped:
                 if q_tok in doc_set:
                     q_scores.append(1.0)
                     continue
-                q_vec = q_matrix[i]
                 max_sim = 0.0
-                for d_vec in doc_matrix:
-                    sim = _cosine_similarity(q_vec, d_vec)
+                for d_tok in unique_doc:
+                    sim = _token_similarity(q_tok, d_tok)
                     if sim > max_sim:
                         max_sim = sim
                         if max_sim >= 0.99:

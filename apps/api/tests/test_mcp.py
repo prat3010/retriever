@@ -2,17 +2,40 @@
 
 import ast
 import os
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
 
 from src.container import battery_mcp_adapter
+from src.domain.abstractions.identity import UserContext
 from src.domain.abstractions.mcp import (
     McpConfigResponse,
     McpToolDefinition,
     McpToolExecutionResult,
 )
 from src.main import app
+
+
+def _auth_headers() -> dict[str, str]:
+    return {"Authorization": "Bearer ret_test_valid_key"}
+
+
+@pytest.fixture
+def authed_mcp_user():
+    ctx = UserContext(
+        user_id="usr_mcp_test",
+        tenant_id="tenant_test",
+        roles=["admin"],
+        scopes=["document:read", "agent:execute", "admin:all"],
+    )
+    with patch(
+        "src.routers.mcp.get_current_user", new=AsyncMock(return_value=ctx)
+    ), patch(
+        "src.routers.mcp.identity_provider.validate_token",
+        new=AsyncMock(return_value=ctx),
+    ):
+        yield ctx
 
 
 @pytest.fixture
@@ -107,7 +130,25 @@ def test_battery_mcp_adapter_generate_config():
     assert "Python / LangChain" in snippet_names
 
 
-def test_mcp_initialize_rpc(client):
+def test_mcp_rejects_unauthenticated_tenant_override(client):
+    """Verify MCP endpoints reject unauthenticated X-Tenant-ID / ?tenant_id bypasses with 401."""
+    r1 = client.post(
+        "/v1/mcp/messages?tenant_id=tenant_test",
+        json={"jsonrpc": "2.0", "id": 1, "method": "ping"},
+    )
+    assert r1.status_code == 401
+    r2 = client.get("/v1/mcp/config?tenant_id=tenant_test", headers={"X-Tenant-ID": "tenant_test"})
+    assert r2.status_code == 401
+    r3 = client.get("/v1/mcp/tools?tenant_id=tenant_test")
+    assert r3.status_code == 401
+    r4 = client.post(
+        "/v1/mcp/test-tool",
+        json={"tool_name": "calculator", "arguments": {"expression": "1+1"}},
+    )
+    assert r4.status_code == 401
+
+
+def test_mcp_initialize_rpc(client, authed_mcp_user):
     """Test MCP JSON-RPC 2.0 initialize request."""
     payload = {
         "jsonrpc": "2.0",
@@ -119,7 +160,7 @@ def test_mcp_initialize_rpc(client):
             "clientInfo": {"name": "cursor", "version": "0.45.0"},
         },
     }
-    response = client.post("/v1/mcp/messages?tenant_id=tenant_test", json=payload)
+    response = client.post("/v1/mcp/messages", headers=_auth_headers(), json=payload)
     assert response.status_code == 200
     data = response.json()
     assert data["jsonrpc"] == "2.0"
@@ -129,7 +170,7 @@ def test_mcp_initialize_rpc(client):
     assert data["result"]["serverInfo"]["name"] == "retriever-mcp-server"
 
 
-def test_mcp_tools_list_rpc(client):
+def test_mcp_tools_list_rpc(client, authed_mcp_user):
     """Test MCP JSON-RPC 2.0 tools/list request."""
     payload = {
         "jsonrpc": "2.0",
@@ -137,7 +178,7 @@ def test_mcp_tools_list_rpc(client):
         "method": "tools/list",
         "params": {},
     }
-    response = client.post("/v1/mcp/messages?tenant_id=tenant_test", json=payload)
+    response = client.post("/v1/mcp/messages", headers=_auth_headers(), json=payload)
     assert response.status_code == 200
     data = response.json()
     assert data["id"] == 2
@@ -147,7 +188,7 @@ def test_mcp_tools_list_rpc(client):
     assert any(t["name"] == "calculator" for t in tools)
 
 
-def test_mcp_tools_call_calculator_rpc(client):
+def test_mcp_tools_call_calculator_rpc(client, authed_mcp_user):
     """Test MCP JSON-RPC 2.0 tools/call request for calculator."""
     payload = {
         "jsonrpc": "2.0",
@@ -158,7 +199,7 @@ def test_mcp_tools_call_calculator_rpc(client):
             "arguments": {"expression": "50 + 25"},
         },
     }
-    response = client.post("/v1/mcp/messages?tenant_id=tenant_test", json=payload)
+    response = client.post("/v1/mcp/messages", headers=_auth_headers(), json=payload)
     assert response.status_code == 200
     data = response.json()
     assert data["id"] == 3
@@ -166,28 +207,28 @@ def test_mcp_tools_call_calculator_rpc(client):
     assert "75" in data["result"]["content"][0]["text"]
 
 
-def test_mcp_ping_rpc(client):
+def test_mcp_ping_rpc(client, authed_mcp_user):
     """Test MCP JSON-RPC 2.0 ping request."""
     payload = {
         "jsonrpc": "2.0",
         "id": 4,
         "method": "ping",
     }
-    response = client.post("/v1/mcp/messages?tenant_id=tenant_test", json=payload)
+    response = client.post("/v1/mcp/messages", headers=_auth_headers(), json=payload)
     assert response.status_code == 200
     data = response.json()
     assert data["id"] == 4
     assert data["result"] == {}
 
 
-def test_mcp_unknown_method_rpc(client):
+def test_mcp_unknown_method_rpc(client, authed_mcp_user):
     """Test MCP JSON-RPC 2.0 error handling on unrecognized method."""
     payload = {
         "jsonrpc": "2.0",
         "id": 5,
         "method": "unknown_future_method",
     }
-    response = client.post("/v1/mcp/messages?tenant_id=tenant_test", json=payload)
+    response = client.post("/v1/mcp/messages", headers=_auth_headers(), json=payload)
     assert response.status_code == 200
     data = response.json()
     assert data["id"] == 5
@@ -195,24 +236,25 @@ def test_mcp_unknown_method_rpc(client):
     assert data["error"]["code"] == -32601
 
 
-def test_mcp_rest_endpoints(client):
+def test_mcp_rest_endpoints(client, authed_mcp_user):
     """Test REST GET /v1/mcp/config, GET /v1/mcp/tools, and POST /v1/mcp/test-tool."""
     # Test /v1/mcp/config
-    cfg_resp = client.get("/v1/mcp/config?tenant_id=tenant_test")
+    cfg_resp = client.get("/v1/mcp/config", headers=_auth_headers())
     assert cfg_resp.status_code == 200
     cfg_data = cfg_resp.json()
     assert cfg_data["total_tools"] >= 8
     assert "cursor_config" in cfg_data
 
     # Test /v1/mcp/tools
-    tools_resp = client.get("/v1/mcp/tools?tenant_id=tenant_test")
+    tools_resp = client.get("/v1/mcp/tools", headers=_auth_headers())
     assert tools_resp.status_code == 200
     tools_data = tools_resp.json()
     assert len(tools_data) >= 8
 
     # Test /v1/mcp/test-tool
     probe_resp = client.post(
-        "/v1/mcp/test-tool?tenant_id=tenant_test",
+        "/v1/mcp/test-tool",
+        headers=_auth_headers(),
         json={"tool_name": "calculator", "arguments": {"expression": "7 * 8"}},
     )
     assert probe_resp.status_code == 200
@@ -222,7 +264,7 @@ def test_mcp_rest_endpoints(client):
 
 
 @pytest.mark.asyncio
-async def test_mcp_sse_endpoint():
+async def test_mcp_sse_endpoint(authed_mcp_user):
     """Test GET /v1/mcp/sse creates SSE session and emits endpoint announcement event."""
     from starlette.requests import Request
 
@@ -232,8 +274,10 @@ async def test_mcp_sse_endpoint():
         "type": "http",
         "method": "GET",
         "path": "/v1/mcp/sse",
-        "headers": [],
-        "query_string": b"tenant_id=tenant_test",
+        "headers": [
+            (b"authorization", b"Bearer ret_test_valid_key"),
+        ],
+        "query_string": b"",
     }
     req = Request(scope)
     resp = await mcp_sse_endpoint(request=req, sessionId="test_session_123", token=None)

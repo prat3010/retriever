@@ -410,3 +410,37 @@ def test_query_multimodal_graph_api(mock_query):
     assert data["root_entity"] == "Order Service"
     assert "nodes" in data
     assert "edges" in data
+
+
+def test_raster_png_fails_closed_503_without_vision_keys(monkeypatch):
+    """Verify raw PNG uploads without Vision LLM keys fail closed with HTTP 503."""
+    from src.domain.abstractions.identity import UserContext
+
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+    mock_user = UserContext(
+        user_id="usr_vision",
+        tenant_id="00000000-0000-0000-0000-000000000001",
+        roles=["admin"],
+        scopes=["document:write"],
+    )
+    png_bytes = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x10\x00\x00\x00\x10\x08\x02\x00\x00\x00"
+
+    with (
+        patch("src.adapters.api.security.get_current_user", return_value=mock_user),
+        patch("src.adapters.api.security.identity_provider.validate_token", return_value=mock_user),
+    ):
+        resp = client.post(
+            "/v1/tenants/00000000-0000-0000-0000-000000000001/vision/schematic/extract",
+            headers={"Authorization": "Bearer ret_test_key"},
+            files={"file": ("arch.png", io.BytesIO(png_bytes), "image/png")},
+        )
+        assert resp.status_code == 503
+
+        bad_resp = client.post(
+            "/v1/tenants/00000000-0000-0000-0000-000000000001/vision/schematic/extract",
+            headers={"Authorization": "Bearer ret_test_key"},
+            files={"file": ("archive.bin", io.BytesIO(b"\x00\x01\x02\x03"), "application/octet-stream")},
+        )
+        assert bad_resp.status_code == 415

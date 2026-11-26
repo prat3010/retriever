@@ -6,6 +6,8 @@ workers_dev = true
 [vars]
 # Point to your live Retriever API (e.g. https://api.yourdomain.com)
 RETRIEVER_API_URL = "http://localhost:8000"
+ALLOWED_ORIGINS = "https://prateeq.in,http://localhost:3000"
 
-# [vars] settings for development. 
-# Secrets should be uploaded via: wrangler secret put RETRIEVER_API_KEY
+# Secrets should be uploaded via:
+# wrangler secret put RETRIEVER_API_KEY
+# wrangler secret put SUPABASE_JWT_SECRET

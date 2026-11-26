@@ -162,7 +162,7 @@ export function TenantGuardrailsTab({ tenantId }: TenantGuardrailsTabProps) {
               {mode.replace(/_/g, " ")}
             </Badge>
             <p className="text-[11px] text-muted-foreground mt-1">
-              Active NeMo conversational policy
+              Active Programmable Rule policy
             </p>
           </CardContent>
         </Card>

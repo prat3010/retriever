@@ -29,6 +29,8 @@ from src.domain.abstractions.vision import (
     MultimodalGraphQueryRequest,
     MultimodalGraphResponse,
     SchematicDiagram,
+    UnsupportedVisionFormatError,
+    VisionServiceUnavailableError,
 )
 
 router = APIRouter(tags=["Vision & Multimodal GraphRAG"])
@@ -99,12 +101,23 @@ async def extract_schematic_upload(
     filename = file.filename or "schematic.png"
     mime_type = file.content_type or "image/png"
 
-    # 1. Parse diagram
-    diagram = await schematic_extractor.extract_schematic(
-        file_content=content,
-        filename=filename,
-        mime_type=mime_type,
-    )
+    # 1. Parse diagram (fail closed on missing Vision LLM keys or unsupported binary formats)
+    try:
+        diagram = await schematic_extractor.extract_schematic(
+            file_content=content,
+            filename=filename,
+            mime_type=mime_type,
+        )
+    except VisionServiceUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except UnsupportedVisionFormatError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail=str(exc),
+        ) from exc
     if document_id:
         diagram.document_id = document_id
 

@@ -448,15 +448,6 @@ def step_verify_platform_batteries(
         f"  • Battery #14 (nemo_conversational_guardrails): {'✅ PASS' if scorecard['nemo_conversational_guardrails'] else '❌ FAIL'} ({lat}ms)"
     )
 
-    # Check 18: Sovereign Edge Voice
-    status, lat, body, _ = http_request(
-        f"{target}/v1/admin/voice/telemetry", headers=admin_headers
-    )
-    scorecard["sovereign_edge_voice"] = status == 200
-    print(
-        f"  • Battery #18 (sovereign_edge_voice): {'✅ PASS' if scorecard['sovereign_edge_voice'] else '❌ FAIL'} ({lat}ms)"
-    )
-
     # Check 19: Universal MCP Server
     status, lat, body, _ = http_request(
         f"{target}/v1/mcp/tools",
@@ -467,11 +458,11 @@ def step_verify_platform_batteries(
         f"  • Battery #19 (universal_mcp_server): {'✅ PASS' if scorecard['universal_mcp_server'] else '❌ FAIL'} ({lat}ms)"
     )
 
-    # Check 26: ZKP Vector Attestation
-    status, lat, body, _ = http_request(f"{target}/v1/zkp/health", headers=auth_headers)
-    scorecard["zkp_vector_attestation"] = status == 200
+    # Check 26: Signed Merkle Vector Attestation
+    status, lat, body, _ = http_request(f"{target}/v1/attestation/health", headers=auth_headers)
+    scorecard["signed_merkle_attestation"] = status == 200
     print(
-        f"  • Battery #26 (zkp_vector_attestation): {'✅ PASS' if scorecard['zkp_vector_attestation'] else '❌ FAIL'} ({lat}ms)"
+        f"  • Battery #26 (signed_merkle_attestation): {'✅ PASS' if scorecard['signed_merkle_attestation'] else '❌ FAIL'} ({lat}ms)"
     )
 
     # Check 27: Enterprise Identity Federation
@@ -481,22 +472,6 @@ def step_verify_platform_batteries(
     scorecard["enterprise_identity_federation"] = status == 200
     print(
         f"  • Battery #27 (enterprise_identity_federation): {'✅ PASS' if scorecard['enterprise_identity_federation'] else '❌ FAIL'} ({lat}ms)"
-    )
-
-    # Check 29: Autonomous Benchmark Gatekeeper
-    status, lat, body, _ = http_request(
-        f"{target}/v1/benchmarks/health", headers=auth_headers
-    )
-    scorecard["autonomous_benchmark_gatekeeper"] = status == 200
-    print(
-        f"  • Battery #29 (autonomous_benchmark_gatekeeper): {'✅ PASS' if scorecard['autonomous_benchmark_gatekeeper'] else '❌ FAIL'} ({lat}ms)"
-    )
-
-    # Check 30: Hierarchical Memory GoT Planner
-    status, lat, body, _ = http_request(f"{target}/v1/got/health", headers=auth_headers)
-    scorecard["hierarchical_memory_got_planner"] = status == 200
-    print(
-        f"  • Battery #30 (hierarchical_memory_got_planner): {'✅ PASS' if scorecard['hierarchical_memory_got_planner'] else '❌ FAIL'} ({lat}ms)"
     )
 
     # Query master battery service inventory

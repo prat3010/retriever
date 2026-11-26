@@ -177,22 +177,16 @@ async def handle_budget_exceeded_error(request, exc: BudgetExceededError):
 # --- Router Includes ---
 
 from src.routers.admin import router as admin_router
-from src.routers.agent_swarm import router as agent_swarm_router
 from src.routers.agentic import router as agentic_router
+from src.routers.attestation import router as attestation_router
 from src.routers.auth import router as auth_router
-from src.routers.benchmark import router as benchmark_router
 from src.routers.chat import router as chat_router
 from src.routers.consensus import router as consensus_router
-from src.routers.continuous_tuning import router as continuous_tuning_router
 from src.routers.document import router as document_router
-from src.routers.durable_workflow import admin_router as durable_workflow_admin_router
-from src.routers.durable_workflow import router as durable_workflow_router
 from src.routers.edge import admin_router as edge_admin_router
 from src.routers.edge import tenant_router as edge_tenant_router
-from src.routers.estimation import router as estimation_router
 from src.routers.gateway import router as gateway_router
 from src.routers.gateway import tenant_router as gateway_tenant_router
-from src.routers.got_planning import router as got_planning_router
 from src.routers.guardrails import router as guardrails_router
 from src.routers.guardrails import tenant_router as guardrails_tenant_router
 from src.routers.health import router as health_router
@@ -201,7 +195,6 @@ from src.routers.integrations import router as integrations_router
 from src.routers.mcp import router as mcp_router
 from src.routers.memory import router as memory_router
 from src.routers.payments import router as payments_router
-from src.routers.persona import router as persona_router
 from src.routers.pricing import router as pricing_router
 from src.routers.prompts import router as prompts_router
 from src.routers.rlm import router as rlm_router
@@ -211,31 +204,21 @@ from src.routers.serverless_gpu import admin_router as serverless_admin_router
 from src.routers.serverless_gpu import tenant_router as serverless_tenant_router
 from src.routers.tenant import router as tenant_router
 from src.routers.vision import router as vision_router
-from src.routers.voice import admin_router as voice_admin_router
-from src.routers.voice import stream_router as voice_stream_router
-from src.routers.voice import tenant_router as voice_tenant_router
 from src.routers.workflow import router as workflow_router
 from src.routers.workflow_dag import router as workflow_dag_router
-from src.routers.zkp import router as zkp_router
 
 app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(mcp_router)
-app.include_router(zkp_router)
+app.include_router(attestation_router)
 app.include_router(identity_federation_router)
-app.include_router(continuous_tuning_router)
-app.include_router(benchmark_router)
-app.include_router(got_planning_router)
 app.include_router(pricing_router)
 app.include_router(payments_router)
 app.include_router(workflow_router)
-app.include_router(durable_workflow_router)
-app.include_router(durable_workflow_admin_router)
 app.include_router(workflow_dag_router)
 app.include_router(admin_router)
 app.include_router(agentic_router)
 app.include_router(memory_router)
-app.include_router(agent_swarm_router)
 app.include_router(consensus_router)
 app.include_router(rlm_router)
 app.include_router(security_compression_router)
@@ -243,8 +226,6 @@ app.include_router(chat_router)
 app.include_router(document_router)
 app.include_router(search_router)
 app.include_router(tenant_router)
-app.include_router(estimation_router)
-app.include_router(persona_router)
 app.include_router(integrations_router)
 app.include_router(prompts_router)
 app.include_router(gateway_router)
@@ -255,9 +236,6 @@ app.include_router(serverless_admin_router)
 app.include_router(serverless_tenant_router)
 app.include_router(edge_admin_router)
 app.include_router(edge_tenant_router)
-app.include_router(voice_admin_router)
-app.include_router(voice_tenant_router)
-app.include_router(voice_stream_router)
 app.include_router(vision_router)
 
 from pathlib import Path

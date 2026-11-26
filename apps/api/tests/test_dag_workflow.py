@@ -46,7 +46,27 @@ def compiler() -> DAGWorkflowCompiler:
 
 @pytest.fixture
 def executor(compiler: DAGWorkflowCompiler) -> DAGWorkflowExecutor:
-    return DAGWorkflowExecutor(compiler=compiler)
+    async def _mock_retrieval(
+        tenant_id: str, query: str, limit: int = 5
+    ) -> list[dict]:
+        return [
+            {
+                "chunk_id": f"test-chunk-{i}",
+                "content": f"Verified architecture specification for {query}.",
+                "score": 0.91,
+                "meta_data": {"source": "spec.md"},
+            }
+            for i in range(min(limit, 2))
+        ]
+
+    async def _mock_llm(prompt: str, model: str, system_prompt: str) -> str:
+        return "Verified architecture specification for the requested query."
+
+    return DAGWorkflowExecutor(
+        compiler=compiler,
+        retrieval_fn=_mock_retrieval,
+        llm_fn=_mock_llm,
+    )
 
 
 def test_kahn_topological_sort_diamond_graph(compiler: DAGWorkflowCompiler):
@@ -261,7 +281,8 @@ def test_hexagonal_architecture_dag_workflow():
 
 def test_dag_workflow_router_endpoints():
     """Verify FastAPI router endpoints for DAG compile, execute, and templates."""
-    from unittest.mock import patch
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, patch
 
     from fastapi.testclient import TestClient
 
@@ -270,7 +291,30 @@ def test_dag_workflow_router_endpoints():
     client = TestClient(app)
     headers = {"X-Admin-Master-Key": "test_admin_key"}
 
-    with patch("src.config.settings.ADMIN_MASTER_KEY", "test_admin_key"):
+    mock_search = AsyncMock(
+        return_value=SimpleNamespace(
+            results=[
+                SimpleNamespace(
+                    chunk_id="chunk-1",
+                    content="Indemnity and compliance clause verified in contract.",
+                    score=0.92,
+                    metadata={"source": "agreement.pdf"},
+                )
+            ]
+        )
+    )
+    mock_generate = AsyncMock(
+        return_value=SimpleNamespace(
+            answer="The agreement complies with indemnity requirements.",
+            content="The agreement complies with indemnity requirements.",
+        )
+    )
+
+    with (
+        patch("src.config.settings.ADMIN_MASTER_KEY", "test_admin_key"),
+        patch("src.container.container.search_service.search", mock_search),
+        patch("src.container.container.inference_orchestrator.generate", mock_generate),
+    ):
         # 1. Get templates
         resp = client.get(
             "/v1/tenants/test_tenant/workflows/dag/templates", headers=headers
@@ -316,3 +360,14 @@ def test_dag_workflow_router_endpoints():
         assert exec_res["total_tokens"] > 0
         assert exec_res["total_cost_usd"] > 0.0
         assert len(exec_res["step_details"]) == len(tpl_data["nodes"])
+
+
+@pytest.mark.asyncio
+async def test_dag_executor_missing_provider_raises_runtime_error(
+    compiler: DAGWorkflowCompiler,
+):
+    """Verify missing retrieval/LLM providers raise RuntimeError instead of fabricating corpus."""
+    no_provider_exec = DAGWorkflowExecutor(compiler=compiler)
+    tpl = get_legal_document_analyzer_template()
+    with pytest.raises(RuntimeError, match="not configured"):
+        await no_provider_exec.execute("test_tenant", tpl, {"query": "Check SLA"})

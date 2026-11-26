@@ -1,4 +1,4 @@
-"""Unit tests for Milestone 74: Tier 1 Fast Semantic NLI Cross-Encoder Evaluator."""
+"""Unit tests for Milestone 74: Deterministic Claim-Context Entailment & Polarity Evaluator."""
 
 from src.domain.evaluation.nli_evaluator import NliEvaluator
 

@@ -155,7 +155,7 @@ def test_search_documents_passes_collection_id(
 # ── 5. Chat Router Collection Scoped Message Inference ────────────────────────
 
 
-@patch.object(container, "nemo_guardrail_service", None)
+@patch.object(container, "guardrail_policy_service", None)
 @patch(
     "src.adapters.api.security.identity_provider.validate_token", new_callable=AsyncMock
 )

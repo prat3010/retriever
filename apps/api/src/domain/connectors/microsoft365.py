@@ -87,9 +87,6 @@ class Microsoft365Connector(BaseConnector):
         if not drive_id:
             return False
 
-        if config.configuration.get("offline_sandbox", False):
-            return True
-
         token = await self._get_access_token(config)
         if not token:
             return False
@@ -165,52 +162,6 @@ class Microsoft365Connector(BaseConnector):
 
         return allowed_users, allowed_groups, is_public
 
-    def _get_sandbox_documents(
-        self, config: ConnectorConfig
-    ) -> list[DiscoveredDocument]:
-        drive_id = config.configuration.get("drive_id", "m365_sandbox_drive")
-        return [
-            DiscoveredDocument(
-                filename="sharepoint_enterprise_governance.md",
-                content=(
-                    "# Enterprise Cloud Governance Policy\n\n"
-                    "Official Microsoft 365 operational procedures, tenant segregation standards, and disaster recovery playbooks.\n"
-                    "Applies to all corporate users across all regions."
-                ),
-                mime_type="text/markdown",
-                source_url=f"https://sharepoint.com/sites/compliance/drives/{drive_id}/gov.docx",
-                allowed_users=[],
-                allowed_groups=["organization-members"],
-                is_public=False,
-                metadata={
-                    "connector_id": config.id,
-                    "source": "microsoft365",
-                    "drive_id": drive_id,
-                    "item_id": "graph_item_001",
-                    "sync_mode": "sandbox",
-                },
-            ),
-            DiscoveredDocument(
-                filename="sharepoint_merger_acquisition_brief.txt",
-                content=(
-                    "STRICTLY CONFIDENTIAL - EXECUTIVE M&A BRIEFING\n"
-                    "Financial valuations, prospective target audit disclosures, and executive sign-offs."
-                ),
-                mime_type="text/plain",
-                source_url=f"https://sharepoint.com/sites/exec/drives/{drive_id}/mna.txt",
-                allowed_users=["cfo@enterprise.internal", "ceo@enterprise.internal"],
-                allowed_groups=["executive-leadership", "board-members"],
-                is_public=False,
-                metadata={
-                    "connector_id": config.id,
-                    "source": "microsoft365",
-                    "drive_id": drive_id,
-                    "item_id": "graph_item_002",
-                    "sync_mode": "sandbox",
-                },
-            ),
-        ]
-
     async def fetch_documents(
         self, config: ConnectorConfig
     ) -> list[DiscoveredDocument]:
@@ -218,9 +169,6 @@ class Microsoft365Connector(BaseConnector):
         if not drive_id:
             logger.warning("Microsoft 365 connector '%s' missing drive_id", config.id)
             return []
-
-        if config.configuration.get("offline_sandbox", False):
-            return self._get_sandbox_documents(config)
 
         token = await self._get_access_token(config)
         if not token:
@@ -303,11 +251,6 @@ class Microsoft365Connector(BaseConnector):
         drive_id = config.configuration.get("drive_id")
         if not drive_id:
             return [], state
-
-        if config.configuration.get("offline_sandbox", False):
-            docs = self._get_sandbox_documents(config)
-            state.cursor = "delta_link_sandbox_completed"
-            return docs, state
 
         token = await self._get_access_token(config)
         if not token:

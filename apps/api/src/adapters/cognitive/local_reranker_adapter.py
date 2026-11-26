@@ -5,8 +5,24 @@ Gracefully degrades on missing dependency or model load failure by returning can
 """
 
 import asyncio
+import logging
+from typing import Any
+
+import numpy as np
 
 from src.domain.abstractions.retrieval import RerankerProvider, SearchResult
+
+logger = logging.getLogger("api")
+
+
+def vectorized_maxsim(q_embeddings: Any, d_embeddings: Any) -> float:
+    """Compute MaxSim(Q, D) = mean_{q in Q} max_{d in D} (q · d) via vectorized NumPy."""
+    q_mat = np.asarray(q_embeddings, dtype=np.float32)
+    d_mat = np.asarray(d_embeddings, dtype=np.float32)
+    if q_mat.size == 0 or d_mat.size == 0:
+        return 0.0
+    sim_matrix = q_mat @ d_mat.T
+    return float(np.mean(np.max(sim_matrix, axis=1)))
 
 
 class LocalRerankerAdapter(RerankerProvider):
@@ -24,7 +40,11 @@ class LocalRerankerAdapter(RerankerProvider):
                 from sentence_transformers import CrossEncoder
 
                 self._model = CrossEncoder(self.model_name)
-            except Exception:
+            except Exception as exc:
+                logger.warning(
+                    "LocalRerankerAdapter: sentence_transformers unavailable (%s); skipping cross-encoder reranking.",
+                    exc,
+                )
                 self._model = None
         return self._model
 

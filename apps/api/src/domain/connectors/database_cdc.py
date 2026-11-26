@@ -48,9 +48,6 @@ class DatabaseCdcConnector(BaseConnector):
     async def validate_credentials(self, config: ConnectorConfig) -> bool:
         """Validate database parameters and connectivity."""
         cfg = config.configuration
-        if cfg.get("offline_sandbox", False):
-            return True
-
         host = cfg.get("host")
         database = cfg.get("database")
         user = cfg.get("user")
@@ -170,36 +167,6 @@ class DatabaseCdcConnector(BaseConnector):
         current_watermark = state.watermark or "1970-01-01T00:00:00Z"
         highest_watermark = current_watermark
         discovered_docs: list[DiscoveredDocument] = []
-
-        # Handle offline/sandbox mock data or dry-run testing
-        if cfg.get("offline_sandbox", False) or cfg.get("mock_records"):
-            mock_records = cfg.get("mock_records", {})
-            for tbl in tables:
-                records = mock_records.get(tbl, [])
-                for r in records:
-                    r_watermark = str(r.get(watermark_col, "1970-01-01T00:00:00Z"))
-                    if r_watermark > current_watermark:
-                        doc = self._format_row_to_document(
-                            table_name=tbl,
-                            row=r,
-                            primary_key_col=primary_key_col,
-                            watermark_col=watermark_col,
-                            db_type=db_type,
-                        )
-                        discovered_docs.append(doc)
-                        if r_watermark > highest_watermark:
-                            highest_watermark = r_watermark
-
-            new_state = ConnectorSyncState(
-                cursor=f"lsn_{highest_watermark}",
-                watermark=highest_watermark,
-                last_sync_at=datetime.now(UTC).isoformat(),
-                metadata={
-                    "total_tables": len(tables),
-                    "records_found": len(discovered_docs),
-                },
-            )
-            return discovered_docs, new_state
 
         # Live PostgreSQL CDC query via CDC connection port
         host = cfg.get("host")

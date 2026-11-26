@@ -8,14 +8,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { VisualDagCanvas } from "@/components/visual-dag-canvas";
-import { Workflow, Layers, Webhook } from "lucide-react";
+import { Workflow, Webhook } from "lucide-react";
 
 interface TenantWorkflowTabProps {
   tenantId: string;
 }
 
 export function TenantWorkflowTab({ tenantId }: TenantWorkflowTabProps) {
-  const [activeSubTab, setActiveSubTab] = useState<"dag" | "durable" | "n8n">("dag");
+  const [activeSubTab, setActiveSubTab] = useState<"dag" | "n8n">("dag");
   const [webhookUrl, setWebhookUrl] = useState("https://n8n.example.com/webhook/retriever-events");
   const configureMutation = useConfigureN8nWebhook(tenantId);
   const { data: n8nSpec } = useN8nSpec();
@@ -39,18 +39,6 @@ export function TenantWorkflowTab({ tenantId }: TenantWorkflowTabProps) {
         >
           <Workflow className="w-3.5 h-3.5" />
           Visual DAG Studio
-        </button>
-
-        <button
-          onClick={() => setActiveSubTab("durable")}
-          className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-            activeSubTab === "durable"
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "text-muted-foreground hover:bg-muted"
-          }`}
-        >
-          <Layers className="w-3.5 h-3.5" />
-          Durable Workflows
         </button>
 
         <button
@@ -82,61 +70,6 @@ export function TenantWorkflowTab({ tenantId }: TenantWorkflowTabProps) {
           </div>
 
           <VisualDagCanvas tenantId={tenantId} />
-        </div>
-      )}
-
-      {/* SubTab 2: Durable Workflows */}
-      {activeSubTab === "durable" && (
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle className="flex items-center gap-2">
-                    <span>⚡</span> Durable Background AI Workflows & Checkpoint Engine
-                  </CardTitle>
-                  <CardDescription>
-                    Step-level memoization, resilient automatic retry backoff, and idempotent checkpoint state machines (Platform Battery #15).
-                  </CardDescription>
-                </div>
-                <Badge variant="outline" className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border-emerald-300">
-                  Battery #15 Active
-                </Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div className="p-3 border rounded-lg bg-card">
-                  <div className="text-xs text-muted-foreground uppercase font-semibold">Engine Status</div>
-                  <div className="text-lg font-bold font-mono text-emerald-600">Active & Serving</div>
-                  <div className="text-xs text-muted-foreground mt-1">Tenant-isolated via Postgres RLS</div>
-                </div>
-                <div className="p-3 border rounded-lg bg-card">
-                  <div className="text-xs text-muted-foreground uppercase font-semibold">Checkpoint Backend</div>
-                  <div className="text-lg font-bold font-mono">PostgreSQL 16</div>
-                  <div className="text-xs text-muted-foreground mt-1">Step memoization enabled</div>
-                </div>
-                <div className="p-3 border rounded-lg bg-card">
-                  <div className="text-xs text-muted-foreground uppercase font-semibold">Blueprints In Stock</div>
-                  <div className="text-lg font-bold font-mono">4 Blueprints</div>
-                  <div className="text-xs text-muted-foreground mt-1">Ingest, Graph, Eval, Re-embed</div>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <div className="text-xs font-semibold text-muted-foreground uppercase">Tenant REST API Endpoints</div>
-                <div className="bg-muted p-3 rounded-lg font-mono text-xs space-y-1 overflow-x-auto">
-                  <div><span className="text-blue-500 font-bold">GET</span>  /v1/tenants/{tenantId}/workflows/blueprints</div>
-                  <div><span className="text-emerald-600 font-bold">POST</span> /v1/tenants/{tenantId}/workflows/:workflow_name/run</div>
-                  <div><span className="text-blue-500 font-bold">GET</span>  /v1/tenants/{tenantId}/workflows/executions</div>
-                  <div><span className="text-blue-500 font-bold">GET</span>  /v1/tenants/{tenantId}/workflows/executions/:id</div>
-                  <div><span className="text-amber-500 font-bold">POST</span> /v1/tenants/{tenantId}/workflows/executions/:id/retry</div>
-                  <div><span className="text-red-500 font-bold">POST</span> /v1/tenants/{tenantId}/workflows/executions/:id/cancel</div>
-                  <div><span className="text-purple-500 font-bold">POST</span> /v1/tenants/{tenantId}/workflows/events</div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
         </div>
       )}
 

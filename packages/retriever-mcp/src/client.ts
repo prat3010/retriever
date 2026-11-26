@@ -402,29 +402,4 @@ export class RetrieverClient {
     const data = await res.json();
     return Array.isArray(data) ? data : data.results ?? [];
   }
-
-  async createGotPlan(
-    tenantId: string,
-    prompt: string,
-    branchingFactor = 3
-  ): Promise<any> {
-    const res = await fetch(`${this.baseUrl}/v1/tenants/${tenantId}/got/plans`, {
-      method: "POST",
-      headers: {
-        ...this.getHeaders(),
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        query: prompt,
-        branching_factor: branchingFactor,
-      }),
-    });
-
-    if (!res.ok) {
-      const err = await res.text();
-      throw new Error(`Failed to create GoT plan (${res.status}): ${err}`);
-    }
-
-    return res.json();
-  }
 }

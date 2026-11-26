@@ -1,7 +1,8 @@
 """Automated test suite for Turn-Key Enterprise SaaS Connectors (Milestone 125)."""
 
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx
 import pytest
 
 from src.domain.abstractions.connector import (
@@ -31,14 +32,23 @@ async def test_google_drive_manifest_and_validation():
     assert manifest.supports_incremental is True
     assert "folder_id" in manifest.required_parameters
 
-    # Sandbox credential validation
-    config_sandbox = ConnectorConfig(
+    # Credential validation via HTTP transport
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "/files/root_123" in str(request.url):
+            return httpx.Response(200, json={"id": "root_123", "name": "Root"})
+        return httpx.Response(404)
+
+    config_valid = ConnectorConfig(
         id="conn_gdrive_1",
         name="Corp Drive",
         connector_type="google_drive",
-        configuration={"folder_id": "root_123", "offline_sandbox": True},
+        configuration={"folder_id": "root_123", "access_token": "tok_test"},
     )
-    assert await connector.validate_credentials(config_sandbox) is True
+    with patch(
+        "src.domain.connectors.google_drive.create_http_client",
+        side_effect=lambda **kw: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kw),
+    ):
+        assert await connector.validate_credentials(config_valid) is True
 
     # Missing folder_id
     config_invalid = ConnectorConfig(
@@ -79,22 +89,57 @@ async def test_google_drive_sandbox_and_incremental():
     connector = GoogleDriveConnector()
     config = ConnectorConfig(
         id="conn_gdrive_test",
-        name="Google Drive Sandbox",
+        name="Google Drive",
         connector_type="google_drive",
-        configuration={"folder_id": "folder_abc", "offline_sandbox": True},
+        configuration={"folder_id": "folder_abc", "access_token": "tok_test"},
     )
 
-    docs = await connector.fetch_documents(config)
-    assert len(docs) == 2
-    assert any(d.is_public is True for d in docs)
-    assert any(
-        d.is_public is False and "security-team" in d.allowed_groups for d in docs
-    )
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "/files?" in str(request.url) or "q=" in str(request.url):
+            return httpx.Response(
+                200,
+                json={
+                    "files": [
+                        {
+                            "id": "f_pub",
+                            "name": "roadmap.md",
+                            "mimeType": "text/markdown",
+                            "webViewLink": "https://drive.google.com/file/d/f_pub",
+                            "modifiedTime": "2026-09-23T00:00:00Z",
+                            "permissions": [{"type": "anyone", "role": "reader"}],
+                        },
+                        {
+                            "id": "f_sec",
+                            "name": "audit.txt",
+                            "mimeType": "text/plain",
+                            "webViewLink": "https://drive.google.com/file/d/f_sec",
+                            "modifiedTime": "2026-09-23T01:00:00Z",
+                            "permissions": [{"type": "group", "role": "reader", "emailAddress": "security-team"}],
+                        },
+                    ]
+                },
+            )
+        if "/files/f_pub" in str(request.url):
+            return httpx.Response(200, text="Public doc")
+        if "/files/f_sec" in str(request.url):
+            return httpx.Response(200, text="Secret doc")
+        return httpx.Response(404)
 
-    state = ConnectorSyncState()
-    inc_docs, new_state = await connector.fetch_incremental(config, state)
-    assert len(inc_docs) == 2
-    assert new_state.cursor is not None
+    with patch(
+        "src.domain.connectors.google_drive.create_http_client",
+        side_effect=lambda **kw: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kw),
+    ):
+        docs = await connector.fetch_documents(config)
+        assert len(docs) == 2
+        assert any(d.is_public is True for d in docs)
+        assert any(
+            d.is_public is False and "security-team" in d.allowed_groups for d in docs
+        )
+
+        state = ConnectorSyncState()
+        inc_docs, new_state = await connector.fetch_incremental(config, state)
+        assert len(inc_docs) == 2
+        assert new_state.cursor is not None
 
 
 # ==============================================================================
@@ -155,20 +200,53 @@ async def test_notion_sandbox_and_incremental():
     connector = NotionConnector()
     config = ConnectorConfig(
         id="conn_notion_test",
-        name="Notion Sandbox",
+        name="Notion DB",
         connector_type="notion",
-        configuration={"database_id": "db_notion_xyz", "offline_sandbox": True},
+        configuration={"database_id": "db_notion_xyz", "api_key": "tok_notion", "default_groups": ["engineering"]},
     )
 
-    docs = await connector.fetch_documents(config)
-    assert len(docs) == 2
-    assert any("| Vector Engine |" in d.content for d in docs)
-    assert any("engineering" in d.allowed_groups for d in docs)
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "/databases/db_notion_xyz/query" in str(request.url):
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "id": "p_1",
+                            "last_edited_time": "2026-09-23T00:00:00Z",
+                            "url": "https://notion.so/p_1",
+                            "created_by": {"id": "u_1"},
+                            "properties": {"Name": {"type": "title", "title": [{"plain_text": "Onboarding"}]}},
+                        },
+                        {
+                            "id": "p_2",
+                            "last_edited_time": "2026-09-23T01:00:00Z",
+                            "url": "https://notion.so/p_2",
+                            "created_by": {"id": "u_2"},
+                            "properties": {"Name": {"type": "title", "title": [{"plain_text": "FAQ"}]}},
+                        },
+                    ]
+                },
+            )
+        if "/blocks/p_1/children" in str(request.url):
+            return httpx.Response(200, json={"results": [{"type": "paragraph", "paragraph": {"rich_text": [{"plain_text": "| Vector Engine |"}]}}]})
+        if "/blocks/p_2/children" in str(request.url):
+            return httpx.Response(200, json={"results": [{"type": "paragraph", "paragraph": {"rich_text": [{"plain_text": "FAQ content"}]}}]})
+        return httpx.Response(404)
 
-    state = ConnectorSyncState(cursor="2026-09-01T00:00:00Z")
-    inc_docs, new_state = await connector.fetch_incremental(config, state)
-    assert len(inc_docs) >= 1
-    assert new_state.cursor is not None
+    with patch(
+        "src.domain.connectors.notion.create_http_client",
+        side_effect=lambda **kw: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kw),
+    ):
+        docs = await connector.fetch_documents(config)
+        assert len(docs) == 2
+        assert any("| Vector Engine |" in d.content for d in docs)
+        assert any("engineering" in d.allowed_groups for d in docs)
+
+        state = ConnectorSyncState(cursor="2026-09-01T00:00:00Z")
+        inc_docs, new_state = await connector.fetch_incremental(config, state)
+        assert len(inc_docs) >= 1
+        assert new_state.cursor is not None
 
 
 # ==============================================================================
@@ -210,19 +288,57 @@ async def test_confluence_connector_sandbox_and_manifest():
         id="conn_confluence_test",
         name="Confluence Knowledge",
         connector_type="confluence",
-        configuration={"space_key": "ENG", "offline_sandbox": True},
+        configuration={
+            "space_key": "ENG",
+            "cloud_url": "https://enterprise.atlassian.net",
+            "email": "bot@company.com",
+            "api_token": "tok_conf",
+        },
     )
-    assert await connector.validate_credentials(config) is True
 
-    docs = await connector.fetch_documents(config)
-    assert len(docs) == 2
-    assert any("Microservices Architecture Blueprint" in d.content for d in docs)
-    assert any("ciso@company.com" in d.allowed_users for d in docs)
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "/wiki/rest/api/space/ENG" in str(request.url):
+            return httpx.Response(200, json={"key": "ENG"})
+        if "/wiki/rest/api/content" in str(request.url):
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "id": "10001",
+                            "title": "Microservices Architecture Blueprint",
+                            "body": {"storage": {"value": "<p>Microservices Architecture Blueprint</p>"}},
+                            "version": {"when": "2026-09-23T00:00:00Z"},
+                            "_links": {"webui": "/spaces/ENG/pages/10001"},
+                            "restrictions": {"read": {"restrictions": {"user": {"results": [{"email": "ciso@company.com"}]}, "group": {"results": []}}}},
+                        },
+                        {
+                            "id": "10002",
+                            "title": "Public Overview",
+                            "body": {"storage": {"value": "<p>Overview</p>"}},
+                            "version": {"when": "2026-09-23T01:00:00Z"},
+                            "_links": {"webui": "/spaces/ENG/pages/10002"},
+                        },
+                    ]
+                },
+            )
+        return httpx.Response(404)
 
-    state = ConnectorSyncState()
-    inc_docs, new_state = await connector.fetch_incremental(config, state)
-    assert len(inc_docs) == 2
-    assert new_state.cursor is not None
+    with patch(
+        "src.domain.connectors.confluence_jira.create_http_client",
+        side_effect=lambda **kw: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kw),
+    ):
+        assert await connector.validate_credentials(config) is True
+
+        docs = await connector.fetch_documents(config)
+        assert len(docs) == 2
+        assert any("Microservices Architecture Blueprint" in d.content for d in docs)
+        assert any("ciso@company.com" in d.allowed_users for d in docs)
+
+        state = ConnectorSyncState()
+        inc_docs, new_state = await connector.fetch_incremental(config, state)
+        assert len(inc_docs) == 2
+        assert new_state.cursor is not None
 
 
 # ==============================================================================
@@ -242,15 +358,62 @@ async def test_jira_connector_sandbox_and_formatting():
         id="conn_jira_test",
         name="Jira Board",
         connector_type="jira",
-        configuration={"project_key": "PROJ", "offline_sandbox": True},
+        configuration={
+            "project_key": "PROJ",
+            "cloud_url": "https://enterprise.atlassian.net",
+            "email": "bot@corp.internal",
+            "api_token": "tok_jira",
+        },
     )
-    assert await connector.validate_credentials(config) is True
 
-    docs = await connector.fetch_documents(config)
-    assert len(docs) == 2
-    assert any("[PROJ-101]" in d.content for d in docs)
-    assert any("alice@corp.internal" in d.allowed_users for d in docs)
-    assert any("jira-developers-proj" in d.allowed_groups for d in docs)
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "/rest/api/3/project/PROJ" in str(request.url):
+            return httpx.Response(200, json={"key": "PROJ"})
+        if "/rest/api/3/search" in str(request.url):
+            return httpx.Response(
+                200,
+                json={
+                    "issues": [
+                        {
+                            "key": "PROJ-101",
+                            "fields": {
+                                "summary": "OAuth Gateway",
+                                "status": {"name": "In Progress"},
+                                "issuetype": {"name": "Story"},
+                                "priority": {"name": "High"},
+                                "assignee": {"emailAddress": "alice@corp.internal"},
+                                "reporter": {"emailAddress": "bob@corp.internal"},
+                                "project": {"key": "PROJ"},
+                                "updated": "2026-09-23T00:00:00Z",
+                            },
+                        },
+                        {
+                            "key": "PROJ-102",
+                            "fields": {
+                                "summary": "Public Docs",
+                                "status": {"name": "Done"},
+                                "issuetype": {"name": "Task"},
+                                "priority": {"name": "Medium"},
+                                "project": {"key": "PROJ"},
+                                "updated": "2026-09-23T01:00:00Z",
+                            },
+                        },
+                    ]
+                },
+            )
+        return httpx.Response(404)
+
+    with patch(
+        "src.domain.connectors.confluence_jira.create_http_client",
+        side_effect=lambda **kw: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kw),
+    ):
+        assert await connector.validate_credentials(config) is True
+
+        docs = await connector.fetch_documents(config)
+        assert len(docs) == 2
+        assert any("[PROJ-101]" in d.content for d in docs)
+        assert any("alice@corp.internal" in d.allowed_users for d in docs)
+        assert any("jira-project-proj" in d.allowed_groups for d in docs)
 
     # Test issue formatting helper directly
     mock_issue = {
@@ -340,20 +503,60 @@ async def test_microsoft365_sandbox_and_manifest():
         id="conn_m365_test",
         name="SharePoint Corp Library",
         connector_type="microsoft365",
-        configuration={"drive_id": "drive_root_001", "offline_sandbox": True},
+        configuration={"drive_id": "drive_root_001", "access_token": "tok_m365"},
     )
-    assert await connector.validate_credentials(config) is True
 
-    docs = await connector.fetch_documents(config)
-    assert len(docs) == 2
-    assert any("Enterprise Cloud Governance Policy" in d.content for d in docs)
-    assert any("organization-members" in d.allowed_groups for d in docs)
-    assert any("executive-leadership" in d.allowed_groups for d in docs)
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if url.endswith("/drives/drive_root_001"):
+            return httpx.Response(200, json={"id": "drive_root_001"})
+        if "/root/children" in url or "/root/delta" in url:
+            return httpx.Response(
+                200,
+                json={
+                    "@odata.deltaLink": "https://graph.microsoft.com/v1.0/drives/drive_root_001/root/delta?token=next",
+                    "value": [
+                        {
+                            "id": "item_1",
+                            "name": "governance.md",
+                            "webUrl": "https://sharepoint.com/gov",
+                            "lastModifiedDateTime": "2026-09-23T00:00:00Z",
+                            "file": {"mimeType": "text/markdown"},
+                            "permissions": [{"link": {"scope": "organization"}}],
+                        },
+                        {
+                            "id": "item_2",
+                            "name": "mna.txt",
+                            "webUrl": "https://sharepoint.com/mna",
+                            "lastModifiedDateTime": "2026-09-23T01:00:00Z",
+                            "file": {"mimeType": "text/plain"},
+                            "permissions": [{"grantedToV2": {"group": {"displayName": "executive-leadership"}}}],
+                        },
+                    ],
+                },
+            )
+        if "/items/item_1/content" in url:
+            return httpx.Response(200, text="# Enterprise Cloud Governance Policy")
+        if "/items/item_2/content" in url:
+            return httpx.Response(200, text="Executive M&A Briefing")
+        return httpx.Response(404)
 
-    state = ConnectorSyncState()
-    inc_docs, new_state = await connector.fetch_incremental(config, state)
-    assert len(inc_docs) == 2
-    assert new_state.cursor == "delta_link_sandbox_completed"
+    with patch(
+        "src.domain.connectors.microsoft365.create_http_client",
+        side_effect=lambda **kw: httpx.AsyncClient(transport=httpx.MockTransport(handler), **kw),
+    ):
+        assert await connector.validate_credentials(config) is True
+
+        docs = await connector.fetch_documents(config)
+        assert len(docs) == 2
+        assert any("Enterprise Cloud Governance Policy" in d.content for d in docs)
+        assert any("organization-members" in d.allowed_groups for d in docs)
+        assert any("executive-leadership" in d.allowed_groups for d in docs)
+
+        state = ConnectorSyncState()
+        inc_docs, new_state = await connector.fetch_incremental(config, state)
+        assert len(inc_docs) == 2
+        assert new_state.cursor is not None
 
 
 # ==============================================================================

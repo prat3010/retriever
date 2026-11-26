@@ -100,8 +100,8 @@ async def test_online_evaluator_disabled():
 # ── 4. Integration Test: Online Evaluation Admin APIs ────────────────────────
 
 
-@patch("src.routers.admin.online_eval_repo.get_online_summary", new_callable=AsyncMock)
-@patch("src.routers.admin.online_eval_repo.list_online_logs", new_callable=AsyncMock)
+@patch("src.routers.admin_eval.online_eval_repo.get_online_summary", new_callable=AsyncMock)
+@patch("src.routers.admin_eval.online_eval_repo.list_online_logs", new_callable=AsyncMock)
 def test_admin_online_evaluation_endpoints(mock_list_logs, mock_get_summary):
     """Verify GET /v1/tenants/{tenantId}/evaluation/online/summary and /logs endpoints."""
     from src.adapters.api.security import verify_admin_key
@@ -162,7 +162,7 @@ def test_admin_online_evaluation_endpoints(mock_list_logs, mock_get_summary):
         app.dependency_overrides.clear()
 
 
-@patch("src.routers.admin.online_eval_repo.get_online_log", new_callable=AsyncMock)
+@patch("src.routers.admin_eval.online_eval_repo.get_online_log", new_callable=AsyncMock)
 def test_admin_get_online_evaluation_log(mock_get_log):
     """Verify GET /v1/admin/tenants/{tenantId}/evaluation/online/logs/{evalId} returns claims breakdown."""
     from src.adapters.api.security import verify_admin_key

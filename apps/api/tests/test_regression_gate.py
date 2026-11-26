@@ -32,6 +32,7 @@ def test_regression_gate_pass():
         ),
     )
 
+    assert scores.evaluation_mode == "deterministic_heuristic"
     report = engine.evaluate_gate(scores)
     assert report.passed is True
     assert len(report.violations) == 0
@@ -53,6 +54,7 @@ def test_regression_gate_fail_faithfulness():
         ),
     )
 
+    assert scores.evaluation_mode == "deterministic_heuristic"
     report = engine.evaluate_gate(scores)
     assert report.passed is False
     assert len(report.violations) == 1
@@ -77,6 +79,7 @@ def test_regression_gate_fail_hallucination():
         ),
     )
 
+    assert scores.evaluation_mode == "deterministic_heuristic"
     report = engine.evaluate_gate(scores)
     assert report.passed is False
     assert len(report.violations) == 1

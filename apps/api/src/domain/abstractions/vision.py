@@ -11,6 +11,14 @@ from typing import Any
 from pydantic import BaseModel, Field, field_validator
 
 
+class VisionServiceUnavailableError(RuntimeError):
+    """Raised when raster vision extraction is requested without configured Vision LLM keys."""
+
+
+class UnsupportedVisionFormatError(ValueError):
+    """Raised when an uploaded binary is neither a supported text schematic nor a supported raster image."""
+
+
 class VisualElementType(StrEnum):
     """Semantic classifications for detected visual components in architecture diagrams."""
 

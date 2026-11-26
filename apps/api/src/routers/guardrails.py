@@ -1,4 +1,4 @@
-"""FastAPI Router for NVIDIA NeMo Guardrails & Multi-Turn Conversational Safety (M94).
+"""FastAPI Router for Programmable Rule & Colang-Style Guardrails (M94).
 
 Provides tenant-scoped and administrative REST APIs for managing Colang flows,
 fast-path input validation, output factual grounding, live flow testing,
@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
-from src.adapters.api.security import verify_admin_key
+from src.adapters.api.security import verify_admin_key, verify_tenant_or_admin
 from src.container import container
 from src.domain.abstractions.guardrails import (
     GuardrailCheckResult,
@@ -29,6 +29,7 @@ router = APIRouter(
 tenant_router = APIRouter(
     prefix="/v1/tenants/{tenantId}/guardrails",
     tags=["guardrails", "safety"],
+    dependencies=[Depends(verify_tenant_or_admin)],
 )
 
 
@@ -74,7 +75,7 @@ class TestFlowPayload(BaseModel):
 @router.get("/templates")
 async def get_guardrail_templates() -> dict[str, Any]:
     """Retrieve pre-packaged enterprise Colang flow templates."""
-    service = container.nemo_guardrail_service
+    service = container.guardrail_policy_service
     return service.get_templates()
 
 
@@ -83,18 +84,18 @@ async def get_global_guardrails_overview() -> dict[str, Any]:
     """Admin endpoint returning global guardrail engine status and battery info."""
     battery_service = container.battery_service
     platform_batteries = battery_service.get_platform_batteries()
-    nemo_battery = next(
+    guardrail_battery = next(
         (
             b
             for b in platform_batteries.batteries
-            if b.id == "nemo_conversational_guardrails"
+            if b.id == "programmable_rule_guardrails"
         ),
         None,
     )
     return {
-        "engine": "NVIDIA NeMo Guardrails (Colang Runtime)",
+        "engine": "Programmable Rule & Colang-Style Guardrails",
         "version": "v0.79.0 (Milestone 94)",
-        "battery_status": nemo_battery.status.value if nemo_battery else "active",
+        "battery_status": guardrail_battery.status.value if guardrail_battery else "active",
         "supported_modes": [m.value for m in GuardrailExecutionMode],
         "fast_path_latency": "<20ms",
         "grounding_latency": "~80ms",
@@ -107,8 +108,8 @@ async def get_global_guardrails_overview() -> dict[str, Any]:
 @tenant_router.get("/config", response_model=TenantGuardrailsConfig)
 async def get_tenant_guardrails_config(tenantId: str) -> TenantGuardrailsConfig:
     """Retrieve active guardrail configuration and Colang flows for a tenant."""
-    service = container.nemo_guardrail_service
-    return service.get_tenant_config(tenantId)
+    service = container.guardrail_policy_service
+    return await service.aget_tenant_config(tenantId)
 
 
 @tenant_router.put(
@@ -120,9 +121,9 @@ async def update_tenant_guardrails_config(
     tenantId: str, payload: UpdateGuardrailsConfigPayload
 ) -> TenantGuardrailsConfig:
     """Update Colang flows, execution mode, or safety constraints for a tenant."""
-    service = container.nemo_guardrail_service
+    service = container.guardrail_policy_service
     updates = payload.model_dump(exclude_unset=True)
-    return service.update_tenant_config(tenantId, updates)
+    return await service.aupdate_tenant_config(tenantId, updates)
 
 
 @tenant_router.post("/validate-input", response_model=GuardrailCheckResult)
@@ -135,7 +136,7 @@ async def validate_query_input(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Query string cannot be empty.",
         )
-    service = container.nemo_guardrail_service
+    service = container.guardrail_policy_service
     return await service.evaluate_input(
         tenant_id=tenantId,
         query=payload.query,
@@ -148,7 +149,7 @@ async def validate_response_output(
     tenantId: str, payload: ValidateOutputPayload
 ) -> GuardrailCheckResult:
     """Evaluate generated assistant response for factual context grounding."""
-    service = container.nemo_guardrail_service
+    service = container.guardrail_policy_service
     return await service.evaluate_output(
         tenant_id=tenantId,
         query=payload.query,
@@ -162,7 +163,7 @@ async def test_colang_flow(
     tenantId: str, payload: TestFlowPayload
 ) -> GuardrailCheckResult:
     """Test a prompt in the sandbox against active or draft Colang rules."""
-    service = container.nemo_guardrail_service
+    service = container.guardrail_policy_service
     return await service.test_flow(
         tenant_id=tenantId,
         query=payload.query,
@@ -173,5 +174,5 @@ async def test_colang_flow(
 @tenant_router.get("/telemetry")
 async def get_tenant_guardrail_telemetry(tenantId: str) -> dict[str, Any]:
     """Retrieve safety violation logs and audit metrics for a tenant."""
-    service = container.nemo_guardrail_service
-    return service.get_telemetry(tenantId)
+    service = container.guardrail_policy_service
+    return await service.aget_telemetry(tenantId)

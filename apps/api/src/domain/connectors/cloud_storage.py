@@ -71,9 +71,6 @@ class S3StorageConnector(BaseConnector):
     async def validate_credentials(self, config: ConnectorConfig) -> bool:
         """Validate bucket connectivity and read permissions."""
         cfg = config.configuration
-        if cfg.get("offline_sandbox", False):
-            return True
-
         bucket = cfg.get("bucket_name")
         if not bucket:
             return False
@@ -108,46 +105,6 @@ class S3StorageConnector(BaseConnector):
         seen_etags: dict[str, str] = dict(state.metadata.get("seen_etags", {}))
         discovered_docs: list[DiscoveredDocument] = []
         now_iso = datetime.now(UTC).isoformat()
-
-        # Offline sandbox / mock support
-        if cfg.get("offline_sandbox", False) or cfg.get("mock_objects"):
-            mock_objects = cfg.get("mock_objects", [])
-            for obj in mock_objects:
-                key = obj.get("key", "")
-                ext = Path(key).suffix.lower()
-                if allowed_exts and ext not in allowed_exts:
-                    continue
-                etag = obj.get("etag", "default-etag")
-                if seen_etags.get(key) == etag:
-                    continue  # Unmodified
-
-                doc = DiscoveredDocument(
-                    filename=Path(key).name,
-                    content=obj.get("content", ""),
-                    mime_type=obj.get("mime_type", "text/plain"),
-                    source_url=f"s3://{bucket}/{key}",
-                    metadata={
-                        "source": "s3",
-                        "bucket": bucket,
-                        "s3_key": key,
-                        "etag": etag,
-                        "size": len(obj.get("content", "")),
-                        "last_modified": obj.get("last_modified", now_iso),
-                    },
-                )
-                discovered_docs.append(doc)
-                seen_etags[key] = etag
-
-            new_state = ConnectorSyncState(
-                cursor=f"s3_cursor_{len(seen_etags)}",
-                watermark=now_iso,
-                last_sync_at=now_iso,
-                metadata={
-                    "seen_etags": seen_etags,
-                    "synced_count": len(discovered_docs),
-                },
-            )
-            return discovered_docs, new_state
 
         # Live boto3 S3 bucket discovery
         client = self._get_boto_client(config)

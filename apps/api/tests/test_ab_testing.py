@@ -44,8 +44,8 @@ def test_assign_variant_status_filtering() -> None:
 
 
 @patch("src.config.settings.ADMIN_MASTER_KEY", "test-admin-secret-key")
-@patch("src.routers.admin.audit_logger")
-@patch("src.routers.admin.config_service")
+@patch("src.routers.admin_eval.audit_logger")
+@patch("src.routers.admin_eval.config_service")
 def test_admin_experiment_lifecycle_crud(mock_config_service, mock_audit) -> None:
     """Verify Admin CRUD endpoints: create, list, get, update, status change, delete."""
     headers = {"X-Admin-Master-Key": "test-admin-secret-key"}
@@ -137,7 +137,7 @@ def test_admin_experiment_lifecycle_crud(mock_config_service, mock_audit) -> Non
 
 @patch("src.config.settings.ADMIN_MASTER_KEY", "test-admin-secret-key")
 @patch("src.adapters.database.connection.tenant_session")
-@patch("src.routers.admin.config_service")
+@patch("src.routers.admin_eval.config_service")
 def test_admin_experiment_metrics(mock_config_service, mock_tenant_session) -> None:
     """Verify GET /v1/admin/tenants/{tenantId}/experiments/{experimentId}/metrics."""
     from unittest.mock import AsyncMock, MagicMock

@@ -72,24 +72,6 @@ for await (const event of client.streamReActChat(sessionId, "Explain memory deca
 
 ---
 
-## 🤝 Multi-Agent Swarm Quorum & Dialectic Debate
-
-Coordinate multi-role agent consensus (Planner, Auditor, Synthesizer, Skeptic):
-
-```typescript
-const debate = await client.executeSwarmDebate(
-  "Analyze high-concurrency database migration from MySQL to PostgreSQL pgvector",
-  ["planner", "forensic_auditor", "code_synthesizer", "skeptic_critic"],
-  2 // Max rounds
-);
-
-console.log(`Consensus (Confidence: ${(debate.quorum_confidence * 100).toFixed(1)}%):`);
-console.log(debate.consensus_response);
-console.log(`Pruned ${debate.pruned_hallucinations_count} unverified hallucinations.`);
-```
-
----
-
 ## 🧠 Cognitive Memory Consolidation (Battery #21)
 
 Query and synthesize long-horizon episodic & procedural memory:
@@ -117,8 +99,7 @@ await client.synthesizeMemoryExperience(sessionId);
 | **19** | Universal MCP Tools Protocol | `client.listMcpTools()`, `client.callMcpTool()` |
 | **20** | Autonomous ReAct Loop | `client.streamReActChat()` |
 | **21** | Cognitive Agent Memory | `client.queryCognitiveMemory()`, `client.synthesizeMemoryExperience()` |
-| **22** | Multi-Agent Swarm Quorum | `client.executeSwarmDebate()` |
-| **23–33** | Connectors, K8s Operator, Vision GraphRAG, ZKP, RB-VAC, Tuning, Benchmarks, GoT, SaaS ACL, DAG Composer & System 1 | See [`src/index.ts`](src/index.ts) |
+| **23–33** | Connectors, Vision GraphRAG, ZKP, RB-VAC, SaaS ACL, DAG Composer & System 1 | See [`src/index.ts`](src/index.ts) |
 
 ---
 

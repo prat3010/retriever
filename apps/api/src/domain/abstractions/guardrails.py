@@ -104,8 +104,8 @@ class TenantGuardrailsConfig(BaseModel):
     updated_at: str = ""
 
 
-class INeMoGuardrailsAdapter(ABC):
-    """Abstract interface (port) for the NeMo Guardrails engine."""
+class IRuleGuardrailsAdapter(ABC):
+    """Abstract interface (port) for the Programmable Rule & Colang-Style Guardrails engine."""
 
     @abstractmethod
     async def evaluate_input(
@@ -133,4 +133,30 @@ class INeMoGuardrailsAdapter(ABC):
     @abstractmethod
     def parse_colang_script(self, raw_script: str) -> list[ColangFlowDefinition]:
         """Parse raw Colang (.co) script into structured flow definitions."""
+        pass
+
+
+class GuardrailRepositoryPort(ABC):
+    """Persistence port for tenant guardrail policies and violations."""
+
+    @abstractmethod
+    async def get_config(self, tenant_id: str) -> TenantGuardrailsConfig | None:
+        pass
+
+    @abstractmethod
+    async def save_config(
+        self, tenant_id: str, config: TenantGuardrailsConfig
+    ) -> None:
+        pass
+
+    @abstractmethod
+    async def record_violations(
+        self, tenant_id: str, violations: list[GuardrailViolation]
+    ) -> None:
+        pass
+
+    @abstractmethod
+    async def list_violations(
+        self, tenant_id: str, limit: int = 100
+    ) -> list[GuardrailViolation]:
         pass

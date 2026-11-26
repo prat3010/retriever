@@ -1,10 +1,10 @@
-"""Pure Domain Evaluation Metrics for Automated RAG Verification (2026 Standards).
+"""Pure Domain Deterministic Heuristic Evaluation Metrics.
 
 Conforms strictly to Hexagonal Architecture boundaries (0 framework/ORM imports).
-Implements deterministic, offline-capable calculations for:
-- Faithfulness (Factual grounding of generated answer against contexts)
-- Answer Relevancy (Question-answering alignment and intent coverage)
-- Context Recall (Coverage of ground-truth reference facts within retrieved contexts)
+Implements deterministic lexical/token-overlap calculations (not external LLM-as-a-judge) for:
+- Faithfulness (Deterministic token & literal grounding of generated answer against contexts)
+- Answer Relevancy (Question-answering lexical alignment and intent coverage)
+- Context Recall (Coverage of ground-truth reference tokens within retrieved contexts)
 - Context Precision (Mean Average Precision of relevant context rank positioning)
 """
 
@@ -295,7 +295,7 @@ def compute_rag_scores(
     relevant_chunk_ids: list[str] | None = None,
     retrieved_chunk_ids: list[str] | None = None,
 ) -> tuple[RagasScores, DeepEvalScores]:
-    """Compute complete RAG quality scores for a single evaluation item."""
+    """Compute deterministic lexical/heuristic RAG quality scores for a single evaluation item."""
     faithfulness = calculate_faithfulness(generated_answer, contexts)
     answer_relevance = calculate_answer_relevance(question, generated_answer)
     context_recall = calculate_context_recall(ground_truth_answer, contexts)

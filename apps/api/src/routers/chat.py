@@ -150,19 +150,19 @@ async def send_chat_message(
         tenant_config, payload.query, llm_safety_fn=llm_safety_guard
     )
 
-    nemo_guard_service = getattr(container, "nemo_guardrail_service", None)
-    if nemo_guard_service:
-        nemo_res = await nemo_guard_service.evaluate_input(
+    guardrail_service = getattr(container, "guardrail_policy_service", None)
+    if guardrail_service:
+        guardrail_res = await guardrail_service.evaluate_input(
             tenant_id=resolved_tenant_id, query=payload.query
         )
-        if not nemo_res.allowed:
-            if nemo_res.action.value == "block":
+        if not guardrail_res.allowed:
+            if guardrail_res.action.value == "block":
                 raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST, detail=nemo_res.reason
+                    status_code=status.HTTP_400_BAD_REQUEST, detail=guardrail_res.reason
                 )
-            elif nemo_res.action.value == "steer" and nemo_res.bot_response:
+            elif guardrail_res.action.value == "steer" and guardrail_res.bot_response:
                 return {
-                    "content": nemo_res.bot_response,
+                    "content": guardrail_res.bot_response,
                     "usage": {
                         "prompt_tokens": 0,
                         "completion_tokens": 0,
@@ -217,15 +217,15 @@ async def send_chat_message(
             formatted_content, tenant_config
         )
 
-        if nemo_guard_service:
-            nemo_out = await nemo_guard_service.evaluate_output(
+        if guardrail_service:
+            guardrail_out = await guardrail_service.evaluate_output(
                 tenant_id=resolved_tenant_id,
                 query=payload.query,
                 generated_response=formatted_content,
                 retrieved_contexts=[r.content for r in context_chunks if r.content],
             )
-            if not nemo_out.allowed and nemo_out.bot_response:
-                formatted_content = nemo_out.bot_response
+            if not guardrail_out.allowed and guardrail_out.bot_response:
+                formatted_content = guardrail_out.bot_response
         background_tasks.add_task(
             online_evaluator.evaluate_inference,
             tenant_id=resolved_tenant_id,

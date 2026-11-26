@@ -52,6 +52,7 @@ class HybridSearchService:
         | None = None,
         graph_repository: BaseGraphRepository | None = None,
         colbert_engine: Any | None = None,
+        lora_repository: Any | None = None,
     ) -> None:
         self.vector_search = vector_search
         self.keyword_search = keyword_search
@@ -66,6 +67,7 @@ class HybridSearchService:
         self.web_search_factory = web_search_factory
         self.graph_repository = graph_repository
         self.colbert_engine = colbert_engine
+        self.lora_repository = lora_repository
 
     async def search(self, query: SearchQuery) -> SearchResponse:
         """Execute the full hybrid search pipeline with speculative parallel pre-retrieval."""
@@ -216,10 +218,33 @@ class HybridSearchService:
         # 2b. Optional LoRA residual domain calibration
         if query.enable_lora_adapter and query_embedding:
             try:
-                from src.domain.embeddings.lora_adapter import LoraEmbeddingAdapter
+                active_lora = (
+                    await self.lora_repository.get_active_adapter(
+                        query.tenant_id, adapter_type="embedding"
+                    )
+                    if self.lora_repository is not None
+                    else None
+                )
+                if active_lora and active_lora.weights:
+                    from src.domain.embeddings.lora_adapter import LoraEmbeddingAdapter
 
-                adapter = LoraEmbeddingAdapter(dim=len(query_embedding))
-                query_embedding = adapter.adapt_vector(query_embedding)
+                    adapter = LoraEmbeddingAdapter(
+                        dim=len(query_embedding),
+                        rank=active_lora.rank,
+                        alpha=active_lora.alpha,
+                        weights=active_lora.weights,
+                    )
+                    query_embedding = adapter.adapt_vector(query_embedding)
+                    logger.info(
+                        "Applied active embedding LoRA adapter '%s' for tenant '%s'.",
+                        active_lora.adapter_id,
+                        query.tenant_id,
+                    )
+                else:
+                    logger.info(
+                        "LoRA domain adaptation requested for tenant '%s', but no active embedding adapter weights were found.",
+                        query.tenant_id,
+                    )
             except Exception as exc:
                 logger.warning(f"LoRA domain adaptation skipped: {exc}")
 

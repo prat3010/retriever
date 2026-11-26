@@ -78,9 +78,9 @@ async def test_local_folder_connector_fetch() -> None:
 
 
 @patch("src.config.settings.ADMIN_MASTER_KEY", "test-admin-secret-key")
-@patch("src.routers.admin.ingest_file_sync")
-@patch("src.routers.admin.audit_logger")
-@patch("src.routers.admin.config_service")
+@patch("src.routers.admin_tenants.ingest_file_sync")
+@patch("src.routers.admin_tenants.audit_logger")
+@patch("src.routers.admin_tenants.config_service")
 def test_admin_connector_lifecycle_crud(
     mock_config_service, mock_audit, mock_ingest_sync
 ) -> None:

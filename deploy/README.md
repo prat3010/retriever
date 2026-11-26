@@ -11,8 +11,6 @@ Retriever provides turnkey deployment pathways tailored to every operational tie
 | **1-Click Quickstart** | Local Dev / Single VM | `install.sh`, `scripts/quickstart.sh` | Instant evaluation, 30-second time-to-dopamine | [Quickstart Guide](../README.md#-quickstart-in-30-seconds) |
 | **Docker Compose** | Single Server / VPS | `docker-compose.yml`, `deploy/docker/` | Self-hosted small teams, internal enterprise PoCs | [Docker Guide](../README.md#-1-click-docker-compose-quickstart) |
 | **Production Helm 3 Chart** | Enterprise Kubernetes | `deploy/helm/retriever/` | Multi-replica high-availability clusters (AWS EKS, GCP GKE, Azure AKS) | [Helm Chart Guide](helm/retriever/README.md) |
-| **Kubernetes Native Operator** | Self-Healing Clusters | `deploy/operator/` | Declarative CRD reconciliation, rolling upgrades & automated backups | [Operator Guide](operator/README.md) |
-| **Serverless GPU Serving** | Cloud GPU Auto-Scaling | `deploy/modal/`, `deploy/bentoml/` | Scale-to-zero vLLM serving with dynamic multi-LoRA weight swapping | [Serverless GPU Recipes](#serverless-gpu-serving-recipes-m96) |
 | **Production Cloud VPS** | Oracle Cloud / Ubuntu | `docs/infrastructure/DEPLOYMENT.md` | Free-tier / low-cost production hosting on dedicated VPS | [Oracle VPS Guide](../docs/infrastructure/DEPLOYMENT.md) |
 
 ---
@@ -26,11 +24,6 @@ For enterprise production deployments on Kubernetes:
   - Next.js Web Studio with Ingress TLS termination.
   - StatefulSet with persistent storage for pgvector PostgreSQL 16 and Redis 7.
   - See the [Helm Chart Documentation](helm/retriever/README.md).
-
-- **Kubernetes Native Operator (`deploy/operator/`):**
-  - Custom Resource Definition: `RetrieverCluster` (`retriever.run/v1alpha1`).
-  - Level-triggered controller automating rolling image updates, GPU affinity, and S3 backups.
-  - See the [Kubernetes Operator Documentation](operator/README.md).
 
 ---
 

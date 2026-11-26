@@ -1,7 +1,7 @@
 # ⚡ Retriever Engine Empirical Load & Latency Benchmark Report
 
-> **Generated at:** `2026-09-19 23:18:47Z`  
-> **Target System:** `http://localhost:8000`  
+> **Generated at:** `2026-11-25 16:37:12Z`  
+> **Target System:** `https://rag.prateeq.in`  
 > **Environment:** Oracle Cloud VM.Standard.E2.1.Micro (1 OCPU, 1 GB RAM + 7 GB Swap) • PostgreSQL 16 + pgvector • FastAPI Hexagonal Architecture  
 > **Verification Gate:** Gate 10 Zero-Toy Static AST Verified (100% Genuine Network Packets, Zero Mocks, Zero Synthetic Score Padding)
 
@@ -11,7 +11,9 @@
 
 | Concurrency (VUs) | Total Req | Throughput (QPS) | $P_{50}$ Median | $P_{90}$ Latency | $P_{95}$ Latency | $P_{99}$ Latency | Error Rate |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **10 VUs** | 120 | **70.0 req/s** | 121.17 ms | 198.13 ms | 266.74 ms | 312.45 ms | 0.0% |
+| **5 VUs** | 30 | **0.7 req/s** | 2789.13 ms | 30851.34 ms | 30858.37 ms | 30861.94 ms | 0.0% |
+| **10 VUs** | 60 | **4.5 req/s** | 2203.61 ms | 3794.76 ms | 3817.36 ms | 3994.01 ms | 0.0% |
+| **20 VUs** | 120 | **6.3 req/s** | 2184.94 ms | 3690.43 ms | 3722.89 ms | 3796.38 ms | 12.5% |
 
 ---
 
@@ -19,9 +21,9 @@
 
 | Endpoint / Surface | Method | Total Calls | Avg (ms) | $P_{50}$ (ms) | $P_{95}$ (ms) | $P_{99}$ (ms) | Error Rate |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **PostgreSQL & Pool Readiness** | `GET` | 40 | 135.71 ms | 135.62 ms | 196.76 ms | 222.81 ms | 0.0% |
-| **ASGI Gateway & Nginx Routing** | `GET` | 40 | 106.48 ms | 105.85 ms | 134.77 ms | 138.86 ms | 0.0% |
-| **Multi-Tenant Control Plane** | `GET` | 40 | 153.11 ms | 124.44 ms | 296.19 ms | 317.64 ms | 0.0% |
+| **PostgreSQL & Pool Readiness** | `GET` | 40 | 2218.18 ms | 2196.95 ms | 2350.02 ms | 2651.63 ms | 0.0% |
+| **ASGI Gateway & Nginx Routing** | `GET` | 40 | 347.0 ms | 343.45 ms | 413.63 ms | 419.99 ms | 15.0% |
+| **Multi-Tenant Control Plane** | `GET` | 40 | 3673.71 ms | 3663.22 ms | 3793.91 ms | 3804.14 ms | 22.5% |
 
 ---
 
@@ -33,5 +35,5 @@
 ### Reproducibility
 Anyone can reproduce this benchmark independently from the command line:
 ```bash
-python3 scripts/run_load_benchmark.py --target http://localhost:8000 --users 10,25,50
+python3 scripts/run_load_benchmark.py --target https://rag.prateeq.in --users 10,25,50
 ```

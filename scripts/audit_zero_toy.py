@@ -119,7 +119,7 @@ def check_file(path: Path) -> None:
 
         # Check endpoint-level tenant-scoped routes for auth dependency and parameter casing
         for m in re.finditer(r'@router\.\w+\(\s*["\']([^"\']*?/tenants/\{([^}]+)\}[^"\']*)["\']([^\)]*)\)', text, re.DOTALL):
-            route_path, param_name, decorator_args = m.group(1), m.group(2), m.group(3)
+            route_path, param_name = m.group(1), m.group(2)
             if route_path.endswith("/identity/saml/acs"):
                 continue
             window = text[m.start():m.end() + 450]

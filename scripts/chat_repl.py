@@ -145,14 +145,15 @@ def search_tenant(
     top_k: int = 4,
 ) -> tuple[bool, list[dict]]:
     """Executes hybrid vector search against tenant."""
+    import uuid
+
     url = f"{api_url.rstrip('/')}/v1/tenants/{tenant_id}/search"
-    headers = {}
-    if api_key:
-        headers["Authorization"] = f"Bearer {api_key}"
-        headers["X-User-ID"] = "terminal_user"
-    elif admin_key:
-        headers["X-Admin-Master-Key"] = admin_key
-        headers["X-User-ID"] = "terminal_user"
+    effective_key = api_key or (
+        issue_session_key(api_url, tenant_id, admin_key) if admin_key else None
+    )
+    headers = {"X-User-ID": str(uuid.uuid5(uuid.NAMESPACE_DNS, "retriever-cli-repl"))}
+    if effective_key:
+        headers["Authorization"] = f"Bearer {effective_key}"
 
     payload = {"query": query, "limit": top_k}
     ok, res = api_request(url, method="POST", data=payload, headers=headers)

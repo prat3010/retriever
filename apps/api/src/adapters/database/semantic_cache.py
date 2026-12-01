@@ -15,6 +15,7 @@ class PgSemanticCacheAdapter(SemanticCacheProvider):
         tenant_id: str,
         query_embedding: list[float],
     ) -> list[SearchResult] | None:
+        uuid.UUID(tenant_id)
         embedding_str = "[" + ",".join(str(v) for v in query_embedding) + "]"
         async with engine.begin() as conn:
             # Set local tenant RLS context for select query safely via set_config
@@ -57,6 +58,7 @@ class PgSemanticCacheAdapter(SemanticCacheProvider):
         tenant_id: str,
         query_text: str,
     ) -> list[SearchResult] | None:
+        uuid.UUID(tenant_id)
         async with engine.begin() as conn:
             await conn.execute(
                 text("SELECT set_config('app.current_tenant_id', :tenant_id, true)"),

@@ -46,7 +46,7 @@ async def test_semantic_cache_get_cached_search_transaction(mock_engine) -> None
     mock_conn.execute.return_value = mock_res
 
     adapter = PgSemanticCacheAdapter()
-    await adapter.get_cached_search("tenant-123", [0.1, 0.2])
+    await adapter.get_cached_search("00000000-0000-0000-0000-000000000123", [0.1, 0.2])
 
     mock_engine.begin.assert_called_once()
     mock_conn.execute.assert_called()

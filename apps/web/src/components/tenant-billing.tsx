@@ -111,8 +111,8 @@ export function TenantBillingTab({ tenantId }: TenantBillingTabProps) {
             </div>
           </div>
 
-          <Button onClick={handleCreateCheckout} disabled={checkoutMutation.isPending} aria-label="Generate checkout link">
-            {checkoutMutation.isPending ? "Generating..." : "Generate Checkout Link"}
+          <Button disabled variant="secondary" aria-label="Generate checkout link">
+            Self-Serve Checkout Managed via prateeq.in
           </Button>
 
           {generatedUrl && (
@@ -133,7 +133,7 @@ export function TenantBillingTab({ tenantId }: TenantBillingTabProps) {
           <CardDescription>Audit-proof transaction ledger with cryptographic webhook verification.</CardDescription>
         </CardHeader>
         <CardContent>
-          {!data?.transactions || data.transactions.length === 0 ? (
+          {!data?.items || data.items.length === 0 ? (
             <div className="py-8 text-center text-muted-foreground">
               No payment transactions recorded for this tenant.
             </div>
@@ -150,7 +150,7 @@ export function TenantBillingTab({ tenantId }: TenantBillingTabProps) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.transactions.map((tx) => (
+                {data.items.map((tx) => (
                   <TableRow key={tx.transaction_id}>
                     <TableCell className="font-mono text-xs">{new Date(tx.created_at).toLocaleString()}</TableCell>
                     <TableCell className="font-mono text-xs">{tx.transaction_id.slice(0, 8)}...</TableCell>

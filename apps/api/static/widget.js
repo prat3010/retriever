@@ -53,9 +53,19 @@
   let isStreaming = false;
 
   // Generate or retrieve persistent user UUID
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  function generateUuid() {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      return crypto.randomUUID();
+    }
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+      const r = (Math.random() * 16) | 0;
+      return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+    });
+  }
   let userId = localStorage.getItem("retriever_widget_uid");
-  if (!userId) {
-    userId = "wgt_" + Math.random().toString(36).substring(2, 11) + "_" + Date.now();
+  if (!userId || !UUID_RE.test(userId)) {
+    userId = generateUuid();
     localStorage.setItem("retriever_widget_uid", userId);
   }
 
@@ -255,7 +265,7 @@
     <div class="retriever-header">
       <div class="retriever-header-title">
         <span class="retriever-status-dot"></span>
-        <span>${botTitle}</span>
+        <span class="retriever-header-title-text"></span>
       </div>
       ${!containerId ? `<button class="retriever-close-btn" aria-label="Close chat">×</button>` : ""}
     </div>
@@ -272,6 +282,9 @@
       Powered by <a href="https://github.com/prat3010/retriever" target="_blank" rel="noopener">Retriever</a>
     </div>
   `;
+
+  const titleEl = panel.querySelector(".retriever-header-title-text");
+  if (titleEl) titleEl.textContent = botTitle;
 
   if (containerId) {
     const container = document.getElementById(containerId);
@@ -357,9 +370,10 @@
 
     try {
       await ensureSession();
-      const endpoint = sessionId 
-        ? `${apiUrl}/v1/tenants/${tenantId}/chat/sessions/${sessionId}/messages`
-        : `${apiUrl}/v1/tenants/${tenantId}/chat`;
+      if (!sessionId) {
+        throw new Error("Unable to initialize chat session.");
+      }
+      const endpoint = `${apiUrl}/v1/tenants/${tenantId}/chat/sessions/${sessionId}/messages`;
 
       const res = await fetch(endpoint, {
         method: "POST",

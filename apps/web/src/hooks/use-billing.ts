@@ -14,9 +14,10 @@ export interface PaymentTransaction {
 }
 
 export interface PaymentLedgerResponse {
-  tenant_id: string;
-  total_transactions: number;
-  transactions: PaymentTransaction[];
+  items: PaymentTransaction[];
+  total: number;
+  limit: number;
+  offset: number;
 }
 
 export interface CreateCheckoutRequest {

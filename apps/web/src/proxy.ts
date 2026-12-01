@@ -24,10 +24,6 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  if (request.cookies.has("admin_key_validated")) {
-    return NextResponse.next();
-  }
-
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 3000);
@@ -40,7 +36,6 @@ export async function proxy(request: NextRequest) {
     if (!res.ok) {
       const response = NextResponse.redirect(new URL("/login", request.url));
       response.cookies.delete("admin_key");
-      response.cookies.delete("admin_key_validated");
       return response;
     }
 
@@ -48,18 +43,12 @@ export async function proxy(request: NextRequest) {
     response.cookies.set("admin_key", adminKey, {
       path: "/",
       maxAge: 86400,
-      httpOnly: true,
+      httpOnly: false,
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
     });
-    response.cookies.set("admin_key_validated", "1", {
-      path: "/",
-      maxAge: 300,
-      httpOnly: true,
-      sameSite: "lax",
-    });
     return response;
   } catch {
-    return NextResponse.next();
+    return NextResponse.redirect(new URL("/login", request.url));
   }
 }

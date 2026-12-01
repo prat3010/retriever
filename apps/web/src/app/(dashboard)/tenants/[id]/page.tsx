@@ -61,22 +61,22 @@ export default function TenantDetailPage() {
           <TabsList aria-label="Tenant workspace sections" className="flex flex-wrap gap-1 h-auto p-1">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="documents">Documents</TabsTrigger>
-            <TabsTrigger value="vector-space">🌌 Vector Space</TabsTrigger>
-            <TabsTrigger value="lora">🧬 LoRA Adapters</TabsTrigger>
-            <TabsTrigger value="cognitive">🧠 Cognitive Labs</TabsTrigger>
+            <TabsTrigger value="vector-space">Vector Space</TabsTrigger>
+            <TabsTrigger value="lora">LoRA Adapters</TabsTrigger>
+            <TabsTrigger value="cognitive">Cognitive Labs</TabsTrigger>
             <TabsTrigger value="graph">Knowledge Graph</TabsTrigger>
             <TabsTrigger value="sandbox">Sandbox</TabsTrigger>
             <TabsTrigger value="users">Users</TabsTrigger>
             <TabsTrigger value="api-keys">API Keys</TabsTrigger>
             <TabsTrigger value="prompts">Prompts</TabsTrigger>
-            <TabsTrigger value="sessions">💬 Chat Sessions</TabsTrigger>
+            <TabsTrigger value="sessions">Chat Sessions</TabsTrigger>
             <TabsTrigger value="config">Config</TabsTrigger>
-            <TabsTrigger value="observability">🛰️ Observability</TabsTrigger>
-            <TabsTrigger value="hallucinations">📈 Hallucinations</TabsTrigger>
-            <TabsTrigger value="compliance">🛡️ Compliance</TabsTrigger>
-            <TabsTrigger value="billing">💳 Billing</TabsTrigger>
-            <TabsTrigger value="workflow">⚡ n8n Workflow</TabsTrigger>
-            <TabsTrigger value="guardrails">🛡️ Guardrails</TabsTrigger>
+            <TabsTrigger value="observability">Observability</TabsTrigger>
+            <TabsTrigger value="hallucinations">Hallucinations</TabsTrigger>
+            <TabsTrigger value="compliance">Compliance</TabsTrigger>
+            <TabsTrigger value="billing">Billing</TabsTrigger>
+            <TabsTrigger value="workflow">n8n Workflow</TabsTrigger>
+            <TabsTrigger value="guardrails">Guardrails</TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview">

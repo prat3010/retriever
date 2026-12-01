@@ -27,15 +27,14 @@ class AlertService(BaseAlertService):
 
     def format_slack_payload(self, alert: AlertPayload) -> dict[str, Any]:
         """Format AlertPayload into Slack Block Kit structure."""
-        emoji = "🔴" if alert.severity == "CRITICAL" else "⚠️"
         return {
-            "text": f"{emoji} [{alert.severity}] {alert.title}",
+            "text": f"[{alert.severity}] {alert.title}",
             "blocks": [
                 {
                     "type": "header",
                     "text": {
                         "type": "plain_text",
-                        "text": f"{emoji} [{alert.severity}] {alert.title}"[:150],
+                        "text": f"[{alert.severity}] {alert.title}"[:150],
                     },
                 },
                 {
@@ -64,7 +63,7 @@ class AlertService(BaseAlertService):
             "username": "Retriever SLA Sentinel",
             "embeds": [
                 {
-                    "title": f"🚨 [{alert.severity}] {alert.title}",
+                    "title": f"[{alert.severity}] {alert.title}",
                     "description": alert.description,
                     "color": color,
                     "fields": [

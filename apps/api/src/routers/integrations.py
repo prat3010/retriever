@@ -92,7 +92,7 @@ async def handle_slack_slash_command(
     if not query_text:
         return {
             "response_type": "ephemeral",
-            "text": "👋 *Retriever AI Assistant*\nUsage: `/ask-retriever <your question>`\nExample: `/ask-retriever What is our engineering deployment checklist?`",
+            "text": "*Retriever AI Assistant*\nUsage: `/ask-retriever <your question>`\nExample: `/ask-retriever What is our engineering deployment checklist?`",
         }
 
     logger.info(

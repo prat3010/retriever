@@ -133,8 +133,9 @@ export function TenantPromptsTab({ tenantId }: { tenantId: string }) {
                     onChange={(e) => setEditDialog({ ...editDialog, is_locked: e.target.checked })}
                     className="h-4 w-4 rounded border-gray-300 cursor-pointer"
                   />
-                  <Label htmlFor="prompt-locked" className="text-xs font-medium cursor-pointer">
-                    🔒 Lock Master Prompt (Prevent Tenant API Modification)
+                  <Label htmlFor="prompt-locked" className="text-xs font-medium cursor-pointer inline-flex items-center gap-1.5">
+                    <Lock className="h-3 w-3" aria-hidden="true" />
+                    Lock Master Prompt (Prevent Tenant API Modification)
                   </Label>
                 </div>
               </div>
@@ -162,8 +163,9 @@ export function TenantPromptsTab({ tenantId }: { tenantId: string }) {
                 <CardTitle className="text-sm font-medium">{p.name}</CardTitle>
                 <Badge variant={p.isSystemPrompt ? "default" : "secondary"}>{p.isSystemPrompt ? "system" : "user"}</Badge>
                 {p.isLocked && (
-                  <Badge variant="destructive" className="text-xs">
-                    🔒 Locked
+                  <Badge variant="destructive" className="text-xs inline-flex items-center gap-1">
+                    <Lock className="h-3 w-3" aria-hidden="true" />
+                    Locked
                   </Badge>
                 )}
               </div>

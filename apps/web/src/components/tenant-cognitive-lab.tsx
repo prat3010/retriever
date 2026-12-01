@@ -87,8 +87,8 @@ export function TenantCognitiveLabTab({ tenantId }: TenantCognitiveLabTabProps) 
 
         <Tabs value={subTab} onValueChange={(v: string) => setSubTab(v as "rlm" | "consensus")}>
           <TabsList>
-            <TabsTrigger value="rlm">🐍 RLM Python REPL</TabsTrigger>
-            <TabsTrigger value="consensus">🤝 Multi-Agent Consensus</TabsTrigger>
+            <TabsTrigger value="rlm">RLM Python REPL</TabsTrigger>
+            <TabsTrigger value="consensus">Multi-Agent Consensus</TabsTrigger>
           </TabsList>
         </Tabs>
       </div>

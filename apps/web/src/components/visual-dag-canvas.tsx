@@ -628,7 +628,7 @@ export function VisualDagCanvas({ tenantId }: VisualDagCanvasProps) {
           {compileResult && (
             <div className="flex items-center gap-1.5">
               <Badge variant={compileResult.is_valid ? "outline" : "destructive"}>
-                {compileResult.is_valid ? "✓ DAG Valid" : "❌ Cycle / Error"}
+                {compileResult.is_valid ? "✓ DAG Valid" : "✕ Cycle / Error"}
               </Badge>
               {compileResult.is_valid && (
                 <span className="text-muted-foreground text-[11px]">

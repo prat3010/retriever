@@ -19,7 +19,7 @@ data/tenants/
 │       ├── 01_system_overview.md
 │       └── 02_api_standards.md
 │
-└── <your_custom_tenant>/           # 🔒 Gitignored automatically for privacy
+└── <your_custom_tenant>/           # Gitignored automatically for privacy
     ├── tenant.json
     └── documents/
         └── *.md
@@ -41,7 +41,7 @@ Each tenant bundle requires a `tenant.json` manifest at its root:
   "temperature": 0.4,
   "max_tokens": 2048,
   "fallbacks": {
-    "engine_error": "⚠️ [Engine Notice] The cognitive service is experiencing high load.",
+    "engine_error": "[Engine Notice] The cognitive service is experiencing high load.",
     "no_context_found": "No verified records were found for that query in the Acme knowledge base."
   }
 }

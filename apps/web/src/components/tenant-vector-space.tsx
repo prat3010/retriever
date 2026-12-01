@@ -259,7 +259,7 @@ export function TenantVectorSpaceTab({ tenantId }: TenantVectorSpaceTabProps) {
                         fontSize="11"
                         fontWeight="bold"
                       >
-                        🎯 Query Vector
+                        Query Vector
                       </text>
                     </g>
                   )}

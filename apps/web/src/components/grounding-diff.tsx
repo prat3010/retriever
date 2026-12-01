@@ -68,8 +68,21 @@ export function GroundingDiff({
         <div className="space-y-1.5">
           <div className="flex justify-between text-xs text-muted-foreground">
             <span>Grounding Distribution ({totalClaims} claims evaluated)</span>
-            <span>
-              🟢 {entailedCount} Entailed &nbsp;|&nbsp; 🟡 {neutralCount} Neutral &nbsp;|&nbsp; 🔴 {contradictedCount} Contradicted
+            <span className="inline-flex items-center gap-2">
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true" />
+                {entailedCount} Entailed
+              </span>
+              <span aria-hidden="true">|</span>
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block w-2 h-2 rounded-full bg-amber-400" aria-hidden="true" />
+                {neutralCount} Neutral
+              </span>
+              <span aria-hidden="true">|</span>
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block w-2 h-2 rounded-full bg-rose-500" aria-hidden="true" />
+                {contradictedCount} Contradicted
+              </span>
             </span>
           </div>
           <div className="h-2 w-full rounded-full bg-muted flex overflow-hidden">
@@ -179,10 +192,10 @@ export function GroundingDiff({
                     }
                   >
                     {selectedClaim.status === "entailment"
-                      ? "✅ Grounded in Context"
+                      ? "Grounded in Context"
                       : selectedClaim.status === "contradiction"
-                      ? "⚠️ Direct Contradiction"
-                      : "🟡 Unsupported / Neutral"}
+                      ? "Direct Contradiction"
+                      : "Unsupported / Neutral"}
                   </Badge>
                 )}
               </div>

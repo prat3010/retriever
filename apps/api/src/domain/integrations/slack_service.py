@@ -67,7 +67,7 @@ class SlackService:
                 "type": "section",
                 "text": {
                     "type": "mrkdwn",
-                    "text": f"🔍 *Query:* _{query}_\n\n{answer}",
+                    "text": f"*Query:* _{query}_\n\n{answer}",
                 },
             },
         ]
@@ -86,7 +86,7 @@ class SlackService:
                     "type": "section",
                     "text": {
                         "type": "mrkdwn",
-                        "text": f"📚 *Sources Consulted:*\n{citation_text}",
+                        "text": f"*Sources Consulted:*\n{citation_text}",
                     },
                 }
             )
@@ -99,7 +99,7 @@ class SlackService:
                 "elements": [
                     {
                         "type": "mrkdwn",
-                        "text": f"⚡ Grounded by *Retriever AI* in {duration_str} • Tenant: `{tenant_id}`",
+                        "text": f"Grounded by *Retriever AI* in {duration_str} • Tenant: `{tenant_id}`",
                     }
                 ],
             }
@@ -112,21 +112,21 @@ class SlackService:
                 "elements": [
                     {
                         "type": "button",
-                        "text": {"type": "plain_text", "text": "👍 Helpful"},
+                        "text": {"type": "plain_text", "text": "Helpful"},
                         "value": "feedback_positive",
                         "action_id": "btn_feedback_pos",
                         "style": "primary",
                     },
                     {
                         "type": "button",
-                        "text": {"type": "plain_text", "text": "👎 Inaccurate"},
+                        "text": {"type": "plain_text", "text": "Inaccurate"},
                         "value": "feedback_negative",
                         "action_id": "btn_feedback_neg",
                         "style": "danger",
                     },
                     {
                         "type": "button",
-                        "text": {"type": "plain_text", "text": "📄 Open in Studio"},
+                        "text": {"type": "plain_text", "text": "Open in Studio"},
                         "url": f"http://localhost:3000?tenant={tenant_id}",
                         "action_id": "btn_open_studio",
                     },

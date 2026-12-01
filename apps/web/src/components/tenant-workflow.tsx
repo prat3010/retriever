@@ -100,7 +100,7 @@ export function TenantWorkflowTab({ tenantId }: TenantWorkflowTabProps) {
                 <div className="p-4 bg-muted rounded-lg space-y-2 text-sm font-mono">
                   <div className="flex items-center gap-2">
                     <Badge variant={configureMutation.data.ping_result.success ? "outline" : "destructive"}>
-                      {configureMutation.data.ping_result.success ? "✅ Ping Success" : "❌ Ping Failed"}
+                      {configureMutation.data.ping_result.success ? "✓ Ping Success" : "✕ Ping Failed"}
                     </Badge>
                     <span className="text-xs text-muted-foreground">Status: {configureMutation.data.status}</span>
                   </div>

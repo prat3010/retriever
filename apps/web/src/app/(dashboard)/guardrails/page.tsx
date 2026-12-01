@@ -554,8 +554,9 @@ export default function GuardrailsAdminPage() {
                           {testResult.action}
                         </Badge>
                         {testResult.fast_path_matched && (
-                          <Badge variant="secondary" className="text-[10px] font-mono">
-                            ⚡ Fast-Path
+                          <Badge variant="secondary" className="text-[10px] font-mono inline-flex items-center gap-1">
+                            <Zap className="h-3 w-3" aria-hidden="true" />
+                            Fast-Path
                           </Badge>
                         )}
                       </div>

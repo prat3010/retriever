@@ -219,7 +219,7 @@ export function ConfigTab({ tenantId }: Props) {
                 <SelectValue placeholder="Select reranker engine" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="colbert">⚡ ColBERT MaxSim (Hardware-Accelerated Local)</SelectItem>
+                <SelectItem value="colbert">ColBERT MaxSim (Hardware-Accelerated Local)</SelectItem>
                 <SelectItem value="cohere">Cohere Rerank API (Cloud Provider)</SelectItem>
                 <SelectItem value="none">None (Convex Hybrid / RRF Only)</SelectItem>
               </SelectContent>

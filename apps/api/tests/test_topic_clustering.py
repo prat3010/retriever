@@ -177,4 +177,4 @@ if __name__ == "__main__":
     test_knowledge_gap_detection(adapter)
     print("✓ Knowledge gap detection test passed.")
 
-    print("\n🎉 All 4 Topic Clustering & Knowledge Gap tests passed successfully!")
+    print("\nAll 4 Topic Clustering & Knowledge Gap tests passed successfully!")

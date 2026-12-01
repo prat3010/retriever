@@ -18,6 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { GroundingDiff } from "@/components/grounding-diff";
 
 interface TenantHallucinationsTabProps {
@@ -134,12 +135,14 @@ export function TenantHallucinationsTab({ tenantId }: TenantHallucinationsTabPro
                     </TableCell>
                     <TableCell>
                       {item.is_alert || item.hallucination_index > 0.3 ? (
-                        <Badge variant="destructive" className="text-[11px]">
-                          ⚠️ Hallucination ({(item.hallucination_index * 100).toFixed(0)}%)
+                        <Badge variant="destructive" className="text-[11px] inline-flex items-center gap-1">
+                          <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                          Hallucination ({(item.hallucination_index * 100).toFixed(0)}%)
                         </Badge>
                       ) : (
-                        <Badge variant="outline" className="text-emerald-600 border-emerald-500 text-[11px]">
-                          ✅ Faithful
+                        <Badge variant="outline" className="text-emerald-600 border-emerald-500 text-[11px] inline-flex items-center gap-1">
+                          <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                          Faithful
                         </Badge>
                       )}
                     </TableCell>

@@ -19,7 +19,7 @@ client = TestClient(app)
 
 
 def test_alert_format_slack_payload():
-    """Verify Slack Block Kit format includes severity emoji and mrkdwn blocks."""
+    """Verify Slack Block Kit format includes severity label and mrkdwn blocks."""
     alert_svc = AlertService()
     alert = AlertPayload(
         alert_id="alt_123",
@@ -57,7 +57,7 @@ def test_alert_format_discord_payload():
     discord_data = alert_svc.format_discord_payload(alert)
     assert "embeds" in discord_data
     embed = discord_data["embeds"][0]
-    assert embed["title"] == "🚨 [WARNING] Quota 90% Reached"
+    assert embed["title"] == "[WARNING] Quota 90% Reached"
     assert embed["color"] == 16753920
     assert any(f["name"] == "Tenant ID" for f in embed["fields"])
 

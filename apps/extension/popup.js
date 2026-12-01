@@ -68,7 +68,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     ingestBtn.disabled = true;
-    ingestBtn.textContent = "⏳ Extracting & Indexing...";
+    ingestBtn.textContent = "Extracting & Indexing...";
     statusBox.style.display = "none";
 
     try {
@@ -132,7 +132,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       showStatus(`Ingestion failed: ${err.message}`, "error");
     } finally {
       ingestBtn.disabled = false;
-      ingestBtn.textContent = "⚡ Ingest Active Page";
+      ingestBtn.textContent = "Ingest Active Page";
     }
   });
 

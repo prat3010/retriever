@@ -37,7 +37,7 @@ def test_regression_gate_pass():
     assert report.passed is True
     assert len(report.violations) == 0
     assert "PASSED" in report.summary_markdown
-    assert "✅ PASS" in report.summary_markdown
+    assert "PASS" in report.summary_markdown
 
 
 def test_regression_gate_fail_faithfulness():
@@ -62,7 +62,7 @@ def test_regression_gate_fail_faithfulness():
         "Faithfulness score (0.820) is below required minimum" in report.violations[0]
     )
     assert "BLOCKED" in report.summary_markdown
-    assert "❌ VIOLATION" in report.summary_markdown
+    assert "VIOLATION" in report.summary_markdown
 
 
 def test_regression_gate_fail_hallucination():
@@ -135,4 +135,4 @@ def test_admin_regression_gate_endpoint():
     data = response.json()
     assert data["passed"] is True
     assert len(data["violations"]) == 0
-    assert "## 🛡️ Retriever Cognitive Regression Gate Report" in data["summary_markdown"]
+    assert "## Retriever Cognitive Regression Gate Report" in data["summary_markdown"]

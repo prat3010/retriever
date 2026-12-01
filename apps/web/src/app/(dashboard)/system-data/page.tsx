@@ -295,7 +295,8 @@ export default function SystemDataPage() {
 
                 <div className="bg-muted/40 border border-border/40 rounded-lg p-3 text-xs space-y-1 text-muted-foreground">
                   <div className="font-semibold text-foreground flex items-center gap-1.5">
-                    <span>💡 Cloud Replication Setup (Cloudflare R2 / AWS S3 / MinIO)</span>
+                    <Cloud className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                    <span>Cloud Replication Setup (Cloudflare R2 / AWS S3 / MinIO)</span>
                   </div>
                   <p className="leading-relaxed">
                     By default, snapshots are encrypted with AES-256 and saved locally to <code className="bg-background px-1 py-0.5 rounded font-mono text-foreground">/tmp/retriever/backups</code>.

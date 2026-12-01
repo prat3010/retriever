@@ -16,14 +16,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
+  AlertTriangle,
   CheckCircle2,
+  CreditCard,
   Download,
+  Globe,
+  HeartPulse,
   Key,
   Lock,
+  Mail,
   RefreshCw,
   Shield,
   ShieldAlert,
   ShieldCheck,
+  UserCheck,
 } from "lucide-react";
 
 interface TenantComplianceTabProps {
@@ -147,14 +153,15 @@ export function TenantComplianceTab({ tenantId }: TenantComplianceTabProps) {
             </Label>
             <div className="flex flex-wrap gap-1.5">
               {[
-                { id: "financial", label: "Financial (Cards & IBAN)", icon: "💳" },
-                { id: "identification", label: "Identity (SSN, Passport, PAN)", icon: "🪪" },
-                { id: "secrets", label: "API Keys & Secrets (AKIA, sk-, ghp_)", icon: "🔑" },
-                { id: "health_hipaa", label: "Health & Medical (HIPAA MRN)", icon: "🏥" },
-                { id: "network", label: "Network (IPv4, MAC)", icon: "🌐" },
-                { id: "contact", label: "Contact (Email, Phone)", icon: "✉️" },
+                { id: "financial", label: "Financial (Cards & IBAN)", Icon: CreditCard },
+                { id: "identification", label: "Identity (SSN, Passport, PAN)", Icon: UserCheck },
+                { id: "secrets", label: "API Keys & Secrets (AKIA, sk-, ghp_)", Icon: Key },
+                { id: "health_hipaa", label: "Health & Medical (HIPAA MRN)", Icon: HeartPulse },
+                { id: "network", label: "Network (IPv4, MAC)", Icon: Globe },
+                { id: "contact", label: "Contact (Email, Phone)", Icon: Mail },
               ].map((cat) => {
                 const isSelected = selectedCategories.includes(cat.id as PiiCategory);
+                const CatIcon = cat.Icon;
                 return (
                   <Button
                     key={cat.id}
@@ -164,7 +171,7 @@ export function TenantComplianceTab({ tenantId }: TenantComplianceTabProps) {
                     onClick={() => toggleCategory(cat.id as PiiCategory)}
                     className={`text-xs h-7 border border-border/40 ${isSelected ? "border-primary/50 text-foreground" : "text-muted-foreground"}`}
                   >
-                    <span className="mr-1">{cat.icon}</span>
+                    <CatIcon className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" />
                     {cat.label}
                   </Button>
                 );
@@ -297,7 +304,8 @@ export function TenantComplianceTab({ tenantId }: TenantComplianceTabProps) {
         <CardContent className="space-y-4">
           {!showPurgeConfirm ? (
             <Button variant="destructive" onClick={() => setShowPurgeConfirm(true)}>
-              ⚠️ Trigger GDPR Hard Purge & Issue Erasure Certificate
+              <AlertTriangle className="h-4 w-4 mr-1.5" aria-hidden="true" />
+              Trigger GDPR Hard Purge & Issue Erasure Certificate
             </Button>
           ) : (
             <div className="p-4 border border-red-500/40 rounded-lg bg-red-500/10 space-y-3">

@@ -295,7 +295,7 @@ class ReActExecutionEngine(ReActLoopProtocol):
                     messages.append(
                         ChatMessage(
                             role="system",
-                            content=f"⚡ Model Escalated to Frontier Reasoning ({to_mod}): {esc_details}",
+                            content=f"Model Escalated to Frontier Reasoning ({to_mod}): {esc_details}",
                         )
                     )
 
@@ -413,7 +413,7 @@ class ReActExecutionEngine(ReActLoopProtocol):
                         ChatMessage(
                             role="user",
                             content=(
-                                f"🚨 ANTI-LOOP CIRCUIT BREAKER TRIGGERED:\n"
+                                f"ANTI-LOOP CIRCUIT BREAKER TRIGGERED:\n"
                                 f"Tool '{t_name}' was invoked with identical parameters {sig_count} times without progress.\n"
                                 f"Repeated calls are blocked. Conclude immediately or adopt an entirely different strategy."
                             ),

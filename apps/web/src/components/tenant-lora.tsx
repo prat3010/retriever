@@ -122,7 +122,8 @@ export function TenantLoraTab({ tenantId }: TenantLoraTabProps) {
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <span>🧬 Low-Rank Adaptation (LoRA) Fine-Tuning Hub</span>
+              <Dna className="h-4 w-4 text-primary" aria-hidden="true" />
+              <span>Low-Rank Adaptation (LoRA) Fine-Tuning Hub</span>
               <Badge variant="outline" className="text-xs font-mono">
                 W_eff = W_base + (B · A) · (α / r)
               </Badge>

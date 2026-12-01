@@ -12,6 +12,7 @@ import {
   X,
   RefreshCw,
   Cpu,
+  Zap,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -476,12 +477,15 @@ export default function OrchestrationPage() {
                   {step.tool_calls.map((call, idx) => (
                     <div key={call.call_id || idx} className="p-2.5 rounded bg-black/30 border space-y-1.5">
                       <div className="flex justify-between items-center font-mono">
-                        <span className="text-cyan-400 font-semibold">⚡ {call.tool_name}</span>
+                        <span className="text-cyan-400 font-semibold inline-flex items-center gap-1">
+                          <Zap className="h-3 w-3" aria-hidden="true" />
+                          {call.tool_name}
+                        </span>
                         <code className="text-[10px] text-muted-foreground">{JSON.stringify(call.arguments)}</code>
                       </div>
                       {step.tool_results[idx] && (
                         <div className={`text-[11px] font-mono ${step.tool_results[idx].is_error ? "text-red-400" : "text-emerald-400"}`}>
-                          ➔ Observation: {typeof step.tool_results[idx].output === "object" ? JSON.stringify(step.tool_results[idx].output) : String(step.tool_results[idx].output)}
+                          Observation: {typeof step.tool_results[idx].output === "object" ? JSON.stringify(step.tool_results[idx].output) : String(step.tool_results[idx].output)}
                         </div>
                       )}
                     </div>

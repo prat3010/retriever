@@ -15,6 +15,8 @@ import {
   ExternalLink,
   ShieldCheck,
   Sparkles,
+  ThumbsUp,
+  ThumbsDown,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -197,9 +199,15 @@ export default function IntegrationsPage() {
                   </div>
                   <p className="text-zinc-200 whitespace-pre-wrap">{simulatedBlockKit.text}</p>
                   <div className="flex items-center gap-2 pt-2 border-t border-zinc-800/80">
-                    <span className="px-2 py-0.5 rounded bg-zinc-800 text-[10px] text-zinc-300">👍 Helpful</span>
-                    <span className="px-2 py-0.5 rounded bg-zinc-800 text-[10px] text-zinc-300">👎 Inaccurate</span>
-                    <span className="px-2 py-0.5 rounded bg-primary/20 text-primary text-[10px]">📄 Open Studio</span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-800 text-[10px] text-zinc-300">
+                      <ThumbsUp className="h-3 w-3" aria-hidden="true" /> Helpful
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-800 text-[10px] text-zinc-300">
+                      <ThumbsDown className="h-3 w-3" aria-hidden="true" /> Inaccurate
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-primary/20 text-primary text-[10px]">
+                      <FileText className="h-3 w-3" aria-hidden="true" /> Open Studio
+                    </span>
                   </div>
                 </div>
               )}

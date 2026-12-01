@@ -27,13 +27,13 @@ class RegressionGateEngine(BaseRegressionGate):
     ) -> str:
         """Format evaluation results into a GitHub Flavored Markdown summary table."""
         verdict_badge = (
-            "✅ **PASSED (RELEASE APPROVED)**"
+            "**PASSED (RELEASE APPROVED)**"
             if passed
-            else "❌ **BLOCKED (REGRESSION DETECTED)**"
+            else "**BLOCKED (REGRESSION DETECTED)**"
         )
 
         def status_icon(condition: bool) -> str:
-            return "✅ PASS" if condition else "❌ VIOLATION"
+            return "PASS" if condition else "VIOLATION"
 
         f_status = status_icon(scores["faithfulness"] >= thresholds.min_faithfulness)
         p_status = status_icon(
@@ -45,7 +45,7 @@ class RegressionGateEngine(BaseRegressionGate):
         h_status = status_icon(scores["hallucination"] <= thresholds.max_hallucination)
 
         lines = [
-            "## 🛡️ Retriever Cognitive Regression Gate Report",
+            "## Retriever Cognitive Regression Gate Report",
             "",
             f"**Verdict:** {verdict_badge}",
             "",
@@ -59,7 +59,7 @@ class RegressionGateEngine(BaseRegressionGate):
         ]
 
         if violations:
-            lines.append("### ⚠️ Gate Violations:")
+            lines.append("### Gate Violations:")
             for v in violations:
                 lines.append(f"- {v}")
             lines.append("")

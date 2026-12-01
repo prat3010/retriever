@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
-import { Trash2, Loader2, Zap } from "lucide-react";
+import { Activity, AlertTriangle, Database, Trash2, Loader2, ThumbsDown, ThumbsUp, Zap } from "lucide-react";
 
 
 interface TenantTelemetryTabProps {
@@ -79,7 +79,8 @@ export function TenantTelemetryTab({ tenantId }: TenantTelemetryTabProps) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <CardTitle className="text-lg flex items-center gap-2">
-                <span>🛰️ Retriever Deep Observability Cockpit</span>
+                <Activity className="h-4 w-4 text-primary" aria-hidden="true" />
+                <span>Retriever Deep Observability Cockpit</span>
                 <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary font-mono font-normal">
                   Live Stream (15s polling)
                 </span>
@@ -90,18 +91,21 @@ export function TenantTelemetryTab({ tenantId }: TenantTelemetryTabProps) {
             </div>
             <div>
               {slaStatus === "compliant" && (
-                <Badge variant="outline" className="text-emerald-600 border-emerald-500 bg-emerald-500/10 text-xs px-3 py-1">
-                  🟢 SLA Fully Compliant
+                <Badge variant="outline" className="text-emerald-600 border-emerald-500 bg-emerald-500/10 text-xs px-3 py-1 inline-flex items-center gap-1.5">
+                  <span className="inline-block w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true" />
+                  SLA Fully Compliant
                 </Badge>
               )}
               {slaStatus === "warning" && (
-                <Badge variant="outline" className="text-amber-600 border-amber-500 bg-amber-500/10 text-xs px-3 py-1">
-                  🟡 SLA Warning (P99 / Hallucination Spike)
+                <Badge variant="outline" className="text-amber-600 border-amber-500 bg-amber-500/10 text-xs px-3 py-1 inline-flex items-center gap-1.5">
+                  <span className="inline-block w-2 h-2 rounded-full bg-amber-500" aria-hidden="true" />
+                  SLA Warning (P99 / Hallucination Spike)
                 </Badge>
               )}
               {slaStatus === "breach" && (
-                <Badge variant="destructive" className="text-xs px-3 py-1">
-                  🔴 SLA Incident Breach
+                <Badge variant="destructive" className="text-xs px-3 py-1 inline-flex items-center gap-1.5">
+                  <span className="inline-block w-2 h-2 rounded-full bg-white" aria-hidden="true" />
+                  SLA Incident Breach
                 </Badge>
               )}
             </div>
@@ -154,8 +158,16 @@ export function TenantTelemetryTab({ tenantId }: TenantTelemetryTabProps) {
               {satisfaction.toFixed(0)}%
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-[11px] text-muted-foreground">
-            👍 {telemetry?.thumbs_up ?? 0} &nbsp;|&nbsp; 👎 {telemetry?.thumbs_down ?? 0} rated
+          <CardContent className="text-[11px] text-muted-foreground flex items-center gap-2">
+            <span className="inline-flex items-center gap-1">
+              <ThumbsUp className="h-3 w-3" aria-hidden="true" />
+              {telemetry?.thumbs_up ?? 0}
+            </span>
+            <span aria-hidden="true">|</span>
+            <span className="inline-flex items-center gap-1">
+              <ThumbsDown className="h-3 w-3" aria-hidden="true" />
+              {telemetry?.thumbs_down ?? 0} rated
+            </span>
           </CardContent>
         </Card>
       </div>
@@ -166,7 +178,10 @@ export function TenantTelemetryTab({ tenantId }: TenantTelemetryTabProps) {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-sm font-semibold flex items-center justify-between">
-              <span>⚡ Semantic Cache & Cost Optimization</span>
+              <span className="inline-flex items-center gap-1.5">
+                <Zap className="h-4 w-4 text-primary" aria-hidden="true" />
+                Semantic Cache & Cost Optimization
+              </span>
               <Badge variant="outline" className="text-xs font-mono">
                 {cacheHits} Cache Hits
               </Badge>
@@ -228,7 +243,10 @@ export function TenantTelemetryTab({ tenantId }: TenantTelemetryTabProps) {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-sm font-semibold flex items-center justify-between">
-              <span>📦 Vector Storage & Token Consumption</span>
+              <span className="inline-flex items-center gap-1.5">
+                <Database className="h-4 w-4 text-primary" aria-hidden="true" />
+                Vector Storage & Token Consumption
+              </span>
               <Badge variant="outline" className="text-xs font-mono">
                 {docCount} Documents
               </Badge>
@@ -262,7 +280,10 @@ export function TenantTelemetryTab({ tenantId }: TenantTelemetryTabProps) {
       {/* 4. SLA Alert Incident Feed & Webhook Dispatch Status */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm font-semibold">🚨 SLA Alert Incident Trigger Rules</CardTitle>
+          <CardTitle className="text-sm font-semibold flex items-center gap-1.5">
+            <AlertTriangle className="h-4 w-4 text-amber-500" aria-hidden="true" />
+            <span>SLA Alert Incident Trigger Rules</span>
+          </CardTitle>
           <CardDescription className="text-xs">
             Automated multi-channel webhook dispatch triggers monitoring cognitive fidelity and quota abuse.
           </CardDescription>

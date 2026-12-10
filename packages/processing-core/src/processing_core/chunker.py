@@ -4,7 +4,9 @@ import re
 import math
 import tiktoken
 from processing_core.embedding import embed_with_retry
+from processing_core.tiktoken_cache import configure_tiktoken_cache
 
+configure_tiktoken_cache()
 
 _ENCODING = tiktoken.get_encoding("cl100k_base")
 

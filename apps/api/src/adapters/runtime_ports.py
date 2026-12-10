@@ -39,7 +39,9 @@ async def _connect_pg_cdc(**kwargs: Any) -> Any:
 
 def _get_tokenizer(encoding_name: str = "cl100k_base") -> Any:
     import tiktoken
+    from processing_core.tiktoken_cache import configure_tiktoken_cache
 
+    configure_tiktoken_cache()
     return tiktoken.get_encoding(encoding_name)
 
 

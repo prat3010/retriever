@@ -1,12 +1,14 @@
 from typing import Any
 
 import tiktoken
+from processing_core.tiktoken_cache import configure_tiktoken_cache
 
 from src.domain.abstractions.ingestion import TextChunker
 
 
 class TiktokenChunker(TextChunker):
     def __init__(self, encoding_name: str = "cl100k_base") -> None:
+        configure_tiktoken_cache()
         self.encoding = tiktoken.get_encoding(encoding_name)
 
     def split_text(

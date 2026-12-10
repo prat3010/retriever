@@ -325,9 +325,9 @@ def test_document_upload_missing_file(mock_validate) -> None:
 
 
 @pytest.mark.asyncio
-@patch("workers.src.tasks._publish_event", autospec=True)
+@patch("workers.src.tasks.generate_embeddings.delay", autospec=True)
 @patch("workers.src.tasks.create_async_engine", autospec=True)
-async def test_worker_processing_task(mock_create_engine, mock_publish_event) -> None:
+async def test_worker_processing_task(mock_create_engine, mock_embedding_delay) -> None:
     tenant_id = str(uuid.uuid4())
     doc_id = str(uuid.uuid4())
 

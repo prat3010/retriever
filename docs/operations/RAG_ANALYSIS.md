@@ -2,6 +2,12 @@
 
 > **Scope:** [Retriever admin dashboard](../../apps/web) (deployed at `localhost:3000`) and [RAG client app](https://github.com/prat3010/retriever) (deployed at `retriever.run/rag`).
 > **Date:** 2026-07-19
+>
+> **Historical snapshot.** This report pre-dates the December 2026 data-pipeline
+> remediation and is kept for context only. Defaults, deployment steps, and
+> security findings may be stale. Use `docs/architecture.md`,
+> `docs/infrastructure/DEPLOYMENT.md`, and `docs/operations/LEAN_MODE.md` for
+> current guidance.
 
 ---
 

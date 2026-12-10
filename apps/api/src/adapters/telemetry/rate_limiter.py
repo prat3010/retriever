@@ -1,15 +1,99 @@
-"""Redis-backed rate limiter.
+"""Rate limiters with a Redis fast path and an in-process Lite fallback.
 
-Implements a sliding-window counter algorithm for per-tenant rate limiting.
+Both implementations enforce the same sliding-window contract. In Lite mode
+(no Redis) the in-memory limiter is authoritative; if Redis is configured but
+unhealthy, the Redis limiter degrades to the in-memory window instead of
+silently failing open.
 """
 
 import logging
 import time
+from collections.abc import Callable
 from typing import Any
 
 from src.domain.abstractions.telemetry import RateLimiter, RateLimitResult
 
 logger = logging.getLogger(__name__)
+
+
+class InMemorySlidingWindowRateLimiter(RateLimiter):
+    """Process-local sliding window for Lite mode and Redis outages.
+
+    Uses a monotonic clock, bounds the number of tracked keys (evicting the
+    least recently used), and periodically prunes expired entries so a
+    long-running process does not leak memory.
+    """
+
+    def __init__(
+        self,
+        window_seconds: int = 60,
+        max_requests: int = 100,
+        max_keys: int = 10_000,
+        clock: Callable[[], float] | None = None,
+    ) -> None:
+        self._window = float(window_seconds)
+        self._max_requests = max_requests
+        self._max_keys = max_keys
+        self._clock = clock or time.monotonic
+        self._events: dict[str, list[tuple[float, float]]] = {}
+        self._last_cleanup = self._clock()
+
+    def _prune(self, key: str, now: float) -> list[tuple[float, float]]:
+        cutoff = now - self._window
+        events = [event for event in self._events.get(key, []) if event[0] > cutoff]
+        if events:
+            self._events[key] = events
+        else:
+            self._events.pop(key, None)
+        return events
+
+    def _evict_if_needed(self) -> None:
+        while len(self._events) > self._max_keys:
+            oldest_key = min(
+                self._events,
+                key=lambda k: self._events[k][-1][0] if self._events[k] else 0.0,
+            )
+            self._events.pop(oldest_key, None)
+
+    def _maybe_cleanup(self, now: float) -> None:
+        if now - self._last_cleanup < self._window:
+            return
+        for key in list(self._events):
+            self._prune(key, now)
+        self._last_cleanup = now
+
+    async def acquire(
+        self,
+        key: str,
+        cost: float = 1.0,
+        max_requests_override: int | None = None,
+    ) -> RateLimitResult:
+        now = self._clock()
+        self._maybe_cleanup(now)
+        limit = (
+            max_requests_override
+            if max_requests_override is not None
+            else self._max_requests
+        )
+        events = self._prune(key, now)
+        used = sum(event_cost for _, event_cost in events)
+        allowed = used + cost <= limit
+
+        if allowed:
+            events.append((now, cost))
+            self._events[key] = events
+            used += cost
+            self._evict_if_needed()
+
+        oldest = events[0][0] if events else now
+        reset_after = max(0, int(oldest + self._window - now)) if events else 0
+        return RateLimitResult(
+            allowed=allowed,
+            limit=limit,
+            remaining=max(0, int(limit - used)),
+            reset_after=reset_after,
+            engine="memory",
+        )
 
 _SLIDING_WINDOW_SCRIPT = """
 local key = KEYS[1]
@@ -53,12 +137,14 @@ def _parse_rate_limit_result(res: Any, max_requests: int) -> RateLimitResult:
             limit=int(res[1]),
             remaining=int(res[2]),
             reset_after=int(res[3]),
+            engine="redis",
         )
     return RateLimitResult(
         allowed=True,
         limit=max_requests,
         remaining=max_requests,
         reset_after=0,
+        engine="redis",
     )
 
 
@@ -80,10 +166,15 @@ class RedisSlidingWindowRateLimiter(RateLimiter):
         redis_client: Any,
         window_seconds: int = 60,
         max_requests: int = 100,
+        fallback: RateLimiter | None = None,
     ) -> None:
         self._redis = redis_client
         self._window = window_seconds
         self._max_requests = max_requests
+        self._fallback = fallback or InMemorySlidingWindowRateLimiter(
+            window_seconds=window_seconds,
+            max_requests=max_requests,
+        )
 
     async def acquire(
         self,
@@ -118,12 +209,13 @@ class RedisSlidingWindowRateLimiter(RateLimiter):
             return _parse_rate_limit_result(res, effective_limit)
         except Exception as err:
             logger.warning(
-                f"Redis rate limiter failed on key {key}, failing open: {err}"
+                "redis_rate_limiter_unavailable key=%s error=%s; "
+                "enforcing via in-memory fallback",
+                key,
+                err,
             )
-            # Fail open on Redis errors — allow the request
-            return RateLimitResult(
-                allowed=True,
-                limit=effective_limit,
-                remaining=effective_limit,
-                reset_after=0,
+            result = await self._fallback.acquire(
+                key, cost=cost, max_requests_override=effective_limit
             )
+            result.engine = "memory"
+            return result

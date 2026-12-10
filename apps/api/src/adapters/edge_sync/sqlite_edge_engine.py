@@ -169,10 +169,17 @@ class SqliteEdgeEngine(EdgeDatabaseEngineProtocol):
         conn = self._get_connection(db_path)
         cursor = conn.cursor()
 
-        # Handle deletions
+        # Handle deletions. Scope by tenant so one delta can never remove
+        # another tenant's rows from a shared database file.
         for c_id in delta.deleted_chunk_ids:
-            cursor.execute("DELETE FROM document_chunks WHERE chunk_id = ?", (c_id,))
-            cursor.execute("DELETE FROM vector_records WHERE chunk_id = ?", (c_id,))
+            cursor.execute(
+                "DELETE FROM document_chunks WHERE chunk_id = ? AND tenant_id = ?",
+                (c_id, delta.tenant_id),
+            )
+            cursor.execute(
+                "DELETE FROM vector_records WHERE chunk_id = ? AND tenant_id = ?",
+                (c_id, delta.tenant_id),
+            )
             cursor.execute("DELETE FROM fts_chunks WHERE chunk_id = ?", (c_id,))
 
         # Handle chunk insertions / updates
@@ -267,9 +274,14 @@ class SqliteEdgeEngine(EdgeDatabaseEngineProtocol):
         """Execute local hybrid search (vector cosine + FTS5 BM25) over edge SQLite database.
 
         Supports search_hybrid(request), search_hybrid(db_path, request), and search_hybrid(request, db_path).
+
+        Pass `tenant_id` to scope every row lookup. Callers serving tenant
+        traffic must pass it; omitting it is only supported for single-tenant
+        bundles and tests.
         """
         db_path: str | None = None
         request: EdgeSearchRequest | None = None
+        tenant_id = kwargs.pop("tenant_id", None)
 
         if len(args) == 1:
             if isinstance(args[0], EdgeSearchRequest):
@@ -296,10 +308,17 @@ class SqliteEdgeEngine(EdgeDatabaseEngineProtocol):
         conn = self._get_connection(db_path)
         cursor = conn.cursor()
 
-        # 1. Fetch chunks metadata map
-        cursor.execute(
-            "SELECT chunk_id, document_id, content, meta_data_json FROM document_chunks"
-        )
+        # 1. Fetch chunks metadata map (tenant-scoped when requested)
+        if tenant_id:
+            cursor.execute(
+                "SELECT chunk_id, document_id, content, meta_data_json "
+                "FROM document_chunks WHERE tenant_id = ?",
+                (tenant_id,),
+            )
+        else:
+            cursor.execute(
+                "SELECT chunk_id, document_id, content, meta_data_json FROM document_chunks"
+            )
         chunk_rows = cursor.fetchall()
         chunk_map: dict[str, dict[str, Any]] = {}
         for r in chunk_rows:
@@ -323,9 +342,16 @@ class SqliteEdgeEngine(EdgeDatabaseEngineProtocol):
             if norm_q > 0:
                 query_vec = query_vec / norm_q
 
-            cursor.execute(
-                "SELECT chunk_id, dimension, embedding_blob FROM vector_records"
-            )
+            if tenant_id:
+                cursor.execute(
+                    "SELECT chunk_id, dimension, embedding_blob FROM vector_records "
+                    "WHERE tenant_id = ?",
+                    (tenant_id,),
+                )
+            else:
+                cursor.execute(
+                    "SELECT chunk_id, dimension, embedding_blob FROM vector_records"
+                )
             vec_rows = cursor.fetchall()
 
             if vec_rows:

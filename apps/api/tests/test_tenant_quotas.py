@@ -191,13 +191,13 @@ from src.domain.abstractions.inference import ChatSessionInfo
 def test_chat_message_token_quota_exceeded_429(
     mock_get_session, mock_check_quota, mock_get_config, mock_validate
 ) -> None:
+    user_id = str(uuid.uuid4())
     mock_validate.return_value = UserContext(
-        user_id="user_123",
+        user_id=user_id,
         tenant_id="tenant_123",
         roles=["client"],
         scopes=["document:write"],
     )
-    user_id = str(uuid.uuid4())
     mock_get_session.return_value = ChatSessionInfo(
         session_id="sess_123",
         tenant_id="tenant_123",

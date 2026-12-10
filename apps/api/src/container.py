@@ -78,12 +78,14 @@ from src.adapters.database.semantic_cache import PgSemanticCacheAdapter
 from src.adapters.database.tenant_lora_repository import SqlTenantLoraRepository
 from src.adapters.database.tenant_repository import SqlTenantRegistry
 from src.adapters.database.user_repository import SqlUserRepository
+from src.adapters.edge_sync.edge_engine_registry import EdgeEngineRegistry
 from src.adapters.edge_sync.edge_mutation_reconciler import EdgeMutationReconciler
 from src.adapters.edge_sync.edge_sync_adapter import EdgeSyncAdapter
 from src.adapters.edge_sync.sqlite_edge_engine import SqliteEdgeEngine
 from src.adapters.graph.neo4j_repository import Neo4jGraphRepository
 from src.adapters.guardrails.llm_safety_guard import apply_llm_safety_guard
 from src.adapters.guardrails.rule_guardrails_adapter import RuleGuardrailsAdapter
+from src.adapters.ingestion import dispatcher as ingestion_dispatcher
 from src.adapters.ingestion.sync_ingestion_service import (
     ingest_file_sync,  # noqa: F401 — re-exported for routers
 )
@@ -97,7 +99,7 @@ from src.adapters.storage.s3_storage import S3Storage
 from src.adapters.telemetry.setup import get_metrics
 from src.adapters.vector.keyword_repository import PgKeywordSearchAdapter
 from src.adapters.vector.vector_repository import PgVectorSearchAdapter
-from src.config import InfraCapabilities, settings
+from src.config import infra, settings
 from src.domain.abstractions.batteries import (
     BatteryStatus,
     PlatformBatteryDTO,
@@ -219,7 +221,6 @@ class Container:
 
         # --- Graph Repository ---
         pg_graph = PgGraphRepository()
-        infra = InfraCapabilities.detect()
         if (
             infra.neo4j_viable
             or getattr(settings, "GRAPH_ENGINE", "postgres") == "neo4j"
@@ -360,7 +361,13 @@ class Container:
         )
 
         # --- Event Bus ---
-        if _event_publisher_available and settings.RABBITMQ_URL:
+        # RabbitMQ is not part of the supported topology. It is opt-in only;
+        # the API otherwise publishes through the NoOp publisher.
+        if (
+            settings.EVENT_PUBLISHER == "rabbitmq"
+            and infra.broker_enabled
+            and _event_publisher_available
+        ):
             self._cache["event_publisher"] = RabbitMQEventPublisher(
                 amqp_url=settings.RABBITMQ_URL,
             )
@@ -423,6 +430,7 @@ class Container:
             graph_repository=self._cache["graph_repository"],
             storage_provider=self._cache["local_storage"],
             certificate_service=certificate_service,
+            cache_provider=self._cache["search_service"].cache_provider,
         )
         retention_worker = RetentionWorker(
             purge_service=hard_purge_service,
@@ -509,7 +517,7 @@ class Container:
 
         def _resolve_battery_statuses() -> dict[str, BatteryStatus]:
             statuses: dict[str, BatteryStatus] = {}
-            infra_cap = InfraCapabilities.detect()
+            infra_cap = infra
             if not infra_cap.neo4j_viable:
                 statuses["neo4j_cypher_graph"] = BatteryStatus.STANDBY
             else:
@@ -552,12 +560,23 @@ class Container:
             custom_batteries_provider=_resolve_custom_batteries,
         )
 
-        cloud_backup = CloudBackupAdapter(storage=self._cache.get("s3_storage"))
-        cloud_restore = CloudRestoreAdapter(storage=self._cache.get("s3_storage"))
-        self._cache["backup_service"] = BackupService(
-            backup_adapter=cloud_backup,
-            restore_adapter=cloud_restore,
-        )
+        if settings.ENABLE_CLOUD_BACKUP:
+            backup_master_key = (
+                settings.BACKUP_ENCRYPTION_KEY or settings.KEY_ENCRYPTION_KEY
+            )
+            cloud_backup = CloudBackupAdapter(
+                master_key=backup_master_key, storage=self._cache.get("s3_storage")
+            )
+            cloud_restore = CloudRestoreAdapter(
+                master_key=backup_master_key, storage=self._cache.get("s3_storage")
+            )
+            self._cache["backup_service"] = BackupService(
+                backup_adapter=cloud_backup,
+                restore_adapter=cloud_restore,
+            )
+        else:
+            # scripts/backup-db.sh is the canonical, pooler-safe backup path.
+            self._cache["backup_service"] = None
 
         # --- Milestone 89: Geo-Distributed Edge Router & Read-Replicas ---
         from src.adapters.database.read_replica_adapter import ReadReplicaAdapter
@@ -596,6 +615,11 @@ class Container:
         edge_delta_calc = EdgeDeltaCalculator()
         edge_ranker = EdgeFusionRanker()
         sqlite_engine = SqliteEdgeEngine(ranker=edge_ranker)
+        edge_engine_registry = EdgeEngineRegistry(
+            base_dir=settings.EDGE_ENGINE_DIR,
+            max_tenants=8,
+            ranker=edge_ranker,
+        )
         edge_sync = EdgeSyncAdapter(
             delta_calculator=edge_delta_calc, edge_engine=sqlite_engine
         )
@@ -604,6 +628,7 @@ class Container:
         self._cache["edge_delta_calculator"] = edge_delta_calc
         self._cache["edge_fusion_ranker"] = edge_ranker
         self._cache["sqlite_edge_engine"] = sqlite_engine
+        self._cache["edge_engine_registry"] = edge_engine_registry
         self._cache["edge_sync_adapter"] = edge_sync
         self._cache["edge_mutation_reconciler"] = edge_reconciler
 
@@ -698,6 +723,9 @@ admin_repository = container.admin_repository
 audit_logger = container.audit_logger
 config_service = container.config_service
 document_repository = container.document_repository
+
+# Ingestion dispatch module (bounded inline pool + optional Celery).
+dispatcher = ingestion_dispatcher
 embedder = container.embedder
 eval_dataset_repo = container.eval_dataset_repo
 eval_run_repo = container.eval_run_repo
@@ -752,6 +780,7 @@ tenant_lora_repository = container.tenant_lora_repository
 edge_delta_calculator = container.edge_delta_calculator
 edge_fusion_ranker = container.edge_fusion_ranker
 sqlite_edge_engine = container.sqlite_edge_engine
+edge_engine_registry = container.edge_engine_registry
 edge_sync_adapter = container.edge_sync_adapter
 edge_mutation_reconciler = container.edge_mutation_reconciler
 battery_mcp_adapter = container.battery_mcp_adapter

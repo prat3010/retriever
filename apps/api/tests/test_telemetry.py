@@ -175,8 +175,8 @@ async def test_rate_limiter_rejects_over_limit():
 
 
 @pytest.mark.asyncio
-async def test_rate_limiter_fails_open():
-    """Verify acquire returns True on Redis error (fail-open)."""
+async def test_rate_limiter_degrades_to_memory_on_redis_error():
+    """Redis errors must fall back to the in-memory window, not fail open."""
     from src.adapters.telemetry.rate_limiter import RedisSlidingWindowRateLimiter
 
     mock_redis = AsyncMock()
@@ -185,11 +185,16 @@ async def test_rate_limiter_fails_open():
     limiter = RedisSlidingWindowRateLimiter(
         redis_client=mock_redis,
         window_seconds=60,
-        max_requests=10,
+        max_requests=2,
     )
 
-    result = await limiter.acquire("test_key")
-    assert bool(result) is True
+    first = await limiter.acquire("test_key")
+    second = await limiter.acquire("test_key")
+    third = await limiter.acquire("test_key")
+    assert bool(first) is True
+    assert bool(second) is True
+    assert bool(third) is False
+    assert third.engine == "memory"
 
 
 # ── 5. Rate Limit Dependency ────────────────────────────────────────────────

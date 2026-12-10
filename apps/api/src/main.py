@@ -10,7 +10,7 @@ from sqlalchemy import text
 
 from src.adapters.database.connection import engine
 from src.adapters.telemetry.setup import get_tracer, init_telemetry
-from src.config import settings
+from src.config import infra, settings
 from src.container import (  # noqa: F401 — re-exported for test patching
     admin_repository,
     audit_logger,
@@ -62,15 +62,33 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                 OpenTelemetryIntegration(),
             ],
         )
-    yield
-    if settings.SENTRY_DSN:
-        sentry_sdk.flush()
+
+    scheduler = None
+    from src.adapters.maintenance.scheduler import (
+        MaintenanceScheduler,
+        in_process_scheduler_enabled,
+    )
+
+    if in_process_scheduler_enabled():
+        scheduler = MaintenanceScheduler(engine)
+        await scheduler.start()
+        app.state.maintenance_scheduler = scheduler
+    elif infra.workers_enabled:
+        logger.info("Maintenance jobs are delegated to Celery beat (workers enabled).")
+
     try:
-        tracer = get_tracer()
-        if tracer:
-            tracer.force_flush()
-    except Exception:
-        pass
+        yield
+    finally:
+        if scheduler is not None:
+            await scheduler.stop()
+        if settings.SENTRY_DSN:
+            sentry_sdk.flush()
+        try:
+            tracer = get_tracer()
+            if tracer:
+                tracer.force_flush()
+        except Exception:
+            pass
 
 
 app = FastAPI(

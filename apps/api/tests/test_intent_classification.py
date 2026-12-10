@@ -194,6 +194,7 @@ async def test_classify_intent_rate_limit_exceeded(
     mock_result.limit = 30
     mock_result.remaining = 0
     mock_result.reset_after = 45
+    mock_result.engine = "memory"
     mock_limiter.acquire.return_value = mock_result
 
     with patch(

@@ -380,11 +380,12 @@ async def simulated_edge_search(
         delta = await container.edge_sync_adapter.get_delta_for_tenant(
             tenant_id=tenantId, since_seq=0, limit=2000
         )
-        engine = container.sqlite_edge_engine
-        engine.initialize_schema()
+        # One engine per tenant. The tenant is taken from the URL path only,
+        # never from the request body, so a payload cannot widen its scope.
+        engine = container.edge_engine_registry.get(tenantId)
         if delta.chunks:
             engine.apply_delta(delta)
-        return engine.search(request)
+        return engine.search(request, tenant_id=tenantId)
     except Exception as e:
         logger.error(
             f"Simulated edge search failed for tenant {tenantId}: {e}", exc_info=True

@@ -1,7 +1,6 @@
 """Tests for cryptographic audit trails, OIDC federated authentication, data retention, and granular RBAC."""
 
 import datetime
-import json
 import uuid
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -12,7 +11,6 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import HTTPException, status
 from fastapi.security import SecurityScopes
 from starlette.requests import Request
-from workers.src.tasks import cleanup_expired_data
 
 from src.adapters.api.security import get_current_user, verify_scopes
 from src.adapters.database.audit_repository import SqlAuditLogRepository
@@ -190,39 +188,49 @@ async def test_oidc_authentication_validation(mock_fetch_jwk, rsa_keys) -> None:
         settings.OIDC_AUDIENCE = original_aud
 
 
-@patch("workers.src.tasks.get_engine")
-def test_data_retention_scheduler_purging(mock_get_engine) -> None:
-    mock_conn = AsyncMock()
-    mock_engine = MagicMock()
-    mock_get_engine.return_value = mock_engine
+@pytest.mark.asyncio
+async def test_data_retention_scheduler_purging(monkeypatch) -> None:
+    from src.adapters.maintenance import jobs
 
-    mock_ctx = MagicMock()
-    mock_ctx.__aenter__ = AsyncMock(return_value=mock_conn)
-    mock_ctx.__aexit__ = AsyncMock(return_value=None)
-    mock_engine.begin.return_value = mock_ctx
-
-    # Mock configuration select
     tenant_id = str(uuid.uuid4())
-    config_dict = {"security_settings": {"data_retention_ttl_days": 15}}
+    purged: list[tuple[str, str]] = []
 
-    mock_result = MagicMock()
-    mock_result.fetchall.return_value = [(tenant_id, json.dumps(config_dict))]
-    mock_conn.execute.return_value = mock_result
+    class _Purge:
+        async def hard_purge_document(self, tenant, document_id):
+            purged.append((tenant, document_id))
+            return {
+                "document_purged": 1,
+                "chunks_purged": 2,
+                "vectors_purged": 2,
+                "cache_purged": 1,
+                "graph_triples_purged": 3,
+            }
 
-    # Run maintenance task (run synchronously, no event loop running error)
-    cleanup_expired_data()
+    async def fake_ttls(engine):
+        return [(tenant_id, 15)]
 
-    # Verify DB deletes were run for this tenant
-    delete_runs = 0
-    for call in mock_conn.execute.call_args_list:
-        arg = call[0][0]
-        if hasattr(arg, "text") and "DELETE FROM" in arg.text:
-            params = call[0][1]
-            assert params["tenant_id"] == tenant_id
-            assert params["ttl_interval"] == "15 days"
-            delete_runs += 1
+    async def fake_expired(engine, tenant, cutoff):
+        assert tenant == tenant_id
+        assert datetime.datetime.now(datetime.UTC) - cutoff >= datetime.timedelta(days=14)
+        return ["doc-1"]
 
-    assert delete_runs == 2  # Documents + Chat sessions
+    async def fake_chat(engine, tenant, cutoff):
+        return 3, 1
+
+    monkeypatch.setattr(jobs, "_retention_ttls", fake_ttls)
+    monkeypatch.setattr(jobs, "_expired_document_ids", fake_expired)
+    monkeypatch.setattr(jobs, "_purge_expired_chat_sessions", fake_chat)
+
+    stats = await jobs.run_retention_cleanup(object(), purge_service=_Purge())
+
+    assert purged == [(tenant_id, "doc-1")]
+    assert stats["documents_purged"] == 1
+    assert stats["chunks_purged"] == 2
+    assert stats["vectors_purged"] == 2
+    assert stats["cache_purged"] == 1
+    assert stats["graph_triples_purged"] == 3
+    assert stats["chat_messages_purged"] == 3
+    assert stats["chat_sessions_purged"] == 1
 
 
 @pytest.mark.asyncio

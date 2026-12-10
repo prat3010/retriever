@@ -21,7 +21,7 @@ localhost:8000
     └───┬──────────┬───┘       │   snowflake / nomic)   │
         │          │           └────────────────────────┘
         │          │           ┌────────────────────────┐
-        │          └─────────→ │  Redis (systemd)       │
+        │          └─────────→ │  Redis (optional)      │
         │                      │  :6379 (caching/locks) │
         │                      └────────────────────────┘
     ┌───▼──────────────┐
@@ -32,6 +32,42 @@ localhost:8000
 
 8 GB Unified Memory Pool: 1 GB Physical RAM + 7 GB NVMe Swap (vm.swappiness=10)
 ```
+
+---
+
+## Deployment Modes
+
+Set `DEPLOYMENT_MODE` in `.env` before first boot:
+
+| Mode | What runs | Host requirement |
+|---|---|---|
+| `lite` | One API process, inline ingestion, in-process scheduler and rate limiter | 1 vCPU / 1 GB physical RAM |
+| `standard` | API + one Celery worker; Redis provides broker, cache, and shared limits | 2 vCPU / 4 GB physical RAM |
+| `full` | API + multiple workers + Celery beat | 4+ vCPU / 8+ GB physical RAM |
+| `auto` | Chooses from cgroup-aware physical RAM and CPU cores | Any |
+
+An explicit mode is authoritative; `REDIS_ENABLED`, `WORKERS_ENABLED`, and `BROKER_ENABLED` only override components in `auto`. **Redis, Celery, Neo4j, and S3 are optional.** Lite mode never requires Docker or a broker.
+
+Check the resolved mode and reasons:
+
+```sh
+curl -s http://127.0.0.1:8000/health/capabilities | python3 -m json.tool
+```
+
+Run the Lite smoke test (starts the API against an unreachable Redis, provisions a tenant, uploads a document, checks search and readiness):
+
+```sh
+cd /opt/retriever
+./scripts/smoke_lite_mode.sh
+```
+
+Secrets are generated once, written with mode `0600`, and never printed or overwritten:
+
+```sh
+python3 scripts/bootstrap_secrets.py --data-dir /opt/retriever/data
+```
+
+Production validation fails fast when `ADMIN_MASTER_KEY`, `SECRET_KEY`, `KEY_ENCRYPTION_KEY`, or other required secrets are missing. There are no hardcoded defaults.
 
 ---
 
@@ -68,24 +104,27 @@ sudo sysctl vm.swappiness=10
 echo 'vm.swappiness=10' | sudo tee -a /etc/sysctl.conf
 ```
 
-### 3. Install Dependencies & Redis
+### 3. Install Dependencies
+
+Lite mode needs neither Redis nor Celery. Install Redis only when you plan to
+run `standard` or `full` mode.
 
 ```sh
-# System packages & Redis server
 sudo apt-get update && sudo apt-get install -y \
     python3 python3-pip python3-venv \
     nginx certbot python3-certbot-nginx \
-    redis-server git curl
+    git curl
 
-# Enable & start Redis
-sudo systemctl enable --now redis-server
+# Standard/Full only: Redis broker, shared cache, and shared rate limits
+# sudo apt-get install -y redis-server
+# sudo systemctl enable --now redis-server
 
-# Ollama
+# Ollama (default local embedder)
 curl -fsSL https://ollama.com/install.sh | sh
 ollama pull nomic-embed-text
 ```
 
-### 3. Deploy the App
+### 4. Deploy the App
 
 ```sh
 # Clone repo
@@ -102,20 +141,29 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-# Create .env
+# Create .env (non-secret configuration only)
 cat > .env << 'EOF'
+ENVIRONMENT=production
+DEPLOYMENT_MODE=lite
+DATA_DIR=/opt/retriever/data
 DATABASE_URL=postgresql+asyncpg://postgres.<YOUR_PROJECT_REF>:<YOUR_DB_PASSWORD>@aws-1-us-west-2.pooler.supabase.com:5432/postgres?prepared_statement_cache_size=0
 EMBEDDING_PROVIDER=ollama
 OLLAMA_BASE_URL=http://localhost:11434
-ADMIN_MASTER_KEY=<SECURE_RANDOM_256BIT_HEX_KEY>
-OPENAI_API_KEY=<YOUR_OPENROUTER_OR_OPENAI_KEY>
-OPENAI_BASE_URL=https://openrouter.ai/api/v1
-KEY_ENCRYPTION_KEY=<SECURE_32_BYTE_BASE64_KEY>
-SECRET_KEY=<SECURE_JWT_SECRET_KEY>
+# Required in production: Google OAuth client ID and your public site origin.
+OIDC_AUDIENCE=<YOUR_GOOGLE_OAUTH_CLIENT_ID>
+CORS_ORIGINS=https://your-domain.example
 EOF
+
+# Generate ADMIN_MASTER_KEY, SECRET_KEY, KEY_ENCRYPTION_KEY,
+# STORAGE_HMAC_KEY, BACKUP_ENCRYPTION_KEY, the attestation seed, and
+# POSTGRES_PASSWORD (used by the optional Docker Compose database).
+# The file is chmod 0600 and is never overwritten on later runs.
+python3 scripts/bootstrap_secrets.py --data-dir /opt/retriever/data
 ```
 
-### 4. Create systemd Service for the API
+Optional cloud LLM keys (`OPENAI_API_KEY`, `OPENAI_BASE_URL`) live in `.env` only when cloud inference is explicitly selected. Embeddings remain local by default.
+
+### 5. Create systemd Service for the API
 
 ```sh
 sudo tee /etc/systemd/system/retriever-api.service << 'EOF'
@@ -129,7 +177,8 @@ User=ubuntu
 WorkingDirectory=/opt/retriever
 ExecStart=/opt/retriever/.venv/bin/uvicorn src.main:app --host 127.0.0.1 --port 8000
 EnvironmentFile=/opt/retriever/.env
-Environment=PYTHONPATH=/opt/retriever/packages/processing-core/src
+EnvironmentFile=-/opt/retriever/data/secrets.env
+Environment=PYTHONPATH=/opt/retriever/apps/api:/opt/retriever/packages/processing-core/src
 Restart=always
 RestartSec=5
 
@@ -141,7 +190,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now retriever-api
 ```
 
-### 5. Set Up Nginx + SSL
+### 6. Set Up Nginx + SSL
 
 ```sh
 # Point DNS first: A record for localhost:8000 → <PUBLIC_IP>
@@ -170,7 +219,7 @@ sudo nginx -t && sudo systemctl reload nginx
 sudo certbot --nginx -d localhost:8000 --non-interactive --agree-tos -m you@email.com
 ```
 
-### 6. Verify
+### 7. Verify
 
 ```sh
 curl http://localhost:8000/health/liveness
@@ -183,10 +232,17 @@ curl http://localhost:8000/health/readiness
 
 | Variable | Value |
 |----------|-------|
+| `ENVIRONMENT` | `production` for a real deployment; `development` only locally |
 | `DATABASE_URL` | Supabase pooler connection string (same as before) |
 | `EMBEDDING_PROVIDER` | `ollama` |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` |
-| `ADMIN_MASTER_KEY` | Set a secure random value |
+| `DEPLOYMENT_MODE` | `lite`, `standard`, `full`, or `auto` |
+| `DATA_DIR` | Directory holding `secrets.env` and local artifacts |
+| `ADMIN_MASTER_KEY` | Generated by `scripts/bootstrap_secrets.py` |
+| `SECRET_KEY`, `KEY_ENCRYPTION_KEY`, `STORAGE_HMAC_KEY`, `BACKUP_ENCRYPTION_KEY`, `ATTESTATION_AUTHORITY_SEED` | Generated by `scripts/bootstrap_secrets.py` |
+| `OIDC_AUDIENCE` | Google OAuth client ID; required when `ENVIRONMENT=production` |
+| `OIDC_ISSUER_URL` | Optional override; defaults to the Supabase auth issuer |
+| `CORS_ORIGINS` | Comma-separated browser origins allowed to call the API |
 | `INTERNAL_API_KEY` | Shared secret for remote storage fallback |
 
 ---
@@ -238,9 +294,14 @@ The service calls `http://127.0.0.1:8000/v1/tenants/<tenant>/warmup` and logs th
 
 ### Nightly Database Backups
 
-`/opt/retriever/scripts/backup-db.sh` runs via cron every night at 02:30 UTC and dumps **every table** as gzipped CSV into `/opt/retriever/backups/` (14-day retention, manifest per run).
+`/opt/retriever/scripts/backup-db.sh` runs via cron every night at **02:00 UTC** (see `scripts/setup_production_ops.sh`) and writes a manifest plus data into `/opt/retriever/backups/` (14-day retention).
 
-Why CSV-per-table instead of `pg_dump`: the app connects through the Supabase **transaction pooler**, and `pg_dump` requires session-scoped state that pgbouncer drops (it hangs). `\copy` per table is a single statement and pooler-safe. Schema is not dumped — it lives in the repo as Alembic migrations.
+Two modes, chosen automatically:
+
+- **Atomic (preferred):** when `DATABASE_DIRECT_URL` is set, one `pg_dump --format=custom` process dumps the whole database from a single MVCC snapshot (`<timestamp>.dump`). This is the only mode that guarantees cross-table consistency.
+- **Pooler fallback:** when only `DATABASE_URL` (Supabase transaction pooler) exists, every table is dumped as gzipped CSV with `\copy`. This is pooler-safe but each table is a separate transaction, so the files are **not** a single point-in-time snapshot. The manifest records `snapshot=non-atomic`.
+
+`ENABLE_CLOUD_BACKUP` stays `false` by default: the experimental S3/R2 adapter is not the canonical backup path. The admin `/platform/backups/*` endpoints return `501` unless that flag is explicitly enabled.
 
 Manual run + sanity check:
 
@@ -248,24 +309,37 @@ Manual run + sanity check:
 ssh -i ~/.ssh/oracle_rsa ubuntu@<PUBLIC_IP>
 /opt/retriever/scripts/backup-db.sh
 ls -la /opt/retriever/backups/ | tail -5
+cat "$(ls -t /opt/retriever/backups/*.manifest.txt | head -1)"
 ```
 
 ### Restore Procedure
 
 1. Create a fresh Supabase project (or use an existing one).
 2. Point `DATABASE_URL` in `/opt/retriever/.env` at the new project, restart the API, and let Alembic rebuild the schema (`alembic upgrade head` runs at startup).
-3. Restore data per table from the latest backup:
+3. Restore data from the latest backup.
 
-```sh
-# on the Oracle VM, with .env updated
-cd /opt/retriever/backups
-for f in 2026-07-31-*.csv.gz; do
-  table="${f#*-}"; table="${table%.csv.gz}"
-  gzip -dc "$f" | psql "$DATABASE_URL" -c "\copy \"$table\" FROM STDIN WITH (FORMAT csv, HEADER)"
-done
-```
+   Atomic dump:
+
+   ```sh
+   # on the Oracle VM, with .env updated
+   cd /opt/retriever/backups
+   pg_restore --no-owner --no-privileges --data-only --disable-triggers \
+     -d "$DATABASE_DIRECT_URL" 2026-07-31-*.dump
+   ```
+
+   Pooler CSV fallback (load parents before children; the manifest lists counts and each file's SHA-256 — verify with `sha256sum -c` before restoring):
+
+   ```sh
+   cd /opt/retriever/backups
+   for f in 2026-07-31-*.csv.gz; do
+     table="${f#*-}"; table="${table%.csv.gz}"
+     gzip -dc "$f" | psql "$DATABASE_URL" -c "\copy \"$table\" FROM STDIN WITH (FORMAT csv, HEADER)"
+   done
+   ```
 
 4. Rebuild vector indexes if needed (`POST /v1/admin/tenants/{tenantId}/reindex` or the batch `scripts/process-pending.sh`).
+
+The admin restore adapter (only enabled with `ENABLE_CLOUD_BACKUP=true`) reports rows actually inserted and rows skipped as duplicates; it no longer claims every row in the archive was restored.
 
 ### LLM Key Quota Alerting
 

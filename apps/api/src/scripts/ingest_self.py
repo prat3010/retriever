@@ -16,6 +16,7 @@ from sqlalchemy.future import select
 
 from src.adapters.cognitive.embedding_adapter import OpenAIEmbeddingAdapter
 from src.adapters.database.connection import tenant_session
+from src.adapters.database.edge_tombstones import record_chunk_tombstones
 from src.adapters.database.models import DocumentChunkDb, DocumentDb, VectorRecordDb
 
 SYSTEM_TENANT_ID = "00000000-0000-0000-0000-000000000000"
@@ -394,6 +395,11 @@ async def ingest_file(
                 print(f"  No changes detected for {rel_path}. Skipping.")
                 return
             # Delete old version chunks
+            await record_chunk_tombstones(
+                session,
+                tenant_id=SYSTEM_TENANT_ID,
+                document_id=existing_doc.document_id,
+            )
             await session.execute(
                 delete(DocumentChunkDb).where(
                     DocumentChunkDb.document_id == existing_doc.document_id

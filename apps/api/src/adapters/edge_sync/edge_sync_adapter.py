@@ -16,7 +16,12 @@ from pathlib import Path
 from sqlalchemy import select
 
 from src.adapters.database.connection import tenant_session
-from src.adapters.database.models import DocumentChunkDb, DocumentDb, VectorRecordDb
+from src.adapters.database.models import (
+    DocumentChunkDb,
+    DocumentChunkTombstoneDb,
+    DocumentDb,
+    VectorRecordDb,
+)
 from src.adapters.edge_sync.sqlite_edge_engine import SqliteEdgeEngine
 from src.domain.abstractions.edge_sync import (
     ChunkSyncItem,
@@ -47,16 +52,23 @@ class EdgeSyncAdapter(EdgeSyncAdapterProtocol):
         since_seq: int = 0,
         limit: int = 500,
     ) -> EdgeSyncDelta:
-        """Fetch differential sync delta for tenant from PostgreSQL."""
+        """Fetch differential sync delta for tenant from PostgreSQL.
+
+        `since_seq` is a monotonic cursor (`document_chunks.sync_seq`), not an
+        OFFSET. Deletions are read from `document_chunk_tombstones`, so a
+        removed chunk is still propagated after the source row is gone.
+        """
         t_uuid = uuid.UUID(tenant_id) if isinstance(tenant_id, str) else tenant_id
 
         async with tenant_session(str(t_uuid)) as session:
-            # 1. Fetch chunks for tenant
+            # 1. Fetch chunks newer than the acknowledged sequence.
             stmt_chunks = (
                 select(DocumentChunkDb)
-                .where(DocumentChunkDb.tenant_id == t_uuid)
-                .order_by(DocumentChunkDb.created_at.asc())
-                .offset(max(0, since_seq))
+                .where(
+                    DocumentChunkDb.tenant_id == t_uuid,
+                    DocumentChunkDb.sync_seq > since_seq,
+                )
+                .order_by(DocumentChunkDb.sync_seq.asc())
                 .limit(limit)
             )
             res_chunks = await session.execute(stmt_chunks)
@@ -78,6 +90,19 @@ class EdgeSyncAdapter(EdgeSyncAdapterProtocol):
                     elif isinstance(v.embedding, list | tuple):
                         vector_dict[v.chunk_id] = list(v.embedding)
 
+            # 3. Fetch deletion tombstones newer than the cursor.
+            stmt_tombstones = (
+                select(DocumentChunkTombstoneDb)
+                .where(
+                    DocumentChunkTombstoneDb.tenant_id == t_uuid,
+                    DocumentChunkTombstoneDb.sync_seq > since_seq,
+                )
+                .order_by(DocumentChunkTombstoneDb.sync_seq.asc())
+                .limit(limit)
+            )
+            res_tombstones = await session.execute(stmt_tombstones)
+            tombstone_rows = list(res_tombstones.scalars().all())
+
             # Format items
             sync_chunks: list[ChunkSyncItem] = []
             sync_vectors: list[VectorSyncItem] = []
@@ -92,7 +117,7 @@ class EdgeSyncAdapter(EdgeSyncAdapterProtocol):
                         content=c.content,
                         token_count=c.token_count,
                         meta_data=meta,
-                        sequence_num=since_seq + len(sync_chunks) + 1,
+                        sequence_num=c.sync_seq,
                     )
                 )
                 if c.chunk_id in vector_dict:
@@ -105,7 +130,12 @@ class EdgeSyncAdapter(EdgeSyncAdapterProtocol):
                         )
                     )
 
-            current_seq = since_seq + len(sync_chunks)
+            deleted_ids = [str(t.chunk_id) for t in tombstone_rows]
+
+            seqs = [c.sync_seq for c in chunk_rows] + [
+                t.sync_seq for t in tombstone_rows
+            ]
+            current_seq = max(seqs) if seqs else since_seq
 
             return self.calculator.compute_delta(
                 tenant_id=str(t_uuid),
@@ -113,7 +143,7 @@ class EdgeSyncAdapter(EdgeSyncAdapterProtocol):
                 current_seq=current_seq,
                 chunks=sync_chunks,
                 vectors=sync_vectors,
-                deleted_ids=[],
+                deleted_ids=deleted_ids,
             )
 
     async def export_sovereign_bundle(
@@ -186,7 +216,7 @@ class EdgeSyncAdapter(EdgeSyncAdapterProtocol):
             delta = self.calculator.compute_delta(
                 tenant_id=str(t_uuid),
                 since_seq=0,
-                current_seq=len(chunk_items),
+                current_seq=max((c.sync_seq for c in chunks), default=0),
                 chunks=chunk_items,
                 vectors=vector_items,
                 deleted_ids=[],
@@ -208,7 +238,7 @@ class EdgeSyncAdapter(EdgeSyncAdapterProtocol):
             total_chunks=len(chunk_items),
             total_vectors=len(vector_items),
             vector_dimension=768,
-            checkpoint_sequence=len(chunk_items),
+            checkpoint_sequence=max((c.sync_seq for c in chunks), default=0),
             checksum_sha256=file_sha256,
             created_at=now_iso,
             file_size_bytes=file_size,

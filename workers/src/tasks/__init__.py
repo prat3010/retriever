@@ -11,22 +11,19 @@ import json
 import logging
 import os
 import re
-import uuid as _uuid
-from datetime import datetime, timezone
 
 from celery import Task
-import pika
 from processing_core import (
     chunk_recursive,
     chunk_semantic,
     chunk_text,
-    embed_with_retry,
     extract_text_from_file,
 )
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from workers.src.celery_app import celery_app
+from workers.src.embedding_factory import build_embedder, resolve_dimension
 
 logger = logging.getLogger(__name__)
 
@@ -34,42 +31,10 @@ DATABASE_URL = os.environ.get(
     "DATABASE_URL", "postgresql+asyncpg://postgres:postgres@localhost:5432/retriever"
 )
 
-RABBITMQ_URL = os.environ.get("RABBITMQ_URL", "amqp://guest:guest@localhost:5672//")
-EXCHANGE_NAME = "document.processing"
-ROUTING_PARSED = "document.event.parsed"
-ROUTING_INDEXED = "document.event.indexed"
-ROUTING_FAILED = "document.event.failed"
+# Fail fast at worker startup when the selected provider is missing credentials.
+build_embedder()
 
-
-# ── Event publishing helpers (keep pika here — Celery tasks self-publish) ──
-
-
-def _publish_event(envelope: dict, routing_key: str) -> None:
-    params = pika.URLParameters(RABBITMQ_URL)
-    connection = pika.BlockingConnection(params)
-    try:
-        channel = connection.channel()
-        channel.basic_publish(
-            exchange=EXCHANGE_NAME,
-            routing_key=routing_key,
-            body=json.dumps(envelope).encode("utf-8"),
-            properties=pika.BasicProperties(
-                content_type="application/json",
-                delivery_mode=2,
-            ),
-        )
-    finally:
-        connection.close()
-
-
-def _build_envelope(event_type: str, payload: dict, trace_id: str = "") -> dict:
-    return {
-        "eventId": f"evt_{_uuid.uuid4().hex}",
-        "eventType": event_type,
-        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "traceId": trace_id,
-        "payload": payload,
-    }
+EMBEDDING_DIMENSION = resolve_dimension()
 
 
 # ponytail: Baidu PP-OCR fallback via rapidocr_onnxruntime for scanned PDFs and images
@@ -612,10 +577,24 @@ async def _run_process_document(
                     if not raw_content.startswith("[Context:"):
                         chunk["content"] = fallback_header + raw_content
 
-        chunk_ids = [c["chunk_id"] for c in chunks_to_insert]
-
         async with engine.begin() as conn:
             await conn.execute(sa.text("SET LOCAL app.bypass_rls = 'true'"))
+            # Retries must replace, not append. Graph triples are cleared
+            # through the same document_id before chunk rows disappear.
+            await conn.execute(
+                sa.text(
+                    "DELETE FROM graph_triples "
+                    "WHERE document_id = :doc_id::uuid AND tenant_id = :tenant_id::uuid"
+                ),
+                {"doc_id": document_id, "tenant_id": tenant_id},
+            )
+            await conn.execute(
+                sa.text(
+                    "DELETE FROM document_chunks "
+                    "WHERE document_id = :doc_id AND tenant_id = :tenant_id"
+                ),
+                {"doc_id": document_id, "tenant_id": tenant_id},
+            )
             insert_params = []
             for chunk in chunks_to_insert:
                 chunk_meta = (
@@ -699,31 +678,29 @@ async def _run_process_document(
                 {"doc_id": document_id},
             )
 
-        parsed_payload = {
-            "documentId": document_id,
-            "tenantId": tenant_id,
-            "chunkIds": chunk_ids,
-        }
-        envelope = _build_envelope("DOCUMENT_PARSED", parsed_payload)
-        _publish_event(envelope, ROUTING_PARSED)
+        # Kick off embeddings directly through Celery. RabbitMQ is not part of
+        # the supported topology. If the broker is unavailable, run the same
+        # code path inline so the document never stays INDEXING.
+        try:
+            generate_embeddings.delay(document_id, tenant_id)
+        except Exception as exc:
+            logger.warning(
+                "Celery embedding dispatch failed for document %s; running inline: %s",
+                document_id,
+                exc,
+            )
+            await _run_generate_embeddings(document_id, tenant_id)
 
     except Exception as e:
         async with engine.begin() as conn:
             await conn.execute(
                 sa.text(
-                    "UPDATE documents SET status = 'FAILED', updated_at = NOW() "
+                    "UPDATE documents SET status = 'FAILED', "
+                    "failure_reason = :reason, updated_at = NOW() "
                     "WHERE document_id = :doc_id"
                 ),
-                {"doc_id": document_id},
+                {"doc_id": document_id, "reason": f"parsing failed: {e}"[:2000]},
             )
-        failed_payload = {
-            "documentId": document_id,
-            "tenantId": tenant_id,
-            "failurePhase": "PARSING",
-            "errorMessage": str(e),
-        }
-        envelope = _build_envelope("DOCUMENT_FAILED", failed_payload)
-        _publish_event(envelope, ROUTING_FAILED)
         raise
 
 
@@ -749,31 +726,12 @@ def process_document(
 
 async def _run_generate_embeddings(document_id: str, tenant_id: str) -> None:
     engine = get_engine()
-    embedding_model = os.environ.get("OPENAI_EMBEDDING_MODEL", "text-embedding-004")
-    api_key = os.environ.get("OPENAI_API_KEY", "")
 
     try:
-        async with engine.connect() as conn:
-            await conn.execute(sa.text("SET LOCAL app.bypass_rls = 'true'"))
-            res = await conn.execute(
-                sa.text(
-                    "SELECT value FROM configurations "
-                    "WHERE (tenant_id = :tenant_id OR tenant_id IS NULL) "
-                    "AND key = 'config_payload' ORDER BY tenant_id NULLS LAST LIMIT 1"
-                ),
-                {"tenant_id": tenant_id},
-            )
-            row = res.fetchone()
-            if row:
-                config_val = row[0]
-                if isinstance(config_val, str):
-                    config_val = json.loads(config_val)
-                embed_cfg = config_val.get("embedding_provider", {})
-                embedding_model = embed_cfg.get("model_name", embedding_model)
-                provider = embed_cfg.get("provider_name", "openai").upper()
-                api_key = _get_decrypted_key(
-                    config_val, "embedding_provider", f"{provider}_API_KEY", tenant_id
-                )
+        # One embedding contract for ingest and query. Tenant config must not
+        # silently switch providers, or vectors land in a different space than
+        # the one the query embedder searches.
+        embedder = build_embedder()
 
         async with engine.connect() as conn:
             await conn.execute(sa.text("SET LOCAL app.bypass_rls = 'true'"))
@@ -787,14 +745,16 @@ async def _run_generate_embeddings(document_id: str, tenant_id: str) -> None:
             chunks = result.fetchall()
 
         if not chunks:
+            async with engine.begin() as conn:
+                await conn.execute(
+                    sa.text(
+                        "UPDATE documents SET status = 'INDEXED', "
+                        "failure_reason = NULL, updated_at = NOW() "
+                        "WHERE document_id = :doc_id"
+                    ),
+                    {"doc_id": document_id},
+                )
             return
-
-        import openai
-
-        if not api_key:
-            return
-
-        client = openai.AsyncOpenAI(api_key=api_key)
 
         async with engine.begin() as conn:
             await conn.execute(
@@ -810,8 +770,19 @@ async def _run_generate_embeddings(document_id: str, tenant_id: str) -> None:
         for i in range(0, len(chunks), batch_size):
             batch = chunks[i : i + batch_size]
             texts = [row[1] for row in batch]
-            embedding_data = await embed_with_retry(client, texts, embedding_model)
-            for chunk_row, emb in zip(batch, embedding_data):
+            embedding_data = await embedder.embed_batch(texts)
+            if len(embedding_data) != len(batch):
+                raise RuntimeError(
+                    f"embedding provider returned {len(embedding_data)} vectors "
+                    f"for {len(batch)} chunks"
+                )
+            for chunk_row, emb in zip(batch, embedding_data, strict=True):
+                if len(emb) != EMBEDDING_DIMENSION:
+                    raise RuntimeError(
+                        f"embedding dimension mismatch: provider returned {len(emb)}, "
+                        f"expected {EMBEDDING_DIMENSION}. Ingest and query embedders "
+                        "must use the same model."
+                    )
                 all_embeddings.append((str(chunk_row[0]), emb))
 
         async with engine.begin() as conn:
@@ -844,44 +815,37 @@ async def _run_generate_embeddings(document_id: str, tenant_id: str) -> None:
 
             await conn.execute(
                 sa.text(
-                    "UPDATE documents SET status = 'INDEXED', updated_at = NOW() "
+                    "UPDATE documents SET status = 'INDEXED', "
+                    "failure_reason = NULL, updated_at = NOW() "
                     "WHERE document_id = :doc_id"
                 ),
                 {"doc_id": document_id},
             )
 
-            # ponytail: full tenant cache clear on any document update.
+            # Only cached result sets that reference this document are stale.
             await conn.execute(
-                sa.text("DELETE FROM semantic_cache WHERE tenant_id = :tenant_id"),
-                {"tenant_id": tenant_id},
+                sa.text(
+                    "DELETE FROM semantic_cache "
+                    "WHERE tenant_id = :tenant_id "
+                    "AND search_results @> jsonb_build_array("
+                    "jsonb_build_object('document_id', :doc_id))"
+                ),
+                {"tenant_id": tenant_id, "doc_id": document_id},
             )
-
-        indexed_payload = {
-            "documentId": document_id,
-            "tenantId": tenant_id,
-            "chunksVectorized": len(all_embeddings),
-            "vectorCollection": "tenant_embeddings_v1",
-        }
-        envelope = _build_envelope("DOCUMENT_INDEXED", indexed_payload)
-        _publish_event(envelope, ROUTING_INDEXED)
 
     except Exception as e:
         async with engine.begin() as conn:
             await conn.execute(
                 sa.text(
-                    "UPDATE documents SET status = 'FAILED', updated_at = NOW() "
+                    "UPDATE documents SET status = 'FAILED', "
+                    "failure_reason = :reason, updated_at = NOW() "
                     "WHERE document_id = :doc_id"
                 ),
-                {"doc_id": document_id},
+                {
+                    "doc_id": document_id,
+                    "reason": f"embedding provider unavailable: {e}"[:2000],
+                },
             )
-        failed_payload = {
-            "documentId": document_id,
-            "tenantId": tenant_id,
-            "failurePhase": "EMBEDDING",
-            "errorMessage": str(e),
-        }
-        envelope = _build_envelope("DOCUMENT_FAILED", failed_payload)
-        _publish_event(envelope, ROUTING_FAILED)
         raise
 
 
@@ -938,68 +902,23 @@ def reconcile_stalled() -> None:
 
 @celery_app.task(base=DatabaseTask)
 def cleanup_expired_data() -> None:
-    """Scan all tenants, read data retention TTLs, and delete expired documents and chat sessions."""
+    """Hard-purge documents and chat history past each tenant's retention TTL."""
+    from src.adapters.maintenance.jobs import run_retention_cleanup
+
     engine = get_engine()
+    try:
+        asyncio.run(run_retention_cleanup(engine))
+    finally:
+        asyncio.run(engine.dispose())
 
-    async def _run():
-        async with engine.begin() as conn:
-            # Bypass RLS to perform system-wide maintenance
-            await conn.execute(sa.text("SET LOCAL app.bypass_rls = 'true'"))
 
-            # Fetch all configurations
-            res = await conn.execute(
-                sa.text(
-                    "SELECT tenant_id, config_data FROM configurations WHERE tenant_id IS NOT NULL"
-                )
-            )
-            rows = res.fetchall()
+@celery_app.task(base=DatabaseTask)
+def cleanup_expired_cache() -> None:
+    """Delete expired semantic-cache entries."""
+    from src.adapters.maintenance.jobs import run_cache_cleanup
 
-            for row in rows:
-                tenant_id, config_data_raw = row
-                if not config_data_raw:
-                    continue
-                try:
-                    config = (
-                        json.loads(config_data_raw)
-                        if isinstance(config_data_raw, str)
-                        else config_data_raw
-                    )
-                    security = config.get("security_settings", {})
-                    ttl_days = security.get("data_retention_ttl_days")
-
-                    if ttl_days is not None and int(ttl_days) > 0:
-                        # 1. Delete documents older than TTL
-                        await conn.execute(
-                            sa.text(
-                                """
-                                DELETE FROM documents 
-                                WHERE tenant_id = :tenant_id 
-                                AND created_at < NOW() - CAST(:ttl_interval AS interval)
-                                """
-                            ),
-                            {
-                                "tenant_id": tenant_id,
-                                "ttl_interval": f"{ttl_days} days",
-                            },
-                        )
-
-                        # 2. Delete chat sessions older than TTL
-                        await conn.execute(
-                            sa.text(
-                                """
-                                DELETE FROM chat_sessions 
-                                WHERE tenant_id = :tenant_id 
-                                AND updated_at < NOW() - CAST(:ttl_interval AS interval)
-                                """
-                            ),
-                            {
-                                "tenant_id": tenant_id,
-                                "ttl_interval": f"{ttl_days} days",
-                            },
-                        )
-                except Exception as e:
-                    print(
-                        f"Error purging expired data for tenant {tenant_id}: {str(e)}"
-                    )
-
-    asyncio.run(_run())
+    engine = get_engine()
+    try:
+        asyncio.run(run_cache_cleanup(engine))
+    finally:
+        asyncio.run(engine.dispose())

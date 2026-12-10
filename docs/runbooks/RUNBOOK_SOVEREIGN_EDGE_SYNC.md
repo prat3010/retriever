@@ -108,7 +108,7 @@ Edge devices execute periodic cron jobs (e.g. every 60 seconds) to push local ve
 
 ```bash
 curl -s -H "Authorization: Bearer $PEER_AUTH_TOKEN" \
-  "http://localhost:8000/v1/tenants/$TENANT_ID/edge/delta?since_sequence=980" | jq .
+  "http://localhost:8000/v1/tenants/$TENANT_ID/edge/delta?since_seq=980" | jq .
 
 curl -X POST "http://localhost:8000/v1/tenants/$TENANT_ID/edge/mutations" \
   -H "Authorization: Bearer $PEER_AUTH_TOKEN" \

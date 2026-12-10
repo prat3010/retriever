@@ -145,6 +145,7 @@ class SemanticCacheProvider(ABC):
         self,
         tenant_id: str,
         query_embedding: list[float],
+        fingerprint: str = "",
     ) -> list[SearchResult] | None:
         pass
 
@@ -152,6 +153,7 @@ class SemanticCacheProvider(ABC):
         self,
         tenant_id: str,
         query_text: str,
+        fingerprint: str = "",
     ) -> list[SearchResult] | None:
         return None
 
@@ -162,10 +164,14 @@ class SemanticCacheProvider(ABC):
         query_text: str,
         query_embedding: list[float],
         results: list[SearchResult],
+        fingerprint: str = "",
     ) -> None:
         pass
 
     async def purge_tenant_cache(self, tenant_id: str) -> int:
+        return 0
+
+    async def purge_document_cache(self, tenant_id: str, document_id: str) -> int:
         return 0
 
     async def get_tenant_cache_stats(self, tenant_id: str) -> dict[str, Any]:

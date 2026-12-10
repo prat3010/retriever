@@ -354,12 +354,13 @@ def test_admin_list_documents_empty(mock_list, tenant_id) -> None:
     assert response.json() == []
 
 
-@patch("src.routers.admin_tenants.celery_app.send_task")
+@patch("src.adapters.ingestion.dispatcher.dispatch_ingestion", new_callable=AsyncMock)
+@patch("src.adapters.ingestion.dispatcher.reserve_ingestion_slot")
 @patch("src.main.document_repository.create_document", new_callable=AsyncMock)
 @patch("src.main.local_storage.save_file", new_callable=AsyncMock)
 @patch("src.main.document_repository.find_by_hash", new_callable=AsyncMock)
 def test_admin_upload_document(
-    mock_find, mock_save, mock_create, mock_send_task, tenant_id
+    mock_find, mock_save, mock_create, mock_reserve, mock_dispatch, tenant_id
 ) -> None:
     """POST /v1/admin/tenants/{id}/documents uploads file and kicks off Celery task."""
     mock_find.return_value = None
@@ -381,16 +382,12 @@ def test_admin_upload_document(
     mock_find.assert_called_once_with(tenant_id, mock_find.call_args[0][1])
     mock_save.assert_called_once_with(tenant_id, "report.pdf", file_content)
     mock_create.assert_called_once()
-    mock_send_task.assert_called_once_with(
-        "process_document",
-        args=[
-            body["documentId"],
-            tenant_id,
-            "/tmp/fake_storage/report.pdf",
-            "application/pdf",
-        ],
-        queue="ingestion.parse",
-    )
+    mock_dispatch.assert_awaited_once()
+    dispatch_kwargs = mock_dispatch.await_args.kwargs
+    assert dispatch_kwargs["document_id"] == body["documentId"]
+    assert dispatch_kwargs["tenant_id"] == tenant_id
+    assert dispatch_kwargs["storage_path"] == "/tmp/fake_storage/report.pdf"
+    assert dispatch_kwargs["mime_type"] == "application/pdf"
 
 
 @patch("src.main.local_storage.delete_file", new_callable=AsyncMock)
@@ -444,11 +441,15 @@ def test_admin_platform_stats(mock_session_ctx) -> None:
     assert body["chunks"]["total"] == 5
 
 
+@patch("src.routers.admin_telemetry.admin_repository.get_platform_stats", new_callable=AsyncMock)
 @patch("src.main.os.path.exists")
 @patch("shutil.rmtree")
 @patch("src.adapters.database.admin_repository.tenant_session")
-def test_admin_platform_reset(mock_session_ctx, mock_rmtree, mock_exists) -> None:
+def test_admin_platform_reset(
+    mock_session_ctx, mock_rmtree, mock_exists, mock_stats
+) -> None:
     """POST /v1/admin/platform/reset clears all non-system tenants and storage files."""
+    mock_stats.return_value = {"tenants": 1, "documents": 2, "chunks": 3}
     mock_session = AsyncMock()
     mock_session_ctx.return_value.__aenter__.return_value = mock_session
 
@@ -460,12 +461,31 @@ def test_admin_platform_reset(mock_session_ctx, mock_rmtree, mock_exists) -> Non
     mock_result.scalars.return_value.all.return_value = [fake_tenant]
     mock_exists.return_value = True
 
-    response = client.post("/v1/admin/platform/reset", headers=auth_header)
+    response = client.post(
+        "/v1/admin/platform/reset",
+        headers=auth_header,
+        json={"confirm": "RESET"},
+    )
     assert response.status_code == 200
     assert response.json()["status"] == "success"
+    assert response.json()["rowCountsBefore"]["chunks"] == 3
 
     mock_session.delete.assert_called_once_with(fake_tenant)
     mock_rmtree.assert_called()
+
+
+@patch("src.routers.admin_telemetry.admin_repository.reset_platform", new_callable=AsyncMock)
+def test_admin_platform_reset_requires_confirmation(mock_reset) -> None:
+    """A reset request without confirm=RESET must be rejected."""
+    response = client.post(
+        "/v1/admin/platform/reset",
+        headers=auth_header,
+        json={"confirm": "definitely-not-reset"},
+    )
+
+    assert response.status_code == 400
+    assert "RESET" in response.json()["detail"]
+    mock_reset.assert_not_awaited()
 
 
 # ── Prompt Template Endpoints ──────────────────────────────────────────────

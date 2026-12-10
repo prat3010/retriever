@@ -56,6 +56,7 @@ def rate_limit(scope: str = "default", max_requests: int | None = None) -> calla
             response.headers["X-RateLimit-Limit"] = str(result.limit)
             response.headers["X-RateLimit-Remaining"] = str(result.remaining)
             response.headers["X-RateLimit-Reset"] = str(result.reset_after)
+            response.headers["X-RateLimit-Backend"] = result.engine
 
         if not result.allowed:
             raise HTTPException(
@@ -69,6 +70,7 @@ def rate_limit(scope: str = "default", max_requests: int | None = None) -> calla
                     "X-RateLimit-Limit": str(result.limit),
                     "X-RateLimit-Remaining": str(result.remaining),
                     "X-RateLimit-Reset": str(result.reset_after),
+                    "X-RateLimit-Backend": result.engine,
                 },
             )
 

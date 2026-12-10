@@ -220,10 +220,10 @@ async def test_semantic_cache_miss_and_write(
 
 
 @pytest.mark.asyncio
-@patch("workers.src.tasks._publish_event", autospec=True)
+@patch("workers.src.tasks.generate_embeddings.delay", autospec=True)
 @patch("workers.src.tasks.create_async_engine", autospec=True)
 async def test_worker_task_bulk_insert_execution(
-    mock_create_engine, mock_publish_event
+    mock_create_engine, mock_embedding_delay
 ) -> None:
     tenant_id = str(uuid.uuid4())
     doc_id = str(uuid.uuid4())

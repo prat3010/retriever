@@ -136,7 +136,7 @@ async def test_serve_local_download_success(tmp_path) -> None:
 
     # Generate valid signature
     relative_path = f"{tenant_id}/{filename}"
-    secret_key = b"local-storage-presign-key"
+    secret_key = local_storage.hmac_key
     msg = f"{relative_path}:{future_time}".encode()
     valid_sig = hmac.new(secret_key, msg=msg, digestmod=sha256).hexdigest()
 

@@ -151,7 +151,12 @@ class NliClassification(BaseModel):
 
 
 class NliEvaluationResult(BaseModel):
-    """Aggregate semantic NLI evaluation result across claims."""
+    """Aggregate semantic NLI evaluation result across claims.
+
+    The default evaluator is deterministic and lexical, not a trained NLI
+    model. ``evaluation_mode`` and ``metric_kind`` say so explicitly so
+    clients never present the score as model-based faithfulness.
+    """
 
     total_claims: int
     entailed_claims: int
@@ -160,6 +165,8 @@ class NliEvaluationResult(BaseModel):
     faithfulness_score: float
     hallucination_index: float
     classifications: list[NliClassification] = Field(default_factory=list)
+    evaluation_mode: str = "deterministic_heuristic"
+    metric_kind: str = "lexical_support"
 
 
 class SlmClaimAnalysis(BaseModel):

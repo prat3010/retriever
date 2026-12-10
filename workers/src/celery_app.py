@@ -9,6 +9,7 @@ into separate worker pools with distinct concurrency and retry policies.
 
 import os
 from celery import Celery
+from celery.schedules import crontab
 from celery.signals import worker_process_init
 
 
@@ -97,6 +98,16 @@ celery_app.conf.update(
         "reconcile-stalled-documents": {
             "task": "workers.src.tasks.reconcile_stalled",
             "schedule": 900.0,
+            "args": (),
+        },
+        "retention-cleanup": {
+            "task": "workers.src.tasks.cleanup_expired_data",
+            "schedule": crontab(minute=0, hour=2),
+            "args": (),
+        },
+        "semantic-cache-cleanup": {
+            "task": "workers.src.tasks.cleanup_expired_cache",
+            "schedule": 3600.0,
             "args": (),
         },
     },

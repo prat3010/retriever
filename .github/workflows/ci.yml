@@ -26,6 +26,9 @@ jobs:
       - name: Zero-Toy AST Audit
         run: python3 scripts/audit_zero_toy.py
 
+      - name: Docs truth check
+        run: python3 scripts/check_docs_truth.py
+
       - name: pytest
         working-directory: apps/api
         run: uv run python -m pytest tests/ -q -m "not integration"

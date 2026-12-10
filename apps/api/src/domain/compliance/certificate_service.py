@@ -19,7 +19,7 @@ from src.domain.abstractions.compliance import (
 class ComplianceCertificateService:
     """Domain service for generating and cryptographically verifying tamper-evident deletion certificates."""
 
-    def __init__(self, signing_key: str = "dev-retriever-jwt-secret-change-me") -> None:
+    def __init__(self, signing_key: str) -> None:
         self._signing_key = signing_key.encode("utf-8")
 
     def _canonicalize_records(self, records_purged: dict[str, int]) -> str:

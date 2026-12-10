@@ -5,6 +5,33 @@ echo "=========================================================="
 echo "🚀 Initializing Retriever Enterprise Cognitive Engine..."
 echo "=========================================================="
 
+# Load persisted self-host secrets for any value not already in the
+# environment. Values are never printed.
+DATA_DIR="${DATA_DIR:-/data}"
+SECRETS_FILE="$DATA_DIR/secrets.env"
+if [ ! -f "$SECRETS_FILE" ] && [ -f /app/scripts/bootstrap_secrets.py ]; then
+    # First boot on a bare host: generate once and persist with mode 0600.
+    # Compose deployments pass secrets explicitly, so this only runs when the
+    # operator did not provision them.
+    python3 /app/scripts/bootstrap_secrets.py --data-dir "$DATA_DIR" >/dev/null
+fi
+if [ -f "$SECRETS_FILE" ]; then
+    while IFS='=' read -r key value; do
+        case "$key" in
+            ''|\#*) continue ;;
+        esac
+        if [ -z "${!key:-}" ]; then
+            export "$key=$value"
+        fi
+    done < "$SECRETS_FILE"
+fi
+
+if [ -z "${ADMIN_MASTER_KEY:-}" ] || [ -z "${SECRET_KEY:-}" ]; then
+    echo "ERROR: ADMIN_MASTER_KEY and SECRET_KEY must be set."
+    echo "Run: python scripts/bootstrap_secrets.py --data-dir $DATA_DIR"
+    exit 1
+fi
+
 # Wait for database connection
 if [ -n "$DATABASE_URL" ]; then
     echo "Waiting for database to become available..."

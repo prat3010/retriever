@@ -1,202 +1,142 @@
-import base64
+"""DP-011: canonical backup path and truthful restore accounting."""
+
 import gzip
 import hashlib
 import json
-import shutil
-import tempfile
-from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock
 
 import pytest
-from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
-from src.adapters.backup.cloud_backup_adapter import CloudBackupAdapter
+from src.adapters.api.security import verify_admin_key
 from src.adapters.backup.cloud_restore_adapter import CloudRestoreAdapter
-from src.domain.abstractions.backup import (
-    BackupStatus,
-    BackupTriggerRequest,
-    RestoreRequest,
-    RestoreStatus,
-)
-from src.domain.backup.backup_service import BackupService
+from src.domain.abstractions.backup import RestoreRequest
 from src.main import app
 
+client = TestClient(app)
 
-@pytest.fixture
-def temp_backup_env():
-    """Create a temporary directory for backups and clean it up afterwards."""
-    temp_dir = tempfile.mkdtemp(prefix="retriever_backup_test_")
-    test_key = "test-master-backup-encryption-key-32-chars!"
-    digest = hashlib.sha256(test_key.encode()).digest()
-    fernet = Fernet(base64.urlsafe_b64encode(digest))
 
-    yield {
-        "dir": temp_dir,
-        "key": test_key,
-        "fernet": fernet,
+class _FakeSession:
+    def __init__(self, inserted_per_table):
+        self._inserted = list(inserted_per_table)
+
+    async def execute(self, statement, params=None):
+        result = MagicMock()
+        count = self._inserted.pop(0) if self._inserted else 0
+        result.all.return_value = [object()] * count
+        return result
+
+    async def commit(self):
+        return None
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        return None
+
+
+def _encrypted_payload(adapter: CloudRestoreAdapter, payload: dict) -> tuple[bytes, str]:
+    raw = gzip.compress(json.dumps(payload).encode("utf-8"))
+    ciphertext = adapter._fernet.encrypt(raw)
+    return ciphertext, hashlib.sha256(ciphertext).hexdigest()
+
+
+@pytest.mark.asyncio
+async def test_restore_reports_inserted_and_skipped_rows(monkeypatch, tmp_path):
+    adapter = CloudRestoreAdapter(
+        master_key="test-backup-key", local_backup_dir=str(tmp_path)
+    )
+    payload = {
+        "tables": {
+            "tenants": [{"tenant_id": "t1"}],
+            "documents": [{"document_id": "d1"}, {"document_id": "d2"}],
+        }
     }
+    ciphertext, digest = _encrypted_payload(adapter, payload)
 
-    shutil.rmtree(temp_dir, ignore_errors=True)
+    async def _read(snapshot_id):
+        return ciphertext, digest
+
+    monkeypatch.setattr(adapter, "_read_archive_bytes", _read)
+    fake_session = _FakeSession(inserted_per_table=[1, 1])
+    monkeypatch.setattr(
+        "src.adapters.backup.cloud_restore_adapter.tenant_session",
+        lambda **kwargs: fake_session,
+    )
+
+    result = await adapter.restore_snapshot(
+        RestoreRequest(snapshot_id="snap_1", dry_run=False)
+    )
+
+    assert result.status.value == "success"
+    assert result.total_rows_restored == 2
+    assert result.rows_skipped == 1
+    assert result.tables_restored == ["tenants", "documents"]
+    assert "inserted 2 of 3" in result.message
 
 
 @pytest.mark.asyncio
-async def test_backup_and_restore_roundtrip(temp_backup_env):
-    """Test full cycle: snapshot creation, encryption, checksum validation, and dry-run restore."""
-    temp_dir = temp_backup_env["dir"]
-    master_key = temp_backup_env["key"]
+async def test_dry_run_does_not_claim_rows_were_written(monkeypatch, tmp_path):
+    adapter = CloudRestoreAdapter(
+        master_key="test-backup-key", local_backup_dir=str(tmp_path)
+    )
+    payload = {"tables": {"tenants": [{"tenant_id": "t1"}]}}
+    ciphertext, digest = _encrypted_payload(adapter, payload)
 
-    backup_adapter = CloudBackupAdapter(
-        master_key=master_key,
-        local_backup_dir=temp_dir,
-    )
-    restore_adapter = CloudRestoreAdapter(
-        master_key=master_key,
-        local_backup_dir=temp_dir,
-    )
-    service = BackupService(
-        backup_adapter=backup_adapter,
-        restore_adapter=restore_adapter,
+    async def _read(snapshot_id):
+        return ciphertext, digest
+
+    monkeypatch.setattr(adapter, "_read_archive_bytes", _read)
+
+    result = await adapter.restore_snapshot(
+        RestoreRequest(snapshot_id="snap_1", dry_run=True)
     )
 
-    # 1. Trigger snapshot
-    response = await service.create_snapshot(
-        BackupTriggerRequest(include_tables=["tenants", "users"])
-    )
-    assert response.status == BackupStatus.COMPLETED
-    assert response.metadata is not None
-    m = response.metadata
-    assert m.snapshot_id.startswith("snap_")
-    assert len(m.sha256_checksum) == 64
-    assert m.encryption_algorithm == "AES-256-GCM"
-
-    # 2. Verify files written to disk
-    archive_file = Path(temp_dir) / f"{m.snapshot_id}.tar.gz.enc"
-    manifest_file = Path(temp_dir) / f"{m.snapshot_id}.manifest.json"
-    assert archive_file.exists()
-    assert manifest_file.exists()
-
-    # 3. Verify ciphertext cannot be read as plain JSON (must be encrypted)
-    raw_ciphertext = archive_file.read_bytes()
-    with pytest.raises(Exception):
-        json.loads(raw_ciphertext.decode("utf-8"))
-
-    # 4. Verify manual decryption and decompress recovers JSON
-    decrypted = temp_backup_env["fernet"].decrypt(raw_ciphertext)
-    decompressed = gzip.decompress(decrypted).decode("utf-8")
-    payload = json.loads(decompressed)
-    assert payload["snapshot_id"] == m.snapshot_id
-    assert "tenants" in payload["tables"]
-
-    # 5. Execute dry-run restore
-    restore_res = await service.restore_snapshot(
-        RestoreRequest(snapshot_id=m.snapshot_id, dry_run=True)
-    )
-    assert restore_res.status == RestoreStatus.DRY_RUN_PASSED
-    assert m.snapshot_id == restore_res.snapshot_id
-    assert "tenants" in restore_res.tables_restored
-
-    # 6. List snapshots
-    snapshots = await service.list_snapshots()
-    assert len(snapshots) >= 1
-    assert any(s.snapshot_id == m.snapshot_id for s in snapshots)
+    assert result.status.value == "dry_run_passed"
+    assert result.total_rows_restored == 1
+    assert result.rows_skipped == 0
+    assert "Database state untouched" in result.message
 
 
 @pytest.mark.asyncio
-async def test_tampered_archive_detection(temp_backup_env):
-    """Test that tampering with archive bytes triggers SHA-256 cryptographic rejection."""
-    temp_dir = temp_backup_env["dir"]
-    master_key = temp_backup_env["key"]
-
-    backup_adapter = CloudBackupAdapter(
-        master_key=master_key, local_backup_dir=temp_dir
+async def test_hash_mismatch_fails_closed(monkeypatch, tmp_path):
+    adapter = CloudRestoreAdapter(
+        master_key="test-backup-key", local_backup_dir=str(tmp_path)
     )
-    restore_adapter = CloudRestoreAdapter(
-        master_key=master_key, local_backup_dir=temp_dir
+    payload = {"tables": {"tenants": [{"tenant_id": "t1"}]}}
+    ciphertext, _ = _encrypted_payload(adapter, payload)
+
+    async def _read(snapshot_id):
+        return ciphertext, "0" * 64
+
+    monkeypatch.setattr(adapter, "_read_archive_bytes", _read)
+
+    result = await adapter.restore_snapshot(
+        RestoreRequest(snapshot_id="snap_1", dry_run=True)
     )
-    service = BackupService(
-        backup_adapter=backup_adapter, restore_adapter=restore_adapter
-    )
 
-    response = await service.create_snapshot(
-        BackupTriggerRequest(include_tables=["tenants"])
-    )
-    snapshot_id = response.metadata.snapshot_id
-
-    # Tamper with archive file
-    archive_file = Path(temp_dir) / f"{snapshot_id}.tar.gz.enc"
-    corrupted_bytes = b"TAMPERED_HEADER_" + archive_file.read_bytes()[16:]
-    archive_file.write_bytes(corrupted_bytes)
-
-    # Attempt restore
-    res = await service.restore_snapshot(
-        RestoreRequest(snapshot_id=snapshot_id, dry_run=True)
-    )
-    assert res.status == RestoreStatus.FAILED
-    assert "Cryptographic hash mismatch" in res.message or "mismatch" in res.message
+    assert result.status.value == "failed"
+    assert "hash mismatch" in result.message.lower()
 
 
-def test_backup_admin_api_endpoints():
-    """Test REST API endpoints: GET /v1/admin/platform/backups and POST /v1/admin/platform/backups/trigger."""
-    client = TestClient(app)
-
-    with patch("src.config.settings.ADMIN_MASTER_KEY", "test_admin_secret"):
-        headers = {"X-Admin-Master-Key": "test_admin_secret"}
-
-        # 1. Trigger snapshot via API
-        post_res = client.post(
-            "/v1/admin/platform/backups/trigger",
-            headers=headers,
-            json={"include_tables": ["tenants"]},
-        )
-        assert post_res.status_code == 200
-        data = post_res.json()
-        assert "snapshot_id" in data
-        assert data["status"] == "completed"
-
-        snapshot_id = data["snapshot_id"]
-
-        # 2. List snapshots via API
-        list_res = client.get("/v1/admin/platform/backups", headers=headers)
-        assert list_res.status_code == 200
-        snapshots = list_res.json()
-        assert isinstance(snapshots, list)
-        assert any(s["snapshot_id"] == snapshot_id for s in snapshots)
-
-        # 3. Dry-run restore via API
-        restore_res = client.post(
-            "/v1/admin/platform/backups/restore",
-            headers=headers,
-            json={"snapshot_id": snapshot_id, "dry_run": True},
-        )
-        assert restore_res.status_code == 200
-        restore_data = restore_res.json()
-        assert restore_data["status"] == "dry_run_passed"
-
-
-def test_hexagonal_architecture_boundaries():
-    """Ensure pure domain abstractions and services never import infrastructure or framework adapters."""
-    domain_files = [
-        Path("src/domain/abstractions/backup.py")
-        if Path("src/domain/abstractions/backup.py").exists()
-        else Path("apps/api/src/domain/abstractions/backup.py"),
-        Path("src/domain/backup/backup_service.py")
-        if Path("src/domain/backup/backup_service.py").exists()
-        else Path("apps/api/src/domain/backup/backup_service.py"),
-    ]
-
-    forbidden_imports = [
-        "src.adapters",
-        "src.routers",
-        "sqlalchemy",
-        "fastapi",
-        "boto3",
-        "psycopg2",
-    ]
-
-    for file_path in domain_files:
-        content = file_path.read_text()
-        for forbidden in forbidden_imports:
-            assert forbidden not in content, (
-                f"Hexagonal boundary violation in {file_path}: found '{forbidden}'"
-            )
+def test_cloud_backup_endpoints_are_501_by_default():
+    app.dependency_overrides[verify_admin_key] = lambda: True
+    try:
+        for method, path, body in [
+            ("get", "/v1/admin/platform/backups", None),
+            ("post", "/v1/admin/platform/backups/trigger", {}),
+            (
+                "post",
+                "/v1/admin/platform/backups/restore",
+                {"snapshot_id": "snap_1", "dry_run": True},
+            ),
+        ]:
+            if method == "get":
+                response = client.get(path)
+            else:
+                response = client.post(path, json=body)
+            assert response.status_code == 501, path
+            assert "backup-db.sh" in response.json()["detail"]
+    finally:
+        app.dependency_overrides.clear()

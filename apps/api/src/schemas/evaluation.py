@@ -39,6 +39,8 @@ class SelfTuningReportDTO(BaseModel):
     average_precision: float
     hallucination_index: float
     confidence_score: float
+    evaluation_mode: str = "deterministic_heuristic"
+    metric_kind: str = "lexical_support"
 
 
 class NliEvaluateRequest(BaseModel):
@@ -64,7 +66,10 @@ class NliClassificationDTO(BaseModel):
 
 
 class NliEvaluateResponse(BaseModel):
-    """Response model for semantic NLI evaluation."""
+    """Response model for semantic NLI evaluation.
+
+    Scores are lexical support heuristics, not model-based entailment.
+    """
 
     total_claims: int
     entailed_claims: int
@@ -73,6 +78,8 @@ class NliEvaluateResponse(BaseModel):
     faithfulness_score: float
     hallucination_index: float
     classifications: list[NliClassificationDTO]
+    evaluation_mode: str = "deterministic_heuristic"
+    metric_kind: str = "lexical_support"
 
 
 class SlmJudgeRequest(BaseModel):

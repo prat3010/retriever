@@ -2,6 +2,21 @@
 
 ---
 
+## Operating Modes
+
+Retriever runs in three explicit modes, selected with `DEPLOYMENT_MODE=lite|standard|full|auto`. `auto` chooses a mode from physical RAM and CPU cores; an explicit mode is authoritative and ignores per-component environment overrides.
+
+| Mode | Processes | Required | Optional | Typical host |
+|---|---|---|---|---|
+| `lite` | one API process | PostgreSQL 16 + pgvector, Ollama (`nomic-embed-text`), local filesystem | — | 1 vCPU / 1 GB RAM |
+| `standard` | API + one Celery worker | Lite stack + Redis (broker/cache) | Neo4j, S3/MinIO | 2 vCPU / 4 GB RAM |
+| `full` | API + multiple workers + beat | Standard stack | Neo4j, S3/MinIO, managed Redis | 4+ vCPU / 8+ GB RAM |
+
+There is **no RabbitMQ dependency**. Celery uses Redis as its broker. Redis, Celery, Neo4j, and S3 are optional accelerators/enhancements; the API remains functional without them. Ingestion always has a bounded in-process fallback, so documents are never silently left `PENDING`. `GET /health/capabilities` reports the detected mode and the reason each optional component is enabled or disabled.
+
+---
+
+
 ## Part I: Logical Architecture
 
 Part I defines the conceptual models, bounded contexts, domain dependencies, interface ports, and logical data flow paths of the Retriever platform. These designs are technology-neutral and MUST remain valid regardless of the physical deployment environment.
@@ -404,8 +419,8 @@ sequenceDiagram
     participant API as Ingest API (serving)
     participant Auth as Auth & Identity (domain.identity)
     participant Storage as File Storage Adapter
-    participant Broker as Message Broker (out-of-process)
-    participant Worker as Indexing Worker
+    participant Dispatcher as Ingestion Dispatcher
+    participant Worker as Celery Worker (optional)
     participant Parser as Sandbox Parser Adapter
     participant DB as Relational Database Adapter
     participant VectorDB as Vector Database Adapter
@@ -427,14 +442,19 @@ sequenceDiagram
     end
 
     rect rgb(225, 235, 245)
-        Note over API, Broker: Phase 2: Asynchronous Worker Handoff
-        API->>Broker: publishEvent(DocumentUploadedEvent)
+        Note over API, Dispatcher: Phase 2: Worker Handoff (Celery or inline)
+        API->>Dispatcher: submit ingestion (Celery if reachable)
+        alt Celery worker reachable
+            Dispatcher->>Worker: enqueue task
+        else Lite mode or broker unavailable
+            Dispatcher->>Dispatcher: run bounded inline ingestion
+        end
         API-->>Client: HTTP 202 Accepted (DocumentId, Status: PENDING)
     end
 
     rect rgb(240, 240, 240)
-        Note over Broker, VectorDB: Phase 3: Background Worker Processing (Asynchronous)
-        Broker->>Worker: Consume DocumentUploadedEvent
+        Note over Dispatcher, VectorDB: Phase 3: Document Processing
+        Dispatcher->>Worker: consume ingestion task
         Worker->>Storage: downloadFile(Storage URL)
         Storage-->>Worker: Binary Content
         
@@ -452,7 +472,7 @@ sequenceDiagram
         VectorDB-->>Worker: Success
         
         Worker->>DB: updateDocumentStatus(DocumentId, Status: INDEXED)
-        Worker->>Broker: publishEvent(DocumentIndexedEvent)
+        Worker->>Dispatcher: mark complete (or record FAILED + reason)
     end
 ```
 
@@ -654,44 +674,47 @@ Retriever supports three runtime isolation levels, configured in the platform re
 
 ---
 
-### 10. Background Processing & Messaging Topology
+### 10. Background Processing & Ingestion Topology
 
-Retriever uses an asynchronous event bus to manage long-running write operations (such as file parsing, metadata indexing, and vector processing) without degrading API responsiveness.
+Ingestion is one operation with three execution paths. The API always records the document, then the dispatcher chooses a path based on deployment mode and runtime health:
+
+1. **Celery worker (Standard/Full, or Lite with `WORKERS_ENABLED=true`)** — Redis-backed task queue with retries, acks-late, and a dead-letter path. This is the preferred accelerator.
+2. **Bounded inline executor (Lite default)** — a fixed-size in-process pool runs the same `ingest_file_sync` engine. Saturation returns `503 ingestion_saturated` instead of queueing unbounded work.
+3. **Failure state** — any unhandled ingestion error marks the document `FAILED` with `failure_reason`, clears partial chunks/vectors/graph triples, and purges the semantic cache. Documents are never left silently `PENDING`.
 
 ```mermaid
 graph LR
-    subgraph WriteAPI["API Ingestion Node"]
-        API["Ingestion API Endpoints"]
-        RelationalStore["PostgreSQL Relational Storage"]
+    subgraph API["API Ingestion"]
+        Endpoint["Upload Endpoint"]
+        Dispatcher["Ingestion Dispatcher"]
     end
 
-    subgraph EventBus["RabbitMQ / Event Bus Broker"]
-        Exchange["Document Processing Exchange"]
-        Queue["Processing Queue (Direct)"]
-        DLX["Dead Letter Exchange"]
-        DLQ["Dead Letter Queue"]
+    subgraph Celery["Celery + Redis (optional)"]
+        Queue["Task Queue"]
+        Worker["retriever-worker"]
     end
 
-    subgraph IndexingWorkers["Asynchronous Parsing Workers"]
-        Worker1["Celery Parser Node 1"]
-        Worker2["Celery Parser Node 2"]
+    subgraph Inline["Lite Fallback"]
+        Executor["Bounded Inline Executor"]
     end
 
-    API -->|1. Write Record: PENDING| RelationalStore
-    API -->|2. Publish Event| Exchange
-    Exchange -->|Route| Queue
-    Queue -->|3. Consume Task| Worker1
-    Queue -->|3. Consume Task| Worker2
+    DB[("PostgreSQL + pgvector")]
 
-    %% Failure Routing
-    Worker1 -->|Failures / Max Retries| DLX
-    DLX --> DLQ
+    Endpoint -->|1. insert PENDING| DB
+    Endpoint -->|2. dispatch| Dispatcher
+    Dispatcher -->|Celery reachable| Queue
+    Queue --> Worker
+    Dispatcher -->|otherwise| Executor
+    Worker -->|shared ingest_file_sync| DB
+    Executor -->|shared ingest_file_sync| DB
+    Worker -->|FAILED + failure_reason| DB
+    Executor -->|FAILED + failure_reason| DB
 ```
 
-*   **Message Broker:** Technology options like RabbitMQ or Redis PubSub handle out-of-process task coordination. The broker architecture MUST utilize persistent queues to prevent message loss during hardware outages.
-*   **Durable Event Routing:** Task messages MUST use structured formats containing `document_id`, `tenant_id`, and `storage_url`. Message payloads MUST NOT contain raw binaries.
-*   **Dead Letter Queues (DLQ):** Task processing failures that exceed maximum retry thresholds MUST route to a Dead Letter Queue (DLQ) for auditing.
-*   **Container Wiring:** The `EventPublisher` port (`domain/abstractions/events.py`) is wired in `container.py` — selects `RabbitMQEventPublisher` when AMQP broker is available, falls back to `NoOpEventPublisher` (logs + discards).
+*   **One canonical engine:** `ingest_file_sync` is the only ingestion implementation; Celery tasks and the inline executor both delegate to it.
+*   **No RabbitMQ requirement:** The Celery broker is Redis. `pika`/AMQP is not part of the supported topology.
+*   **Mode-aware startup:** Celery workers and beat start only when `DEPLOYMENT_MODE` and the host capacity allow them. In Lite mode, maintenance jobs run in-process under a PostgreSQL advisory lock.
+*   **Backpressure is explicit:** Inline ingestion has a fixed concurrency ceiling and rejects excess work rather than exhausting the API process.
 
 ---
 
@@ -747,8 +770,8 @@ Key differences from an ideal K8s topology:
 | Embeddings | Dedicated GPU node | Ollama on same VPS, CPU only |
 | Database | Managed PostgreSQL cluster | Supabase (external, managed) |
 | File storage | S3/MinIO | Local filesystem (S3 adapter exists but unused) |
-| Queue | RabbitMQ for async workers | Synchronous ingestion (no broker) |
-| Caching | Redis cluster | Not deployed (Redis adapter exists) |
+| Queue | Redis + Celery workers | Inline bounded executor (Lite) or Celery (Standard/Full) |
+| Caching | Redis cluster | In-memory limiter/config cache (Lite) or Redis (Standard/Full) |
 
 #### 11.1 Deployment Architecture Rules (Ideal)
 *   **Stateless Container Scaling:** API Pods and Workers MUST run in stateless configurations, scaling horizontally based on CPU utilization and request queues.
@@ -809,7 +832,7 @@ This section documents the expected behavior, retry strategies, and recovery pro
 | **Relational DB Outage** | Connection pools fail to acquire database transactions. Core API throws `503`. | Retry pool connection up to 5 times (exponential backoff). | Open circuit breaker. Severe write path; reject incoming commands. | API returns HTTP `503 Service Unavailable`. SSE streams report `SYSTEM_ERROR`. | Primary database fails over to read-replica or multi-region standby cluster. |
 | **Message Broker Outage** | Ingest API fails to publish `DocumentUploadedEvent` task triggers. | Retry socket connection up to 5 times. | Cache events in primary database event log. Process logs using database triggers. | Ingest API accepts uploads but indexes do not process (stuck in `PENDING`). | Broker is restarted; ingestion workers consume events from database reconciler logs. |
 | **LLM Outage / Timeout** | Client completion streams block. Inference engine raises network exception. | Retry once if timeout occurs. Do NOT retry on rate-limits (HTTP 429). | Break circuit. Route completion request to fallback model adapter. | Completion streams display fallback model tag or close stream with error. | Automatic model router updates latency weights dynamically. |
-| **Worker Node Crash** | Parsing or indexing process crashes mid-task. Memory partition is lost. | Task message is returned to Queue via acknowledgement failure. | RabbitMQ re-queues task to secondary worker container. | Document remains in state `INDEXING` or `PENDING` longer than average. | Container orchestration restarts worker node container automatically. |
+| **Worker Node Crash** | Parsing or indexing process crashes mid-task. | Task message is returned to the queue via acknowledgement failure. | Celery/Redis re-queues the task to another worker; in Lite mode the document is marked `FAILED` with a reason. | Document remains in state `INDEXING` or `PENDING` longer than average. | Container orchestration restarts the worker; the maintenance reconciler re-queues stalled documents. |
 | **Duplicate Event Delivery** | Duplicate task messages are received by the event queue. | Discard event if document hash exists in database. | Handled via unique index constraint on `FileHash` parameter. | Document processes normally. No duplicate chunk entities are written. | None required. Deduplication logic handles duplicates silently. |
 | **Retry Exhaustion** | Background indexing tasks fail repeatedly and exhaust retry attempts. | Halt processing. | Move task parameters from Queue to Dead Letter Queue (DLQ). | Document transitions from `INDEXING` state to `FAILED`. | Administrators review DLQ error dumps manually and trigger re-vectorization. |
 
@@ -961,7 +984,7 @@ A separate Next.js app at `apps/web/` provides a browser-based admin interface f
 | Standalone VPS: In-process Redis/Celery disabled | Large PDF ingestion runs synchronously in single-process mode | Spin up `retriever-worker` container via Docker Compose (requires >= 2GB RAM) |
 | LLM keys on `.env` | Rotation is a manual SSH + restart | Use tenant-config LLM keys (encrypted in DB) instead of env var fallback |
 | No monitoring | No alerts for downtime, key expiry, or disk space | Add UptimeRobot + Sentry + disk usage cron |
-| No DB backups | Supabase data has no automated snapshot | `pg_dump` cron to object storage |
+| Backups depend on host install | `scripts/backup-db.sh` is canonical (02:00 UTC) but only runs when cron/systemd installs it | Run `deploy/setup_production_ops.sh` and verify the backup timer |
 | Local filesystem storage | Not durable; lost on VPS failure | Configure S3/MinIO adapter (exists in code, unused) |
 
 ### 16.8 Quick Reference

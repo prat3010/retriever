@@ -6,6 +6,8 @@ reranking. Depends only on domain abstractions — no infrastructure imports.
 """
 
 import asyncio
+import hashlib
+import json
 import logging
 import time
 from collections.abc import Callable
@@ -31,6 +33,52 @@ from src.domain.abstractions.retrieval import (
     VectorSearchProvider,
 )
 from src.domain.abstractions.web_search import WebSearchProvider
+
+
+def compute_cache_fingerprint(query: SearchQuery) -> str:
+    """Hash every dimension that changes which chunks a query may see.
+
+    The query text is intentionally excluded: it is matched separately so
+    semantic similarity still works, while filters and ACLs still scope the
+    candidate set.
+    """
+    filters = []
+    for f in query.filters:
+        dumped = f.model_dump() if hasattr(f, "model_dump") else dict(f)
+        filters.append(
+            {
+                "field": str(dumped.get("field", "")),
+                "operator": str(dumped.get("operator", "")),
+                "value": dumped.get("value"),
+            }
+        )
+    filters.sort(key=lambda item: (item["field"], item["operator"], str(item["value"])))
+
+    payload = {
+        "tenant_id": query.tenant_id,
+        "filters": filters,
+        "tags": sorted(query.tags or []),
+        "collection_id": query.collection_id or "",
+        "user_id": query.user_id or "",
+        "user_role": query.user_role or "",
+        "user_groups": sorted(query.user_groups or []),
+        "enable_acl_filter": query.enable_acl_filter,
+        "top_k": query.top_k,
+        "enable_hybrid": query.enable_hybrid,
+        "enable_bm25": query.enable_bm25,
+        "enable_reranking": query.enable_reranking,
+        "enable_mmr": query.enable_mmr,
+        "enable_graph_search": query.enable_graph_search,
+        "enable_self_query": query.enable_self_query,
+        "enable_query_rewriting": query.enable_query_rewriting,
+        "enable_web_search": query.enable_web_search,
+        "reranker_engine": query.reranker_engine,
+        "enable_colbert_rerank": query.enable_colbert_rerank,
+        "hybrid_alpha": query.hybrid_alpha,
+        "fusion_strategy": query.fusion_strategy,
+    }
+    encoded = json.dumps(payload, sort_keys=True, default=str).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 class HybridSearchService:
@@ -72,12 +120,13 @@ class HybridSearchService:
     async def search(self, query: SearchQuery) -> SearchResponse:
         """Execute the full hybrid search pipeline with speculative parallel pre-retrieval."""
         start_time = time.monotonic()
+        cache_fingerprint = compute_cache_fingerprint(query)
 
         # Check exact query cache BEFORE speculative pre-retrieval LLM calls
         if self.cache_provider is not None:
             try:
                 cached_exact = await self.cache_provider.get_cached_search_by_query_text(
-                    query.tenant_id, query.query
+                    query.tenant_id, query.query, cache_fingerprint
                 )
                 if cached_exact is not None and isinstance(cached_exact, list):
                     duration_ms = (time.monotonic() - start_time) * 1000.0
@@ -166,7 +215,7 @@ class HybridSearchService:
         if self.cache_provider is not None and raw_embedding:
             try:
                 cached_results = await self.cache_provider.get_cached_search(
-                    query.tenant_id, raw_embedding
+                    query.tenant_id, raw_embedding, cache_fingerprint
                 )
                 if cached_results is not None:
                     duration_ms = (time.monotonic() - start_time) * 1000.0
@@ -321,6 +370,7 @@ class HybridSearchService:
                     query_text=query.query,
                     query_embedding=query_embedding,
                     results=response.results,
+                    fingerprint=cache_fingerprint,
                 )
             except Exception as exc:
                 logger.warning(

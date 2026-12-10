@@ -11,8 +11,12 @@ from src.adapters.telemetry.logger import get_logger, setup_logging
 from src.adapters.telemetry.middleware import setup_middleware
 from src.adapters.telemetry.otel_tracer import OTelTracer
 from src.adapters.telemetry.prometheus_metrics import PrometheusMetricsRegistry
-from src.adapters.telemetry.rate_limiter import RedisSlidingWindowRateLimiter
+from src.adapters.telemetry.rate_limiter import (
+    InMemorySlidingWindowRateLimiter,
+    RedisSlidingWindowRateLimiter,
+)
 from src.config import settings
+from src.domain.abstractions.telemetry import RateLimiter
 
 logger = get_logger(__name__)
 
@@ -20,7 +24,7 @@ logger = get_logger(__name__)
 
 _tracer: OTelTracer | None = None
 _metrics: PrometheusMetricsRegistry | None = None
-_rate_limiter: RedisSlidingWindowRateLimiter | None = None
+_rate_limiter: RateLimiter | None = None
 
 
 def get_tracer() -> OTelTracer:
@@ -41,16 +45,36 @@ def get_metrics() -> PrometheusMetricsRegistry:
     return _metrics
 
 
-def get_rate_limiter() -> RedisSlidingWindowRateLimiter | None:
+def get_rate_limiter() -> RateLimiter | None:
+    """Return the active limiter for this deployment mode.
+
+    Lite mode uses the in-process sliding window. Standard/Full mode uses
+    Redis, which itself degrades to the same in-process window if Redis is
+    unreachable at request time.
+    """
     global _rate_limiter
     if _rate_limiter is None and settings.RATE_LIMIT_ENABLED:
-        from src.adapters.cache.config_cache import redis_client
+        window_seconds = settings.RATE_LIMIT_WINDOW_SECONDS
+        max_requests = settings.RATE_LIMIT_MAX_REQUESTS
+        redis_client = None
+        if bool(getattr(settings, "redis_enabled", False)):
+            from src.adapters.cache.config_cache import redis_client as client
 
-        _rate_limiter = RedisSlidingWindowRateLimiter(
-            redis_client=redis_client,
-            window_seconds=settings.RATE_LIMIT_WINDOW_SECONDS,
-            max_requests=settings.RATE_LIMIT_MAX_REQUESTS,
-        )
+            redis_client = client
+
+        if redis_client is not None:
+            _rate_limiter = RedisSlidingWindowRateLimiter(
+                redis_client=redis_client,
+                window_seconds=window_seconds,
+                max_requests=max_requests,
+            )
+            logger.info("rate_limiter_initialised", backend="redis")
+        else:
+            _rate_limiter = InMemorySlidingWindowRateLimiter(
+                window_seconds=window_seconds,
+                max_requests=max_requests,
+            )
+            logger.info("rate_limiter_initialised", backend="memory")
     return _rate_limiter
 
 

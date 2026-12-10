@@ -3,15 +3,31 @@ import os
 
 import httpx
 
+from src.config import settings
 from src.domain.abstractions.ingestion import DocumentStorage
 
 
 class LocalStorage(DocumentStorage):
-    def __init__(self, storage_dir: str = "./storage", fallback_url: str = "", internal_key: str = "", hmac_key: str = "local-storage-presign-key") -> None:
+    def __init__(
+        self,
+        storage_dir: str = "./storage",
+        fallback_url: str = "",
+        internal_key: str = "",
+        hmac_key: str | None = None,
+    ) -> None:
         self.storage_dir = storage_dir
         self.fallback_url = fallback_url.rstrip("/")
         self.internal_key = internal_key
-        self.hmac_key = hmac_key.encode() if isinstance(hmac_key, str) else hmac_key
+        resolved_hmac_key = hmac_key or settings.STORAGE_HMAC_KEY
+        if not resolved_hmac_key:
+            raise ValueError(
+                "STORAGE_HMAC_KEY is required for local storage presigned URLs."
+            )
+        self.hmac_key = (
+            resolved_hmac_key.encode()
+            if isinstance(resolved_hmac_key, str)
+            else resolved_hmac_key
+        )
         os.makedirs(self.storage_dir, exist_ok=True)
 
     async def save_file(self, tenant_id: str, filename: str, content: bytes) -> str:

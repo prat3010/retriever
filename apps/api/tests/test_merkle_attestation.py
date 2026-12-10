@@ -291,10 +291,11 @@ def test_production_config_requires_zkp_seed():
     with pytest.raises(ValueError, match="ATTESTATION_AUTHORITY_SEED"):
         Settings(
             ENVIRONMENT="production",
-            ADMIN_MASTER_KEY="prod-admin-key-1234567890",
+            ADMIN_MASTER_KEY="prod-admin-key-" + "a" * 40,
             KEY_ENCRYPTION_KEY="a" * 32,
             SECRET_KEY="s" * 32,
-            STORAGE_HMAC_KEY="hmac-key-prod",
+            STORAGE_HMAC_KEY="h" * 48,
+            BACKUP_ENCRYPTION_KEY="b" * 48,
             OIDC_AUDIENCE="client-id.apps.googleusercontent.com",
             ATTESTATION_AUTHORITY_SEED="",
         )

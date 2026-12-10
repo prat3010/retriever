@@ -28,9 +28,9 @@ from src.adapters.api.security import verify_admin_key, verify_tenant_or_admin
 from src.config import settings
 from src.container import (
     audit_logger,
-    celery_app,
     compliance_certificate_service,
     config_service,
+    dispatcher,
     document_repository,
     hard_purge_service,
     inference_orchestrator,
@@ -239,6 +239,13 @@ async def admin_upload_document(
 
     storage_path = await local_storage.save_file(tenantId, file.filename, content)
 
+    try:
+        dispatcher.reserve_ingestion_slot()
+    except dispatcher.IngestionSaturatedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+        ) from exc
+
     doc_id = str(uuid.uuid4())
     now = datetime.now(UTC).isoformat()
     doc = Document(
@@ -253,25 +260,26 @@ async def admin_upload_document(
         created_at=now,
         updated_at=now,
     )
-    await document_repository.create_document(tenantId, doc)
+    try:
+        await document_repository.create_document(tenantId, doc)
+    except Exception:
+        dispatcher.release_ingestion_slot()
+        raise
 
-    if celery_app is not None:
-        try:
-            celery_app.send_task(
-                "process_document",
-                args=[
-                    str(doc_id),
-                    tenantId,
-                    storage_path,
-                    str(file.content_type or ""),
-                ],
-                queue="ingestion.parse",
-            )
-        except Exception as exc:
-            logger.error(
-                f"Failed to dispatch Celery ingestion task for document '{doc_id}' in admin upload: {exc}",
-                exc_info=True,
-            )
+    try:
+        await dispatcher.dispatch_ingestion(
+            document_id=doc_id,
+            tenant_id=tenantId,
+            storage_path=storage_path,
+            file_content=content,
+            filename=file.filename,
+            mime_type=file.content_type or "application/octet-stream",
+            file_hash=file_hash,
+        )
+    except dispatcher.IngestionSaturatedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+        ) from exc
 
     return {
         "documentId": str(doc_id),
@@ -299,7 +307,7 @@ async def admin_ingest_document_sync(
     file_hash = hashlib.sha256(content).hexdigest()
     doc_id = str(uuid.uuid4())
 
-    chunk_count = await ingest_file_sync(
+    result = await ingest_file_sync(
         tenant_id=tenantId,
         document_id=doc_id,
         filename=file.filename,
@@ -310,10 +318,10 @@ async def admin_ingest_document_sync(
     )
 
     return {
-        "documentId": doc_id,
+        "documentId": result.document_id,
         "status": "indexed",
         "fileHash": file_hash,
-        "chunksIndexed": chunk_count,
+        "chunksIndexed": result.chunk_count,
     }
 
 
@@ -361,7 +369,7 @@ async def admin_process_document(
         )
 
     try:
-        chunk_count = await ingest_file_sync(
+        result = await ingest_file_sync(
             tenant_id=tenantId,
             document_id=documentId,
             filename=doc.filename,
@@ -375,7 +383,7 @@ async def admin_process_document(
         return {
             "documentId": documentId,
             "status": "indexed",
-            "chunksIndexed": chunk_count,
+            "chunksIndexed": result.chunk_count,
             "targetEngine": target_engine,
         }
     except Exception as err:

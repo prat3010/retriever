@@ -41,14 +41,14 @@ def test_get_auth_session_with_api_key() -> None:
 @patch("src.adapters.api.security.jwt.decode")
 @patch("src.adapters.api.security.jwt.get_unverified_header")
 @patch("src.adapters.api.security.jwt.algorithms.RSAAlgorithm.from_jwk")
-def test_supabase_auth_auto_provisions_unseen_user(
+def test_supabase_auth_rejects_unprovisioned_user(
     mock_from_jwk,
     mock_unverified_header,
     mock_jwt_decode,
     mock_fetch_jwks,
     mock_tenant_session,
 ) -> None:
-    """A valid Supabase JWT for an unprovisioned user triggers automatic tenant & user creation."""
+    """A valid Supabase JWT for an unprovisioned user is rejected."""
     mock_unverified_header.return_value = {"kid": "supabase-key-1"}
     mock_fetch_jwks.return_value = {"kty": "RSA"}
     mock_from_jwk.return_value = MagicMock()
@@ -63,6 +63,7 @@ def test_supabase_auth_auto_provisions_unseen_user(
     mock_session.add = MagicMock()
     result = MagicMock()
     result.scalar_one_or_none.return_value = None  # User does not exist yet
+    result.scalars.return_value.first.return_value = None
     mock_session.execute.return_value = result
     mock_tenant_session.return_value.__aenter__.return_value = mock_session
 
@@ -78,9 +79,6 @@ def test_supabase_auth_auto_provisions_unseen_user(
             headers={"Authorization": "Bearer mock.supabase.jwt"},
         )
 
-    assert response.status_code == 200
-    data = response.json()
-    assert data["roles"] == ["client"]
-    # Check that session.add was called for TenantDb, UserDb, and ApiKeyDb
-    assert mock_session.add.call_count == 3
-    assert mock_session.commit.called
+    assert response.status_code == 403
+    assert response.json()["detail"] == "tenant_not_provisioned"
+    mock_session.add.assert_not_called()

@@ -48,6 +48,7 @@ from src.domain.guardrails import (
 from src.domain.inference.citation_formatter import (
     format_citations as _format_citations,
 )
+from src.domain.inference.citation_validator import CitationValidator
 from src.domain.retrieval.experiment_service import apply_overrides, assign_variant
 from src.domain.retrieval.query_builder import build_search_query as _build_search_query
 from src.schemas.chat import (
@@ -241,9 +242,28 @@ async def send_chat_message(
             "finish_reason": response.finish_reason,
         }
 
+    async def _stream_output_guardrail(text: str) -> tuple[bool, str]:
+        formatted = _format_citations(text, context_chunks, citation_template)
+        formatted = await _apply_output_guardrails(formatted, tenant_config)
+        if guardrail_service:
+            guardrail_out = await guardrail_service.evaluate_output(
+                tenant_id=resolved_tenant_id,
+                query=payload.query,
+                generated_response=formatted,
+                retrieved_contexts=[r.content for r in context_chunks if r.content],
+            )
+            if not guardrail_out.allowed:
+                return (
+                    False,
+                    guardrail_out.bot_response
+                    or "The answer was blocked by the output guardrail.",
+                )
+        return True, formatted
+
     async def event_stream() -> AsyncGenerator[str, None]:
         logger = logging.getLogger("api")
-        buffer = ""
+        pending = ""
+        answer_parts: list[str] = []
         event_seq = 0
         if last_event_id:
             logger.info(
@@ -263,41 +283,64 @@ async def send_chat_message(
                 system_prompt_name=payload.system_prompt_name,
                 experiment_id=experiment_id,
                 experiment_variant=experiment_variant,
+                output_guardrail=_stream_output_guardrail,
             ):
-                if event.get("event") == "token":
-                    delta = event.get("delta", "")
-                    buffer += delta
-                    buffer = _format_citations(
-                        buffer, context_chunks, citation_template
-                    )
+                kind = event.get("event")
 
-                    last_bracket = buffer.rfind("[")
+                if kind == "token":
+                    delta = event.get("delta", "")
+                    answer_parts.append(delta)
+                    pending += delta
+
+                    # Hold only a possible trailing citation token. Formatting
+                    # runs on the newly-released segment, never the whole
+                    # growing answer (linear instead of O(n^2)).
+                    last_bracket = pending.rfind("[")
                     check_slice = (
-                        buffer[last_bracket + 1 : last_bracket + 8].lower()
+                        pending[last_bracket + 1 : last_bracket + 8].lower()
                         if last_bracket != -1
                         else ""
                     )
                     if last_bracket != -1 and (
                         "source".startswith(check_slice)
                         or check_slice.startswith("source")
-                        or len(buffer) - last_bracket < 50
+                        or len(pending) - last_bracket < 50
                     ):
-                        safe_to_yield = buffer[:last_bracket]
-                        buffer = buffer[last_bracket:]
+                        safe_to_yield = pending[:last_bracket]
+                        pending = pending[last_bracket:]
                     else:
-                        safe_to_yield = buffer
-                        buffer = ""
+                        safe_to_yield = pending
+                        pending = ""
 
                     if safe_to_yield:
                         event_seq += 1
-                        event["delta"] = safe_to_yield
-                        event["id"] = event_seq
-                        yield f"id: {event_seq}\ndata: {json.dumps(event)}\n\n"
-                else:
-                    if buffer and event.get("event") == "done":
+                        yield f"id: {event_seq}\ndata: {json.dumps({'event': 'token', 'delta': _format_citations(safe_to_yield, context_chunks, citation_template), 'id': event_seq})}\n\n"
+
+                elif kind == "guardrail_blocked":
+                    # The orchestrator skipped persistence before emitting this.
+                    event_seq += 1
+                    yield f"id: {event_seq}\ndata: {json.dumps({'event': 'error', 'code': 'output_guardrail_blocked', 'message': event.get('message', 'The answer was blocked by the output guardrail.'), 'id': event_seq})}\n\n"
+                    return
+
+                elif kind == "done":
+                    if pending:
                         event_seq += 1
-                        yield f"id: {event_seq}\ndata: {json.dumps({'event': 'token', 'delta': buffer, 'id': event_seq})}\n\n"
-                        buffer = ""
+                        yield f"id: {event_seq}\ndata: {json.dumps({'event': 'token', 'delta': _format_citations(pending, context_chunks, citation_template), 'id': event_seq})}\n\n"
+                        pending = ""
+                    event_seq += 1
+                    event["id"] = event_seq
+                    yield f"id: {event_seq}\ndata: {json.dumps(event)}\n\n"
+                    background_tasks.add_task(
+                        online_evaluator.evaluate_inference,
+                        tenant_id=resolved_tenant_id,
+                        query=payload.query,
+                        answer="".join(answer_parts),
+                        contexts=[r.content for r in context_chunks if r.content],
+                        config=tenant_config,
+                        session_id=sessionId,
+                    )
+
+                else:
                     event_seq += 1
                     event["id"] = event_seq
                     yield f"id: {event_seq}\ndata: {json.dumps(event)}\n\n"
@@ -310,9 +353,9 @@ async def send_chat_message(
             logger.error(
                 f"Error during SSE stream for session {sessionId}: {e}", exc_info=True
             )
-            if buffer:
+            if pending:
                 event_seq += 1
-                yield f"id: {event_seq}\ndata: {json.dumps({'event': 'token', 'delta': buffer, 'id': event_seq})}\n\n"
+                yield f"id: {event_seq}\ndata: {json.dumps({'event': 'token', 'delta': _format_citations(pending, context_chunks, citation_template), 'id': event_seq})}\n\n"
             event_seq += 1
             yield f"id: {event_seq}\ndata: {json.dumps({'event': 'error', 'message': str(e), 'id': event_seq})}\n\n"
 
@@ -471,6 +514,8 @@ async def tenant_compute_grounding_diff(
         "entailed_claims": res.entailed_claims,
         "contradicted_claims": res.contradicted_claims,
         "neutral_claims": res.neutral_claims,
+        "evaluation_mode": res.evaluation_mode,
+        "metric_kind": res.metric_kind,
         "faithfulness_score": res.faithfulness_score,
         "hallucination_index": res.hallucination_index,
         "claims": [
@@ -586,6 +631,57 @@ def _stream_headers(cache_lookup: str) -> dict[str, str]:
     }
 
 
+async def _validate_cached_completion(
+    cached_payload: dict[str, Any],
+    *,
+    tenant_id: str,
+    query: str,
+    tenant_config: Any,
+    guardrail_service: Any,
+) -> dict[str, Any] | None:
+    """Validate a cached completion before returning it.
+
+    Old cache entries predate guardrail validation. Re-check citations and the
+    configured output guardrail; a blocked entry is evicted and regenerated.
+    """
+    choices = cached_payload.get("choices") or []
+    if not choices:
+        return None
+    message = choices[0].get("message") or {}
+    text = message.get("content") or ""
+
+    validator = CitationValidator()
+    valid_ids = [
+        str(c.get("chunk_id"))
+        for c in cached_payload.get("citations", [])
+        if c.get("chunk_id")
+    ]
+    validator.set_valid_ids(valid_ids)
+    if text and not validator.validate(text):
+        text = validator.strip_invalid_citations(text)
+        message["content"] = text
+        choices[0]["message"] = message
+        cached_payload["choices"] = choices
+
+    if text:
+        text = await _apply_output_guardrails(text, tenant_config)
+        if guardrail_service:
+            result = await guardrail_service.evaluate_output(
+                tenant_id=tenant_id,
+                query=query,
+                generated_response=text,
+                retrieved_contexts=[],
+            )
+            if not result.allowed:
+                return None
+        message["content"] = text
+        choices[0]["message"] = message
+        cached_payload["choices"] = choices
+
+    cached_payload["guardrail_validated"] = True
+    return cached_payload
+
+
 @router.post(
     "/v1/tenants/{tenantId}/chat/completions",
     status_code=status.HTTP_200_OK,
@@ -645,31 +741,64 @@ async def chat_completions(
     # 2. Semantic Cache Check (Probe 2.2)
     cache_key = _chat_cache_key(resolved_tenant_id, payload)
     redis_conn = _get_redis_conn()
+    guardrail_service = getattr(container, "guardrail_policy_service", None)
+    cached_payload: dict[str, Any] | None = None
     try:
         cached_raw = await redis_conn.get(cache_key)
         if cached_raw:
-            cached_payload = json.loads(cached_raw)
-            response.headers["X-Cache-Lookup"] = "HIT"
-            if not payload.stream:
-                return cached_payload
-
-            cached_text = (
-                (cached_payload.get("choices") or [{}])[0]
-                .get("message", {})
-                .get("content", "")
+            logging.getLogger("api").info(
+                "Chat completion cache HIT (tenant=%s)", resolved_tenant_id
             )
-
-            async def _cached_stream() -> AsyncGenerator[str, None]:
-                yield _sse_frame({"choices": [{"delta": {"content": cached_text}}]})
-                yield _sse_frame("[DONE]")
-
-            return StreamingResponse(
-                _cached_stream(),
-                media_type="text/event-stream",
-                headers=_stream_headers("HIT"),
-            )
+            parsed = json.loads(cached_raw)
+            if not parsed.get("guardrail_validated"):
+                cached_config = await config_service.get_tenant_config(
+                    resolved_tenant_id
+                )
+                parsed = await _validate_cached_completion(
+                    parsed,
+                    tenant_id=resolved_tenant_id,
+                    query=user_query,
+                    tenant_config=cached_config,
+                    guardrail_service=guardrail_service,
+                )
+                if parsed is None:
+                    try:
+                        await redis_conn.delete(cache_key)
+                    except Exception:
+                        pass
+                else:
+                    try:
+                        await redis_conn.setex(
+                            cache_key,
+                            CHAT_CACHE_TTL_SECONDS,
+                            json.dumps(parsed),
+                        )
+                    except Exception:
+                        pass
+            cached_payload = parsed
     except Exception as exc:
         logging.getLogger("api").warning(f"Redis cache lookup failed: {exc}")
+
+    if cached_payload:
+        response.headers["X-Cache-Lookup"] = "HIT"
+        if not payload.stream:
+            return cached_payload
+
+        cached_text = (
+            (cached_payload.get("choices") or [{}])[0]
+            .get("message", {})
+            .get("content", "")
+        )
+
+        async def _cached_stream() -> AsyncGenerator[str, None]:
+            yield _sse_frame({"choices": [{"delta": {"content": cached_text}}]})
+            yield _sse_frame("[DONE]")
+
+        return StreamingResponse(
+            _cached_stream(),
+            media_type="text/event-stream",
+            headers=_stream_headers("HIT"),
+        )
 
     response.headers["X-Cache-Lookup"] = "MISS"
 
@@ -819,41 +948,60 @@ async def chat_completions(
                         "retryable": True,
                     }
                 )
-            finally:
-                full_text = "".join(parts)
-                if full_text and stream_completed:
-                    stream_payload = {
-                        "id": f"chatcmpl-{uuid.uuid4().hex[:12]}",
-                        "object": "chat.completion",
-                        "created": int(time.time()),
-                        "model": gw_config.get("_actual_model", target_model),
-                        "choices": [
-                            {
-                                "index": 0,
-                                "message": {
-                                    "role": "assistant",
-                                    "content": full_text,
-                                },
-                                "finish_reason": "stop",
-                            }
+            full_text = "".join(parts)
+            if full_text and stream_completed:
+                guarded_text = await _apply_output_guardrails(full_text, tenant_config)
+                if guardrail_service:
+                    guardrail_out = await guardrail_service.evaluate_output(
+                        tenant_id=resolved_tenant_id,
+                        query=user_query,
+                        generated_response=guarded_text,
+                        retrieved_contexts=[
+                            c.content for c in context_chunks if c.content
                         ],
-                        "usage": {
-                            "prompt_tokens": input_tokens,
-                            "completion_tokens": output_tokens,
-                            "total_tokens": input_tokens + output_tokens,
-                        },
-                        "citations": citation_payload,
-                    }
-                    try:
-                        await redis_conn.setex(
-                            cache_key,
-                            CHAT_CACHE_TTL_SECONDS,
-                            json.dumps(stream_payload),
+                    )
+                    if not guardrail_out.allowed:
+                        yield _sse_frame(
+                            {
+                                "error": "The answer was blocked by the output guardrail.",
+                                "code": "output_guardrail_blocked",
+                            }
                         )
-                    except Exception as exc:
-                        logging.getLogger("api").warning(
-                            f"Redis cache write failed: {exc}"
-                        )
+                        yield _sse_frame("[DONE]")
+                        return
+                stream_payload = {
+                    "id": f"chatcmpl-{uuid.uuid4().hex[:12]}",
+                    "object": "chat.completion",
+                    "created": int(time.time()),
+                    "model": gw_config.get("_actual_model", target_model),
+                    "choices": [
+                        {
+                            "index": 0,
+                            "message": {
+                                "role": "assistant",
+                                "content": guarded_text,
+                            },
+                            "finish_reason": "stop",
+                        }
+                    ],
+                    "usage": {
+                        "prompt_tokens": input_tokens,
+                        "completion_tokens": output_tokens,
+                        "total_tokens": input_tokens + output_tokens,
+                    },
+                    "citations": citation_payload,
+                    "guardrail_validated": True,
+                }
+                try:
+                    await redis_conn.setex(
+                        cache_key,
+                        CHAT_CACHE_TTL_SECONDS,
+                        json.dumps(stream_payload),
+                    )
+                except Exception as exc:
+                    logging.getLogger("api").warning(
+                        f"Redis cache write failed: {exc}"
+                    )
             yield _sse_frame("[DONE]")
 
         return StreamingResponse(
@@ -863,6 +1011,20 @@ async def chat_completions(
         )
 
     llm_resp = await container.gateway_router.generate(inference_request, gw_config)
+
+    guarded_content = await _apply_output_guardrails(llm_resp.content, tenant_config)
+    if guardrail_service:
+        guardrail_out = await guardrail_service.evaluate_output(
+            tenant_id=resolved_tenant_id,
+            query=user_query,
+            generated_response=guarded_content,
+            retrieved_contexts=[c.content for c in context_chunks if c.content],
+        )
+        if not guardrail_out.allowed:
+            guarded_content = (
+                guardrail_out.bot_response
+                or "The answer was blocked by the output guardrail."
+            )
 
     actual_model = gw_config.get("_actual_model", target_model)
     completion_payload = {
@@ -875,7 +1037,7 @@ async def chat_completions(
                 "index": 0,
                 "message": {
                     "role": "assistant",
-                    "content": llm_resp.content,
+                    "content": guarded_content,
                 },
                 "finish_reason": "stop",
             }
@@ -886,6 +1048,7 @@ async def chat_completions(
             "total_tokens": llm_resp.usage.total_tokens,
         },
         "citations": citation_payload,
+        "guardrail_validated": True,
     }
 
     try:

@@ -35,7 +35,7 @@ async def test_zero_config_python_ast_ingestion() -> None:
     ) as mock_tenant_session:
         mock_tenant_session.return_value.__aenter__.return_value = mock_session
 
-        chunk_count = await ingest_file_sync(
+        result = await ingest_file_sync(
             tenant_id=tenant_id,
             document_id=doc_id,
             filename=filename,
@@ -45,10 +45,10 @@ async def test_zero_config_python_ast_ingestion() -> None:
             embedder=embedder,
         )
 
-        assert chunk_count > 0
+        assert result.chunk_count > 0
         assert embedder.embed_batch.called
         texts_embedded = embedder.embed_batch.call_args[0][0]
-        assert len(texts_embedded) == chunk_count
+        assert len(texts_embedded) == result.chunk_count
         assert all(t.startswith("[Document: service.py]\n") for t in texts_embedded)
 
 
@@ -79,7 +79,7 @@ async def test_zero_config_markdown_ingestion() -> None:
     ) as mock_tenant_session:
         mock_tenant_session.return_value.__aenter__.return_value = mock_session
 
-        chunk_count = await ingest_file_sync(
+        result = await ingest_file_sync(
             tenant_id=tenant_id,
             document_id=doc_id,
             filename=filename,
@@ -89,7 +89,7 @@ async def test_zero_config_markdown_ingestion() -> None:
             embedder=embedder,
         )
 
-        assert chunk_count >= 2
+        assert result.chunk_count >= 2
         texts_embedded = embedder.embed_batch.call_args[0][0]
         assert all(t.startswith("[Document: README.md]\n") for t in texts_embedded)
 
@@ -119,7 +119,7 @@ async def test_zero_config_hierarchical_document_ingestion() -> None:
     ) as mock_tenant_session:
         mock_tenant_session.return_value.__aenter__.return_value = mock_session
 
-        chunk_count = await ingest_file_sync(
+        result = await ingest_file_sync(
             tenant_id=tenant_id,
             document_id=doc_id,
             filename=filename,
@@ -129,13 +129,13 @@ async def test_zero_config_hierarchical_document_ingestion() -> None:
             embedder=embedder,
         )
 
-        assert chunk_count > 0
+        assert result.chunk_count > 0
         added_chunks = [
             call.args[0]
             for call in mock_session.add.call_args_list
             if hasattr(call.args[0], "parent_chunk_id")
         ]
-        assert len(added_chunks) == chunk_count
+        assert len(added_chunks) == result.chunk_count
         child_chunks = [c for c in added_chunks if c.parent_chunk_id is not None]
         parent_chunks = [c for c in added_chunks if c.parent_chunk_id is None]
 
@@ -217,7 +217,7 @@ async def test_zero_config_docx_ingestion() -> None:
     ) as mock_tenant_session:
         mock_tenant_session.return_value.__aenter__.return_value = mock_session
 
-        chunk_count = await ingest_file_sync(
+        result = await ingest_file_sync(
             tenant_id=tenant_id,
             document_id=doc_id,
             filename=filename,
@@ -227,7 +227,7 @@ async def test_zero_config_docx_ingestion() -> None:
             embedder=embedder,
         )
 
-        assert chunk_count > 0
+        assert result.chunk_count > 0
         texts_embedded = embedder.embed_batch.call_args[0][0]
         assert any("master services agreement" in t.lower() for t in texts_embedded)
         assert all(t.startswith("[Document: contract.docx]\n") for t in texts_embedded)
@@ -258,7 +258,7 @@ async def test_zero_config_xlsx_ingestion() -> None:
     ) as mock_tenant_session:
         mock_tenant_session.return_value.__aenter__.return_value = mock_session
 
-        chunk_count = await ingest_file_sync(
+        result = await ingest_file_sync(
             tenant_id=tenant_id,
             document_id=doc_id,
             filename=filename,
@@ -268,7 +268,7 @@ async def test_zero_config_xlsx_ingestion() -> None:
             embedder=embedder,
         )
 
-        assert chunk_count > 0
+        assert result.chunk_count > 0
         texts_embedded = embedder.embed_batch.call_args[0][0]
         assert any("Month" in t and "Revenue" in t for t in texts_embedded)
         assert all(
@@ -312,7 +312,7 @@ Day Rate: $300 USD
     ) as mock_tenant_session:
         mock_tenant_session.return_value.__aenter__.return_value = mock_session
 
-        chunk_count = await ingest_file_sync(
+        result = await ingest_file_sync(
             tenant_id=tenant_id,
             document_id=doc_id,
             filename=filename,
@@ -322,13 +322,13 @@ Day Rate: $300 USD
             embedder=embedder,
         )
 
-        assert chunk_count >= 1
+        assert result.chunk_count >= 1
         added_chunks = [
             call.args[0]
             for call in mock_session.add.call_args_list
             if hasattr(call.args[0], "meta_data")
         ]
-        assert len(added_chunks) == chunk_count
+        assert len(added_chunks) == result.chunk_count
         # Assert that layout_meta and chunker captured table or form elements
         has_table_meta = any(
             c.meta_data.get("is_table") or c.meta_data.get("element_type") == "table"
@@ -368,7 +368,7 @@ This section details performance budgets and low-latency cache invalidation.
     ) as mock_tenant_session:
         mock_tenant_session.return_value.__aenter__.return_value = mock_session
 
-        chunk_count = await ingest_file_sync(
+        result = await ingest_file_sync(
             tenant_id=tenant_id,
             document_id=doc_id,
             filename=filename,
@@ -378,13 +378,13 @@ This section details performance budgets and low-latency cache invalidation.
             embedder=embedder,
         )
 
-        assert chunk_count >= 1
+        assert result.chunk_count >= 1
         added_chunks = [
             call.args[0]
             for call in mock_session.add.call_args_list
             if hasattr(call.args[0], "meta_data")
         ]
-        assert len(added_chunks) == chunk_count
+        assert len(added_chunks) == result.chunk_count
         # Assert layout_aware strategy and section_path breadcrumbs were captured
         assert any(
             c.meta_data.get("strategy") == "layout_aware" for c in added_chunks

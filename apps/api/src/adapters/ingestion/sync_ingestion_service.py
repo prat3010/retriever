@@ -1,12 +1,14 @@
 import logging
 import re
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import delete, select
 
 from src.adapters.database.connection import tenant_session
+from src.adapters.database.edge_tombstones import record_chunk_tombstones
 from src.adapters.database.models import (
     DocumentChunkDb,
     DocumentDb,
@@ -18,6 +20,15 @@ from src.adapters.database.models import (
 from src.domain.abstractions.retrieval import EmbeddingProvider
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class IngestResult:
+    """Outcome of a synchronous ingestion run."""
+
+    document_id: str
+    chunk_count: int
+    status: str = "INDEXED"
 
 
 async def ingest_file_sync(
@@ -33,7 +44,7 @@ async def ingest_file_sync(
     content_bytes: bytes | None = None,
     tags: list[str] | None = None,
     doc_metadata: dict[str, Any] | None = None,
-) -> int:
+) -> IngestResult:
     import hashlib
     import os
     import tempfile
@@ -210,6 +221,25 @@ async def ingest_file_sync(
             )
             session.add(doc)
         else:
+            # Re-indexing must replace, not append. Remove graph triples while
+            # the chunk rows still exist (the subquery depends on them), then
+            # delete chunks; vectors cascade from document_chunks.
+            try:
+                from src.container import container
+
+                if container.graph_repository is not None:
+                    await container.graph_repository.delete_document_triples(
+                        tenant_id, document_id
+                    )
+            except Exception as exc:
+                logger.warning(
+                    "Failed to clear graph triples for document '%s': %s",
+                    document_id,
+                    exc,
+                )
+            await record_chunk_tombstones(
+                session, tenant_id=tenant_id, document_id=document_id
+            )
             await session.execute(
                 delete(DocumentChunkDb).where(
                     DocumentChunkDb.document_id == uuid.UUID(document_id)
@@ -261,6 +291,7 @@ async def ingest_file_sync(
 
         if doc:
             doc.status = "INDEXED"
+            doc.failure_reason = None
             doc.updated_at = datetime.now(UTC)
         await session.flush()
 
@@ -287,4 +318,16 @@ async def ingest_file_sync(
             exc_info=True,
         )
 
-    return len(chunks)
+    # Cached search results may now be stale for this document.
+    try:
+        from src.container import container
+
+        cache_provider = getattr(container.search_service, "cache_provider", None)
+        if cache_provider is not None:
+            await cache_provider.purge_document_cache(tenant_id, document_id)
+    except Exception as exc:
+        logger.warning(
+            "Failed to purge semantic cache for document '%s': %s", document_id, exc
+        )
+
+    return IngestResult(document_id=str(document_id), chunk_count=len(chunks))

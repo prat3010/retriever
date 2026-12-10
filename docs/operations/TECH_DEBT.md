@@ -168,6 +168,16 @@ construction instead.
 
 ## Observability
 
+### Alert history is per-process
+**Files:** `apps/api/src/domain/telemetry/alert_service.py`, `apps/api/src/routers/admin_telemetry.py`
+
+`AlertService` stores recent alerts in an in-memory list. They reset on restart and
+are not shared across replicas, so `/admin/tenants/{tenantId}/alerts` is a
+best-effort view, not an audit log. Add a durable `alert_history` table (tenant,
+rule, severity, payload, created_at, acknowledged_at) and write through it if
+retained alert history becomes a requirement. Documentation now states the
+limitation explicitly in `docs/operations/LEAN_MODE.md`.
+
 ## Security
 
 ### ~~`verify_scopes` scope `"query:execute"` is never checked~~ (Fixed in `(this commit)`)

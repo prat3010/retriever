@@ -47,12 +47,19 @@ class MetricsRegistry(ABC):
 
 class RateLimitResult:
     def __init__(
-        self, allowed: bool, limit: int, remaining: int, reset_after: int
+        self,
+        allowed: bool,
+        limit: int,
+        remaining: int,
+        reset_after: int,
+        engine: str = "memory",
     ) -> None:
         self.allowed = allowed
         self.limit = limit
         self.remaining = remaining
         self.reset_after = reset_after
+        # Which backend actually enforced the limit ("redis" | "memory").
+        self.engine = engine
 
     def __bool__(self) -> bool:
         return self.allowed

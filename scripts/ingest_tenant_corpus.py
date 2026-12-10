@@ -10,6 +10,7 @@ Usage:
     PYTHONPATH=apps/api uv run python scripts/ingest_tenant_corpus.py
 """
 
+import argparse
 import asyncio
 import hashlib
 import json
@@ -74,6 +75,8 @@ async def ingest_tenant(
     tenant_info: dict,
     embedder: OllamaEmbeddingAdapter,
     chunker,
+    *,
+    apply: bool = False,
 ) -> dict:
     t_name = tenant_info["name"]
     t_id = tenant_info["tenant_id"]
@@ -81,12 +84,16 @@ async def ingest_tenant(
 
     print(f"\n{CYAN}{BOLD}📂 Processing Tenant: {t_name}{NC}")
     print(f"   UUID: {DIM}{t_id}{NC}")
-    print(f"   Directory: {source_dir.relative_to(REPO_ROOT)}")
+    try:
+        display_dir = source_dir.relative_to(REPO_ROOT)
+    except ValueError:
+        display_dir = source_dir
+    print(f"   Directory: {display_dir}")
 
     files = sorted(source_dir.glob("*.md"))
     if not files:
         print(f"   {YELLOW}No markdown files found in {source_dir}{NC}")
-        return {"docs": 0, "chunks": 0, "vectors": 0}
+        return {"docs": 0, "chunks": 0, "vectors": 0, "created": 0, "updated": 0, "skipped": 0}
 
     tenant_docs_to_insert = []
     tenant_chunks_to_insert = []
@@ -98,7 +105,11 @@ async def ingest_tenant(
     for f in files:
         content = f.read_text(encoding="utf-8")
         file_hash = hashlib.sha256(content.encode("utf-8")).hexdigest()
-        doc_id = uuid.uuid4()
+        # Deterministic ID: re-running the loader updates the same document
+        # instead of creating a duplicate for the same (tenant, content hash).
+        doc_id = uuid.uuid5(
+            uuid.NAMESPACE_URL, f"retriever:tenant:{t_id}:sha256:{file_hash}"
+        )
         file_size = len(content.encode("utf-8"))
 
         raw_chunks = chunker.split_text_with_offsets(content, 500, 100)
@@ -149,6 +160,20 @@ async def ingest_tenant(
             f"   • {f.name:50s} → {len(raw_chunks):2d} layout-aware chunks ({file_size / 1024:.1f} KB)"
         )
 
+    if not apply:
+        print(
+            f"   {YELLOW}Dry run: {len(tenant_docs_to_insert)} file(s), "
+            f"{len(tenant_chunks_to_insert)} chunk(s). No writes performed.{NC}"
+        )
+        return {
+            "docs": len(tenant_docs_to_insert),
+            "chunks": len(tenant_chunks_to_insert),
+            "vectors": 0,
+            "created": 0,
+            "updated": 0,
+            "skipped": len(tenant_docs_to_insert),
+        }
+
     print(
         f"\n   ⚡ {MAGENTA}Generating 768-dim embeddings via Apple M4 GPU (Ollama Metal)...{NC}"
     )
@@ -165,17 +190,70 @@ async def ingest_tenant(
     for (chunk_id, _), emb in zip(chunk_to_doc_map, embeddings, strict=True):
         tenant_vectors_to_insert.append((chunk_id, t_id, emb))
 
+    doc_ids = [row[0] for row in tenant_docs_to_insert]
+
     print("   💾 Inserting records directly into Supabase pgvector...")
     t_db_start = time.time()
 
+    existing = await conn.fetch(
+        "SELECT document_id FROM public.documents WHERE document_id = ANY($1::uuid[])",
+        doc_ids,
+    )
+    updated_ids = {row["document_id"] for row in existing}
+    created = len(doc_ids) - len(updated_ids)
+    updated = len(updated_ids)
+
     async with conn.transaction():
-        # 1. Insert documents
+        # Admin corpus loader: bypass RLS deliberately inside this transaction.
+        # Nothing here reads request-scoped tenant context.
+        await conn.execute("SELECT set_config('app.bypass_rls', 'true', true)")
+
+        # Idempotent update: record edge tombstones, then drop the previous
+        # chunks/vectors for these documents before re-inserting the content.
+        await conn.execute(
+            """
+            INSERT INTO public.document_chunk_tombstones (
+                tombstone_id, tenant_id, chunk_id, sync_seq, deleted_at
+            )
+            SELECT gen_random_uuid(), tenant_id, chunk_id,
+                   nextval('document_chunks_sync_seq'), now()
+            FROM public.document_chunks
+            WHERE document_id = ANY($1::uuid[])
+            """,
+            doc_ids,
+        )
+        await conn.execute(
+            """
+            DELETE FROM public.vector_records
+            WHERE chunk_id IN (
+                SELECT chunk_id FROM public.document_chunks
+                WHERE document_id = ANY($1::uuid[])
+            )
+            """,
+            doc_ids,
+        )
+        await conn.execute(
+            "DELETE FROM public.document_chunks WHERE document_id = ANY($1::uuid[])",
+            doc_ids,
+        )
+
+        # 1. Upsert documents
         await conn.executemany(
             """
             INSERT INTO public.documents (
                 document_id, tenant_id, filename, file_hash, storage_path,
                 file_size, mime_type, status, tags, is_deleted, created_at, updated_at
             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now(), now())
+            ON CONFLICT (document_id) DO UPDATE SET
+                filename = EXCLUDED.filename,
+                file_hash = EXCLUDED.file_hash,
+                storage_path = EXCLUDED.storage_path,
+                file_size = EXCLUDED.file_size,
+                mime_type = EXCLUDED.mime_type,
+                status = EXCLUDED.status,
+                tags = EXCLUDED.tags,
+                is_deleted = EXCLUDED.is_deleted,
+                updated_at = now()
             """,
             tenant_docs_to_insert,
         )
@@ -212,40 +290,63 @@ async def ingest_tenant(
         "docs": len(tenant_docs_to_insert),
         "chunks": len(tenant_chunks_to_insert),
         "vectors": len(tenant_vectors_to_insert),
+        "created": created,
+        "updated": updated,
+        "skipped": 0,
     }
 
 
-async def main():
+async def main(apply: bool = False):
     print(f"\n{BOLD}{CYAN}======================================================================{NC}")
     print(f"{BOLD}{CYAN}🚀 Retriever — M4 Apple Silicon & Supabase pgvector Ingestion Engine{NC}")
     print(f"{BOLD}{CYAN}======================================================================{NC}")
+    if not apply:
+        print(f"{YELLOW}Mode: dry run (no database writes). Pass --apply to persist.{NC}")
 
     t_total_start = time.time()
+
+    chunker = ChunkerFactory.get_chunker("layout_aware")
+
+    tenants = discover_tenant_bundles(REPO_ROOT / "data" / "tenants")
+    if not tenants:
+        print(f"{YELLOW}No tenant bundles with tenant.json found in data/tenants/{NC}")
+
+    total_stats = {"docs": 0, "chunks": 0, "vectors": 0, "created": 0, "updated": 0, "skipped": 0}
+
+    if not apply:
+        for tenant_info in tenants:
+            stats = await ingest_tenant(
+                None, tenant_info, None, chunker, apply=False
+            )
+            for key in total_stats:
+                total_stats[key] += stats.get(key, 0)
+        t_total_end = time.time()
+        print(f"\n{BOLD}{CYAN}======================================================================{NC}")
+        print(
+            f"{BOLD}{YELLOW}Dry run complete in {t_total_end - t_total_start:.2f}s. "
+            f"No writes performed.{NC}"
+        )
+        print(f"   • Files discovered:   {BOLD}{total_stats['docs']}{NC}")
+        print(f"   • Layout chunks:      {BOLD}{total_stats['chunks']}{NC}")
+        print(f"{BOLD}{CYAN}======================================================================{NC}\n")
+        return
 
     print(f"🔌 Connecting to Supabase PostgreSQL at {DB_URL.split('@')[-1]}...")
     conn = await asyncpg.connect(DB_URL, ssl="require")
     await pgvector.asyncpg.register_vector(conn)
     print(f"{GREEN}✓ Connected and pgvector type codec registered.{NC}")
 
-    chunker = ChunkerFactory.get_chunker("layout_aware")
     embedder = OllamaEmbeddingAdapter(
         base_url="http://localhost:11434",
         model="nomic-embed-text",
         batch_size=32,
     )
 
-    total_stats = {"docs": 0, "chunks": 0, "vectors": 0}
-
-    tenants = discover_tenant_bundles(REPO_ROOT / "data" / "tenants")
-    if not tenants:
-        print(f"{YELLOW}No tenant bundles with tenant.json found in data/tenants/{NC}")
-
     try:
         for tenant_info in tenants:
-            stats = await ingest_tenant(conn, tenant_info, embedder, chunker)
-            total_stats["docs"] += stats["docs"]
-            total_stats["chunks"] += stats["chunks"]
-            total_stats["vectors"] += stats["vectors"]
+            stats = await ingest_tenant(conn, tenant_info, embedder, chunker, apply=True)
+            for key in total_stats:
+                total_stats[key] += stats.get(key, 0)
     finally:
         await embedder.client.aclose()
         await conn.close()
@@ -253,11 +354,20 @@ async def main():
     t_total_end = time.time()
     print(f"\n{BOLD}{CYAN}======================================================================{NC}")
     print(f"{BOLD}{GREEN}🎉 ALL INGESTION COMPLETED SUCCESSFULLY IN {t_total_end - t_total_start:.2f}s!{NC}")
-    print(f"   • Total Documents Indexed: {BOLD}{total_stats['docs']}{NC}")
-    print(f"   • Total Layout Chunks:     {BOLD}{total_stats['chunks']}{NC}")
-    print(f"   • Total 768-Dim Vectors:   {BOLD}{total_stats['vectors']}{NC}")
+    print(f"   • Documents created:       {BOLD}{total_stats['created']}{NC}")
+    print(f"   • Documents updated:       {BOLD}{total_stats['updated']}{NC}")
+    print(f"   • Documents skipped:       {BOLD}{total_stats['skipped']}{NC}")
+    print(f"   • Layout chunks written:   {BOLD}{total_stats['chunks']}{NC}")
+    print(f"   • 768-Dim vectors written: {BOLD}{total_stats['vectors']}{NC}")
     print(f"{BOLD}{CYAN}======================================================================{NC}\n")
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="Persist documents, chunks, and vectors. Without this flag the loader is a dry run.",
+    )
+    args = parser.parse_args()
+    asyncio.run(main(apply=args.apply))

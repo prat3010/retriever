@@ -209,7 +209,7 @@ async def test_ingest_file_sync_preserves_acl_metadata():
         "src.adapters.ingestion.sync_ingestion_service.tenant_session",
         return_value=FakeTenantSession(),
     ):
-        count = await ingest_file_sync(
+        result = await ingest_file_sync(
             tenant_id=tenant_id,
             document_id=doc_id,
             filename="confidential_sow.txt",
@@ -222,7 +222,7 @@ async def test_ingest_file_sync_preserves_acl_metadata():
             },
         )
 
-        assert count > 0
+        assert result.chunk_count > 0
         from src.adapters.database.models import DocumentChunkDb
 
         chunk_records = [o for o in added_objects if isinstance(o, DocumentChunkDb)]

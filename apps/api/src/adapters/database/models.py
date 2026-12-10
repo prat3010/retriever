@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     Column,
     DateTime,
@@ -14,6 +15,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, relationship, synonym
@@ -234,6 +236,7 @@ class DocumentDb(Base):
     file_size = Column(Integer, nullable=False)
     mime_type = Column(String(100), nullable=False)
     status = Column(String(50), nullable=False, default="PENDING")
+    failure_reason = Column(Text, nullable=True)
     tags = Column(ARRAY(String), nullable=False, default=list)
     created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
     updated_at = Column(
@@ -273,6 +276,15 @@ class DocumentChunkDb(Base):
         nullable=True,
     )
     meta_data = Column(JSONB, nullable=False, default=dict)
+    # Monotonic per-database sync cursor for edge replication. Assigned by the
+    # document_chunks_sync_seq sequence (DB default) and bumped by a trigger on
+    # update, so edge nodes can page by `sync_seq > since_seq` instead of OFFSET.
+    sync_seq = Column(
+        BigInteger,
+        nullable=False,
+        server_default=text("nextval('document_chunks_sync_seq')"),
+        index=False,
+    )
     created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
 
     __table_args__ = (
@@ -281,10 +293,38 @@ class DocumentChunkDb(Base):
             "idx_document_chunks_tenant_doc_idx", tenant_id, document_id, chunk_index
         ),
         Index("idx_document_chunks_tenant_coll", tenant_id, collection_id),
+        Index("ix_document_chunks_tenant_sync_seq", tenant_id, sync_seq),
     )
 
     # Relationships
     document = relationship("DocumentDb", back_populates="chunks")
+
+
+class DocumentChunkTombstoneDb(Base):
+    """Deletion marker for edge replication.
+
+    A deleted chunk's ID is recorded with the next `sync_seq` so offline edge
+    nodes learn about deletions even though the source row is gone.
+    """
+
+    __tablename__ = "document_chunk_tombstones"
+
+    tombstone_id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("tenants.tenant_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    chunk_id = Column(UUID(as_uuid=True), nullable=False)
+    sync_seq = Column(BigInteger, nullable=False)
+    deleted_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+    __table_args__ = (
+        Index(
+            "ix_document_chunk_tombstones_tenant_sync_seq", tenant_id, sync_seq
+        ),
+    )
 
 
 class VectorRecordDb(Base):
@@ -517,6 +557,7 @@ class SemanticCacheDb(Base):
     query_text = Column(Text, nullable=False)
     embedding = Column(Vector(768), nullable=False)
     search_results = Column(JSONB, nullable=False)
+    fingerprint = Column(String(64), nullable=False, default="", index=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
     expires_at = Column(DateTime(timezone=True), nullable=False)
 

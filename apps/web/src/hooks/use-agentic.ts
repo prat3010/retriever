@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { useAuthStore } from "@/store/auth";
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export interface ToolDefinition {
@@ -59,8 +61,7 @@ export interface AgentExecutionResult {
 }
 
 function getAdminKey(): string {
-  if (typeof window === "undefined") return "";
-  return localStorage.getItem("retriever_admin_key") || "dev-admin-master-key-change-in-production";
+  return useAuthStore.getState().adminKey || "";
 }
 
 export function useAgentTools(tenantId: string) {

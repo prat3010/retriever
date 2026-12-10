@@ -121,8 +121,15 @@ Content-Type: application/json
 
 ### 4.3 Get Differential Delta
 ```http
-GET /v1/tenants/{tenantId}/edge/delta?since_sequence=14
+GET /v1/tenants/{tenantId}/edge/delta?since_seq=14
 ```
+
+`since_seq` is a **monotonic cursor** (`document_chunks.sync_seq`), not an
+offset. Deletions are returned in `deleted_chunk_ids` from
+`document_chunk_tombstones`, so removed content is purged on the edge replica.
+A node upgrading from an offset-based build must discard its old cursor and
+request `since_seq=0` once to force a full resync.
+
 **Response:**
 ```json
 {

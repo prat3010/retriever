@@ -1,3 +1,7 @@
+# Retriever deployment. Generate host secrets before starting:
+#   python3 scripts/bootstrap_secrets.py --data-dir ./data
+#   docker compose --env-file data/secrets.env up -d
+# ENVIRONMENT must be set explicitly; production validates every secret.
 # ==============================================================================
 # Retriever — Official Open-Source Docker Compose Stack (v1.0.0-rc1)
 # 38 Batteries Included • Scale-to-Zero Architecture • Local Ollama Embeddings
@@ -10,7 +14,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-retriever}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-retriever}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD (run scripts/bootstrap_secrets.py)}
       POSTGRES_DB: ${POSTGRES_DB:-retriever}
     ports:
       - "5432:5432"
@@ -77,17 +81,24 @@ services:
     ports:
       - "8000:8000"
     environment:
-      ENVIRONMENT: ${ENVIRONMENT:-development}
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-retriever}:${POSTGRES_PASSWORD:-retriever}@postgres:5432/${POSTGRES_DB:-retriever}
+      ENVIRONMENT: ${ENVIRONMENT:?set ENVIRONMENT to production for a real deployment}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-retriever}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD (run scripts/bootstrap_secrets.py)}@postgres:5432/${POSTGRES_DB:-retriever}
       REDIS_URL: redis://redis:6379/0
       EMBEDDING_PROVIDER: ollama
       OLLAMA_BASE_URL: http://ollama:11434
-      ADMIN_MASTER_KEY: ${ADMIN_MASTER_KEY:-ret_live_master_admin_secret_0000000000000}
-      SECRET_KEY: ${SECRET_KEY:-retriever-local-dev-secret-key-32-chars-long-min}
-      KEY_ENCRYPTION_KEY: ${KEY_ENCRYPTION_KEY:-dGVzdC1lbmNyeXB0aW9uLWtleS0zMi1ieXRlcy1sb25nIQ==}
+      ADMIN_MASTER_KEY: ${ADMIN_MASTER_KEY:?set ADMIN_MASTER_KEY (run scripts/bootstrap_secrets.py)}
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY (run scripts/bootstrap_secrets.py)}
+      KEY_ENCRYPTION_KEY: ${KEY_ENCRYPTION_KEY:?set KEY_ENCRYPTION_KEY (run scripts/bootstrap_secrets.py)}
+      STORAGE_HMAC_KEY: ${STORAGE_HMAC_KEY:?set STORAGE_HMAC_KEY (run scripts/bootstrap_secrets.py)}
+      BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:?set BACKUP_ENCRYPTION_KEY (run scripts/bootstrap_secrets.py)}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:?set OIDC_AUDIENCE (Google OAuth client ID)}
+      ATTESTATION_AUTHORITY_SEED: ${ATTESTATION_AUTHORITY_SEED:?set ATTESTATION_AUTHORITY_SEED (run scripts/bootstrap_secrets.py)}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      DEPLOYMENT_MODE: ${DEPLOYMENT_MODE:-standard}
+      DATA_DIR: /data
       STORAGE_PROVIDER: local
       STORAGE_BUCKET: retriever-documents
-      CORS_ORIGINS: "*"
+      CORS_ORIGINS: ${CORS_ORIGINS:?set CORS_ORIGINS to your public site origin}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -101,6 +112,7 @@ services:
         condition: service_healthy
     volumes:
       - retriever_storage:/app/storage
+      - retriever_data:/data
     networks:
       - retriever-network
 
@@ -112,14 +124,21 @@ services:
     restart: unless-stopped
     command: ["celery", "-A", "workers.src.celery_app", "worker", "--loglevel=info", "-Q", "ingestion.parse,knowledge.embed,periodic,evaluation,default", "-c", "2"]
     environment:
-      ENVIRONMENT: ${ENVIRONMENT:-development}
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-retriever}:${POSTGRES_PASSWORD:-retriever}@postgres:5432/${POSTGRES_DB:-retriever}
+      ENVIRONMENT: ${ENVIRONMENT:?set ENVIRONMENT to production for a real deployment}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-retriever}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD (run scripts/bootstrap_secrets.py)}@postgres:5432/${POSTGRES_DB:-retriever}
       REDIS_URL: redis://redis:6379/0
       EMBEDDING_PROVIDER: ollama
       OLLAMA_BASE_URL: http://ollama:11434
-      ADMIN_MASTER_KEY: ${ADMIN_MASTER_KEY:-ret_live_master_admin_secret_0000000000000}
-      SECRET_KEY: ${SECRET_KEY:-retriever-local-dev-secret-key-32-chars-long-min}
-      KEY_ENCRYPTION_KEY: ${KEY_ENCRYPTION_KEY:-dGVzdC1lbmNyeXB0aW9uLWtleS0zMi1ieXRlcy1sb25nIQ==}
+      ADMIN_MASTER_KEY: ${ADMIN_MASTER_KEY:?set ADMIN_MASTER_KEY (run scripts/bootstrap_secrets.py)}
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY (run scripts/bootstrap_secrets.py)}
+      KEY_ENCRYPTION_KEY: ${KEY_ENCRYPTION_KEY:?set KEY_ENCRYPTION_KEY (run scripts/bootstrap_secrets.py)}
+      STORAGE_HMAC_KEY: ${STORAGE_HMAC_KEY:?set STORAGE_HMAC_KEY (run scripts/bootstrap_secrets.py)}
+      BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:?set BACKUP_ENCRYPTION_KEY (run scripts/bootstrap_secrets.py)}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:?set OIDC_AUDIENCE (Google OAuth client ID)}
+      ATTESTATION_AUTHORITY_SEED: ${ATTESTATION_AUTHORITY_SEED:?set ATTESTATION_AUTHORITY_SEED (run scripts/bootstrap_secrets.py)}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      DEPLOYMENT_MODE: ${DEPLOYMENT_MODE:-standard}
+      DATA_DIR: /data
       STORAGE_PROVIDER: local
       STORAGE_BUCKET: retriever-documents
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
@@ -137,6 +156,7 @@ services:
         condition: service_started
     volumes:
       - retriever_storage:/app/storage
+      - retriever_data:/data
     networks:
       - retriever-network
 
@@ -164,6 +184,8 @@ volumes:
     name: retriever_ollama
   retriever_storage:
     name: retriever_storage
+  retriever_data:
+    name: retriever_data
 
 networks:
   retriever-network:

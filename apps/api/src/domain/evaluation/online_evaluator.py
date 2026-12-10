@@ -14,6 +14,10 @@ class QualityMetrics:
     answer_relevance: float
     faithfulness: float
     user_feedback_score: float | None = None  # 1.0 for thumbs up, 0.0 for thumbs down
+    # These scores come from deterministic citation/overlap ratios, not a
+    # trained judge. Clients must label them as heuristic.
+    evaluation_mode: str = "deterministic_heuristic"
+    metric_kind: str = "lexical_support"
 
 
 @dataclass
@@ -188,6 +192,8 @@ class OnlineHallucinationEvaluator:
 
         payload = {
             "status": "evaluated",
+            "evaluation_mode": "deterministic_heuristic",
+            "metric_kind": "lexical_support",
             "faithfulness": faithfulness,
             "context_precision": precision,
             "hallucination_index": hallucination_index,

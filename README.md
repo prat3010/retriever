@@ -10,7 +10,7 @@
 [![Architecture](https://img.shields.io/badge/architecture-hexagonal-green.svg)](#-architecture)
 
 **A fast, local-first retrieval engine replacing the fragmented LangChain + Pinecone + LiteLLM stack.**  
-*Strict PostgreSQL Row-Level Security, pgvector HNSW + BM25 hybrid search, $0 local Ollama embeddings, Celery async ingestion, and a 1-line embeddable chat widget.*
+*Strict PostgreSQL Row-Level Security, pgvector HNSW + BM25 hybrid search, $0 local Ollama embeddings, optional Celery async ingestion, and a 1-line embeddable chat widget.*
 
 [🚀 Quickstart](#-quick-start) • [🏗️ Architecture](#️-architecture) • [📖 Core Subsystems](#-core-subsystems) • [🔌 Client SDKs](#-client-sdks) • [📊 Benchmarks](docs/benchmarks/EMPIRICAL_LOAD_BENCHMARK_REPORT.md)
 
@@ -60,32 +60,75 @@ Retriever is designed for engineering teams that need rock-solid, verifiable ret
 
 ## ⚡ Quick Start
 
-Spin up the entire platform locally with zero external API dependencies (runs 100% free with local Ollama embeddings):
+Retriever defaults to **Lite mode**: one API process, PostgreSQL + pgvector, and
+local Ollama embeddings. No Docker, Redis, Celery, or RabbitMQ is required.
 
-### Option A: Docker Compose (Production Stack)
+### Lite mode (1 GB RAM)
+
 ```bash
-# 1. Clone and launch full stack (PostgreSQL 16 + pgvector, Redis, Ollama, API, Celery Worker, Web Studio)
 git clone https://github.com/prat3010/retriever.git && cd retriever
-docker compose up -d
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
 
-# 2. Verify readiness
-curl http://localhost:8000/health/readiness
-# {"status":"ready","environment":"production"}
+# Generate secrets once (0600, never overwritten)
+python3 scripts/bootstrap_secrets.py --data-dir ./data
 
-# 3. Query the auto-seeded demo workspace
-curl -X POST http://localhost:8000/v1/tenants/00000000-0000-0000-0000-000000000001/search \
-  -H "Authorization: Bearer ret_live_demo_00000000000000000000000000000000" \
-  -H "Content-Type: application/json" \
-  -d '{"query": "How does hybrid search fusion work?"}'
+export DATA_DIR="$PWD/data"
+export DEPLOYMENT_MODE=lite
+set -a; source ./data/secrets.env; set +a
+export DATABASE_URL="postgresql+asyncpg://postgres:postgres@localhost:5432/retriever"
+export EMBEDDING_PROVIDER=ollama
+export OLLAMA_BASE_URL=http://localhost:11434
+
+(cd apps/api && alembic upgrade head)
+export PYTHONPATH="$PWD/apps/api:$PWD/packages/processing-core/src${PYTHONPATH:+:$PYTHONPATH}"
+(cd apps/api && uvicorn src.main:app --host 0.0.0.0 --port 8000)
 ```
+
+Verify the mode and readiness:
+
+```bash
+curl -s http://localhost:8000/health/capabilities | python3 -m json.tool
+curl -s http://localhost:8000/health/readiness
+```
+
+End-to-end Lite smoke test (provisions a tenant, uploads, indexes, searches):
+
+```bash
+./scripts/smoke_lite_mode.sh
+```
+
+Full operator details: [`docs/operations/LEAN_MODE.md`](docs/operations/LEAN_MODE.md).
+
+### Standard / Full mode (Docker, optional)
+
+```bash
+# Redis + one Celery worker (standard) or multiple workers + beat (full)
+python3 scripts/bootstrap_secrets.py --data-dir ./data
+
+# Production validation also needs your Google OAuth client ID.
+# Append real values, never placeholders:
+cat >> data/secrets.env <<'EOF'
+ENVIRONMENT=production
+OIDC_AUDIENCE=your-google-oauth-client-id.apps.googleusercontent.com
+CORS_ORIGINS=https://your-domain.example
+EOF
+
+docker compose --env-file data/secrets.env up -d
+curl http://localhost:8000/health/readiness
+```
+
+Set `DEPLOYMENT_MODE=standard` or `full`; `auto` picks a mode from physical RAM
+and CPU cores. Redis, Celery, Neo4j, and S3 remain optional accelerators — the
+API works without them.
 
 - **Interactive Swagger Docs:** [`http://localhost:8000/docs`](http://localhost:8000/docs)
 - **Web Admin Studio:** [`http://localhost:3000`](http://localhost:3000)
 
-### Option B: Local Python Development
+### Local Python tests
+
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e "apps/api[dev]"
 pytest apps/api/tests/
 ```
 

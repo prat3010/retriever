@@ -4,14 +4,15 @@ from fastapi import APIRouter, Depends, Header, Security, status
 
 from src.adapters.api.security import (
     get_current_user,
+    resolve_acl_identity,
     verify_scopes,
     verify_tenant_isolation,
 )
 from src.adapters.telemetry.rate_limiter_dep import rate_limit
 from src.container import config_service, search_service
 from src.domain.abstractions.identity import UserContext
-from src.domain.abstractions.retrieval import SearchQuery
 from src.domain.retrieval.experiment_service import apply_overrides, assign_variant
+from src.domain.retrieval.query_builder import build_search_query
 from src.schemas.search import (
     SearchMetaResponse,
     SearchRequest,
@@ -44,19 +45,21 @@ async def search_documents(
     tenantId: str,
     payload: SearchRequest,
     x_user_id: str | None = Header(None, alias="X-User-ID"),
-    x_user_role: str | None = Header(None, alias="X-User-Role"),
     user_context: UserContext = Depends(get_current_user),
 ) -> SearchResponseDto:
     """Execute hybrid search across tenant document vectors and keyword indexes."""
     resolved_tenant_id = (
         user_context.tenant_id if not _UUID_RE.match(tenantId) else tenantId
     )
+    # ACL identity comes from the verified credential only. X-User-Role is
+    # ignored, and X-User-ID must resolve inside the authenticated tenant.
+    acl_user_id, acl_role = await resolve_acl_identity(user_context, x_user_id)
     tenant_config = await config_service.get_tenant_config(resolved_tenant_id)
 
     if tenant_config.experiments:
         for exp in tenant_config.experiments:
             if exp.status == "active":
-                variant = assign_variant(user_id=x_user_id, experiment=exp)
+                variant = assign_variant(user_id=acl_user_id, experiment=exp)
                 if variant:
                     tenant_config = apply_overrides(tenant_config, variant)
                     break
@@ -80,30 +83,14 @@ async def search_documents(
     if payload.enable_colbert_rerank is not None:
         resolved_colbert = payload.enable_colbert_rerank
 
-    query = SearchQuery(
-        query=payload.query,
-        tenant_id=resolved_tenant_id,
-        collection_id=payload.collection_id,
-        user_id=x_user_id,
-        user_role=x_user_role,
+    query = build_search_query(
+        resolved_tenant_id,
+        tenant_config,
+        payload,
+        user_id=acl_user_id,
+        user_role=acl_role,
+        user_groups=user_context.groups,
         top_k=payload.limit,
-        filters=payload.filters,
-        tags=payload.tags,
-        enable_hybrid=tenant_config.feature_flags.enable_hybrid_search,
-        enable_reranking=tenant_config.feature_flags.enable_reranking,
-        enable_bm25=tenant_config.bm25_settings.enable_bm25,
-        enable_mmr=tenant_config.mmr_settings.enable_mmr,
-        enable_query_rewriting=tenant_config.feature_flags.enable_query_rewriting,
-        rrf_k=tenant_config.retrieval_settings.rrf_k,
-        reranking_threshold=tenant_config.retrieval_settings.reranking_threshold,
-        rerank_candidate_multiplier=tenant_config.retrieval_settings.rerank_candidate_multiplier,
-        enable_web_search=tenant_config.feature_flags.enable_web_search,
-        web_search_provider=tenant_config.retrieval_settings.web_search_provider,
-        web_search_api_key=tenant_config.retrieval_settings.web_search_api_key,
-        web_search_threshold=tenant_config.retrieval_settings.web_search_threshold,
-        web_search_max_results=tenant_config.retrieval_settings.web_search_max_results,
-        enable_self_query=tenant_config.feature_flags.enable_self_query,
-        enable_query_intent=tenant_config.feature_flags.enable_query_intent,
         hybrid_alpha=resolved_alpha,
         enable_lora_adapter=resolved_lora,
         reranker_engine=resolved_engine,

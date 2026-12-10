@@ -10,15 +10,17 @@ def reset_engine():
     import workers.src.tasks
 
     workers.src.tasks._engine = None
+    with patch("workers.src.tasks.generate_embeddings.delay"):
+        yield
+    workers.src.tasks._engine = None
 
 
 @pytest.mark.asyncio
-@patch("workers.src.tasks._publish_event", autospec=True)
 @patch("workers.src.tasks.create_async_engine", autospec=True)
 @patch("boto3.client")
 @patch("workers.src.tasks.extract_text_from_file", return_value="")
 async def test_worker_processing_task_s3_path(
-    mock_extract, mock_boto3_client, mock_create_engine, mock_publish_event
+    mock_extract, mock_boto3_client, mock_create_engine
 ) -> None:
     from workers.src.tasks import process_document_async
 
@@ -57,12 +59,11 @@ async def test_worker_processing_task_s3_path(
 
 
 @pytest.mark.asyncio
-@patch("workers.src.tasks._publish_event", autospec=True)
 @patch("workers.src.tasks.create_async_engine", autospec=True)
 @patch("boto3.client")
 @patch("workers.src.tasks.extract_text_from_file", return_value="")
 async def test_worker_processing_task_s3_path_cleanup(
-    mock_extract, mock_boto3_client, mock_create_engine, mock_publish_event
+    mock_extract, mock_boto3_client, mock_create_engine
 ) -> None:
     from workers.src.tasks import process_document_async
 
@@ -98,10 +99,9 @@ async def test_worker_processing_task_s3_path_cleanup(
 
 
 @pytest.mark.asyncio
-@patch("workers.src.tasks._publish_event", autospec=True)
 @patch("workers.src.tasks.create_async_engine", autospec=True)
 async def test_worker_processing_task_empty_text_triggers_ocr(
-    mock_create_engine, mock_publish_event
+    mock_create_engine
 ) -> None:
     from workers.src.tasks import process_document_async
 
@@ -145,11 +145,10 @@ async def test_worker_processing_task_empty_text_triggers_ocr(
 
 
 @pytest.mark.asyncio
-@patch("workers.src.tasks._publish_event", autospec=True)
 @patch("workers.src.tasks.create_async_engine", autospec=True)
 @patch("workers.src.tasks.extract_text_from_file", return_value="Some text content")
 async def test_worker_processing_task_extract_tables(
-    mock_extract_text, mock_create_engine, mock_publish_event
+    mock_extract_text, mock_create_engine
 ) -> None:
     from workers.src.tasks import process_document_async
 
@@ -189,14 +188,13 @@ async def test_worker_processing_task_extract_tables(
 
 
 @pytest.mark.asyncio
-@patch("workers.src.tasks._publish_event", autospec=True)
 @patch("workers.src.tasks.create_async_engine", autospec=True)
 @patch(
     "workers.src.tasks.extract_text_from_file",
     return_value="FastAPI supports PostgreSQL and Redis",
 )
 async def test_worker_processing_task_extracts_graph_triples(
-    mock_extract_text, mock_create_engine, mock_publish_event
+    mock_extract_text, mock_create_engine
 ) -> None:
     from workers.src.tasks import process_document_async
 

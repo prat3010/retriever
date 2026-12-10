@@ -321,6 +321,8 @@ class SqlOnlineEvaluationRepository:
                     "avg_context_precision": 1.0,
                     "avg_hallucination_index": 0.0,
                     "total_alerts": 0,
+                    "evaluation_mode": "deterministic_heuristic",
+                    "metric_kind": "lexical_support",
                 }
             return {
                 "tenant_id": tenant_id,
@@ -329,6 +331,8 @@ class SqlOnlineEvaluationRepository:
                 "avg_context_precision": round(float(row.avg_context_precision), 4),
                 "avg_hallucination_index": round(float(row.avg_hallucination_index), 4),
                 "total_alerts": int(row.total_alerts),
+                "evaluation_mode": "deterministic_heuristic",
+                "metric_kind": "lexical_support",
             }
 
     async def list_online_logs(

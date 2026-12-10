@@ -57,7 +57,8 @@ def test_query_builder_propagates_collection_id() -> None:
 # ── 3. Document Router Collection Upload & List ──────────────────────────────
 
 
-@patch("src.routers.document.celery_app.send_task")
+@patch("src.adapters.ingestion.dispatcher.dispatch_ingestion", new_callable=AsyncMock)
+@patch("src.adapters.ingestion.dispatcher.reserve_ingestion_slot")
 @patch(
     "src.adapters.api.security.identity_provider.validate_token", new_callable=AsyncMock
 )
@@ -75,7 +76,8 @@ def test_upload_document_with_collection_id(
     mock_check_quota,
     mock_get_config,
     mock_validate,
-    mock_send_task,
+    mock_reserve,
+    mock_dispatch,
 ) -> None:
     """Verify document upload respects collectionId query parameter."""
     coll_id = str(uuid.uuid4())
@@ -105,6 +107,8 @@ def test_upload_document_with_collection_id(
     mock_create_doc.assert_called_once()
     created_doc: Document = mock_create_doc.call_args[0][1]
     assert created_doc.collection_id == coll_id
+    mock_dispatch.assert_awaited_once()
+    assert mock_dispatch.await_args.kwargs["document_id"]
 
 
 # ── 4. Search Router Collection Isolation ────────────────────────────────────

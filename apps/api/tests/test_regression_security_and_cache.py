@@ -46,10 +46,22 @@ async def test_semantic_cache_get_cached_search_transaction(mock_engine) -> None
     mock_conn.execute.return_value = mock_res
 
     adapter = PgSemanticCacheAdapter()
-    await adapter.get_cached_search("00000000-0000-0000-0000-000000000123", [0.1, 0.2])
+    await adapter.get_cached_search(
+        "00000000-0000-0000-0000-000000000123", [0.1, 0.2], fingerprint="fp-test"
+    )
 
     mock_engine.begin.assert_called_once()
     mock_conn.execute.assert_called()
+
+    # An unfingerprinted lookup cannot prove the row is safe to reuse.
+    mock_engine.begin.reset_mock()
+    assert (
+        await adapter.get_cached_search(
+            "00000000-0000-0000-0000-000000000123", [0.1, 0.2]
+        )
+        is None
+    )
+    mock_engine.begin.assert_not_called()
 
 
 @pytest.mark.asyncio

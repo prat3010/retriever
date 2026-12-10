@@ -1,6 +1,6 @@
 """Tests for telemetry setup module (M7: Observability & Hardening)."""
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import ANY, MagicMock, patch
 
 import pytest
 
@@ -59,16 +59,28 @@ def test_get_rate_limiter_enabled(mock_settings, mock_limiter_cls):
     mock_settings.RATE_LIMIT_ENABLED = True
     mock_settings.RATE_LIMIT_WINDOW_SECONDS = 60
     mock_settings.RATE_LIMIT_MAX_REQUESTS = 100
+    mock_settings.redis_enabled = True
 
-    from src.adapters.cache.config_cache import redis_client
-
-    limiter = telemetry_setup.get_rate_limiter()
+    with patch("src.adapters.cache.config_cache.redis_client", object()):
+        limiter = telemetry_setup.get_rate_limiter()
     assert limiter is not None
     mock_limiter_cls.assert_called_once_with(
-        redis_client=redis_client,
+        redis_client=ANY,
         window_seconds=60,
         max_requests=100,
     )
+
+
+@patch("src.adapters.telemetry.setup.settings")
+def test_get_rate_limiter_lite_uses_memory(mock_settings):
+    mock_settings.RATE_LIMIT_ENABLED = True
+    mock_settings.RATE_LIMIT_WINDOW_SECONDS = 60
+    mock_settings.RATE_LIMIT_MAX_REQUESTS = 30
+    mock_settings.redis_enabled = False
+
+    limiter = telemetry_setup.get_rate_limiter()
+
+    assert isinstance(limiter, telemetry_setup.InMemorySlidingWindowRateLimiter)
 
 
 @patch("src.adapters.telemetry.setup.get_metrics")

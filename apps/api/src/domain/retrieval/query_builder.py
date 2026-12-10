@@ -10,11 +10,34 @@ def build_search_query(
     payload: Any,
     user_id: str | None = None,
     user_role: str | None = None,
+    user_groups: list[str] | None = None,
+    *,
+    top_k: int | None = None,
+    hybrid_alpha: float | None = None,
+    enable_lora_adapter: bool | None = None,
+    reranker_engine: str | None = None,
+    enable_colbert_rerank: bool | None = None,
 ) -> SearchQuery:
     raw_user_id = user_id or getattr(payload, "user_id", None)
     raw_user_role = user_role or getattr(payload, "user_role", None)
     clean_user_id = raw_user_id if isinstance(raw_user_id, str) else None
     clean_user_role = raw_user_role if isinstance(raw_user_role, str) else None
+
+    resolved_alpha = float(getattr(tenant_config, "hybrid_alpha", 0.7) or 0.7)
+    if hybrid_alpha is not None:
+        resolved_alpha = hybrid_alpha
+
+    resolved_lora = bool(getattr(tenant_config, "active_lora_adapter", None))
+    if enable_lora_adapter is not None:
+        resolved_lora = enable_lora_adapter
+
+    resolved_engine = str(getattr(tenant_config, "reranker_engine", "cohere") or "cohere")
+    if reranker_engine is not None:
+        resolved_engine = reranker_engine
+
+    resolved_colbert = resolved_engine == "colbert"
+    if enable_colbert_rerank is not None:
+        resolved_colbert = enable_colbert_rerank
 
     return SearchQuery(
         query=payload.query,
@@ -22,7 +45,8 @@ def build_search_query(
         collection_id=getattr(payload, "collection_id", None),
         user_id=clean_user_id,
         user_role=clean_user_role,
-        top_k=tenant_config.retrieval_settings.top_k,
+        user_groups=user_groups or [],
+        top_k=top_k if top_k is not None else tenant_config.retrieval_settings.top_k,
         filters=payload.filters,
         tags=payload.tags,
         enable_hybrid=tenant_config.feature_flags.enable_hybrid_search,
@@ -40,4 +64,11 @@ def build_search_query(
         web_search_max_results=tenant_config.retrieval_settings.web_search_max_results,
         enable_self_query=tenant_config.feature_flags.enable_self_query,
         enable_query_intent=tenant_config.feature_flags.enable_query_intent,
+        enable_graph_search=getattr(
+            tenant_config.feature_flags, "enable_graph_rag", False
+        ),
+        hybrid_alpha=resolved_alpha,
+        enable_lora_adapter=resolved_lora,
+        reranker_engine=resolved_engine,
+        enable_colbert_rerank=resolved_colbert,
     )

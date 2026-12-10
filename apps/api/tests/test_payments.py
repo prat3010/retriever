@@ -2,7 +2,6 @@
 
 import hashlib
 import hmac
-import json
 import time
 import uuid
 from unittest.mock import AsyncMock, patch
@@ -10,7 +9,6 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
-from src.config import settings
 from src.domain.abstractions.identity import UserContext
 from src.domain.billing.payment_service import PaymentService
 from src.main import app
@@ -31,8 +29,6 @@ def test_verify_signature():
     assert service.verify_signature("stripe", payload, None, "") is False
 
     # Valid Razorpay signature
-    import hashlib
-    import hmac
 
     valid_sig = hmac.new(secret.encode("utf-8"), payload, hashlib.sha256).hexdigest()
     assert service.verify_signature("razorpay", payload, valid_sig, secret) is True
@@ -146,44 +142,22 @@ def test_payment_router_endpoints(mock_list_tx, mock_save_tx):
         roles=["client"],
         scopes=["billing:write"],
     )
-    original_secret = settings.RAZORPAY_WEBHOOK_SECRET
-    settings.RAZORPAY_WEBHOOK_SECRET = "webhook_test_secret"
-
     try:
-        # 1. Checkout Session Endpoint
+        # 1. Checkout and webhook routes are retired (website owns billing).
         res_checkout = client.post(
             "/v1/payments/checkout-session",
-            json={
-                "plan_id": "starter_inr",
-                "currency": "INR",
-            },
+            json={"plan_id": "starter_inr", "currency": "INR"},
         )
-        assert res_checkout.status_code == 200
-        assert res_checkout.json()["tenant_id"] == tenant_id
+        assert res_checkout.status_code == 410
+        assert "website" in res_checkout.json()["detail"].lower()
 
-        # 2. Webhook Endpoint Test (Dev mode)
-        webhook_payload = {
-            "id": "evt_router_123",
-            "event": "payment.succeeded",
-            "amount": 1999.0,
-            "metadata": {"tenant_id": tenant_id, "plan_id": "starter_inr"},
-        }
-        raw_payload = json.dumps(webhook_payload, separators=(",", ":")).encode("utf-8")
-        signature = hmac.new(
-            settings.RAZORPAY_WEBHOOK_SECRET.encode("utf-8"),
-            raw_payload,
-            hashlib.sha256,
-        ).hexdigest()
+        # 2. Webhook Endpoint is retired.
         res_webhook = client.post(
             "/v1/payments/webhooks/razorpay",
-            content=raw_payload,
-            headers={
-                "Content-Type": "application/json",
-                "X-Razorpay-Signature": signature,
-            },
+            json={"event": "payment.succeeded", "plan_id": "starter_inr"},
         )
-        assert res_webhook.status_code == 200
-        assert res_webhook.json()["status"] == "processed"
+        assert res_webhook.status_code == 410
+        assert "website" in res_webhook.json()["detail"].lower()
 
         # 3. Admin Ledger Endpoint
         mock_list_tx.return_value = (
@@ -211,5 +185,4 @@ def test_payment_router_endpoints(mock_list_tx, mock_save_tx):
         assert body_ledger["total"] == 1
         assert len(body_ledger["items"]) == 1
     finally:
-        settings.RAZORPAY_WEBHOOK_SECRET = original_secret
         app.dependency_overrides.clear()

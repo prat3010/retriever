@@ -15,6 +15,16 @@ from src.domain.abstractions.contextual_retrieval import (
 )
 
 
+@pytest.fixture(autouse=True)
+def reset_worker_engine():
+    """Other worker tests patch create_async_engine; never reuse their engine."""
+    import workers.src.tasks
+
+    workers.src.tasks._engine = None
+    yield
+    workers.src.tasks._engine = None
+
+
 def test_contextual_domain_abstractions():
     """Verify domain abstractions and data structures."""
     chunk = ContextualChunk(
@@ -143,14 +153,14 @@ async def test_contextual_header_batch_generation():
 
 
 @pytest.mark.asyncio
-@patch("workers.src.tasks._publish_event", autospec=True)
+@patch("workers.src.tasks.generate_embeddings.delay", autospec=True)
 @patch("workers.src.tasks.create_async_engine", autospec=True)
 @patch(
     "workers.src.tasks.extract_text_from_file",
     return_value="Paragraph 1 about system architecture. Paragraph 2 about database indexes.",
 )
 async def test_worker_ingestion_with_contextual_retrieval(
-    mock_extract, mock_create_engine, mock_publish_event
+    mock_extract, mock_create_engine, mock_embedding_delay
 ):
     """Verify Celery document processing worker enriches chunks with contextual headers."""
     from workers.src.tasks import process_document_async

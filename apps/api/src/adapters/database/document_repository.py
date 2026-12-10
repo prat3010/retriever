@@ -1,5 +1,6 @@
 """Document metadata repository implementation."""
 
+import logging
 import uuid
 from datetime import UTC, datetime
 
@@ -13,6 +14,8 @@ from src.domain.abstractions.ingestion import (
     DocumentChunk,
     DocumentRepository,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class SqlDocumentRepository(DocumentRepository):
@@ -124,6 +127,16 @@ class SqlDocumentRepository(DocumentRepository):
                 return None
             storage_path = row.storage_path or ""
             row.is_deleted = True
+            # Record deletions for edge replicas before removing the rows.
+            from src.adapters.database.edge_tombstones import (
+                record_chunk_tombstones,
+            )
+
+            await record_chunk_tombstones(
+                session,
+                tenant_id=tenant_id,
+                document_id=document_id,
+            )
             await session.execute(
                 delete(DocumentChunkDb).where(
                     DocumentChunkDb.document_id == uuid.UUID(document_id),
@@ -131,7 +144,19 @@ class SqlDocumentRepository(DocumentRepository):
                 )
             )
             await session.flush()
-            return storage_path
+
+        # A deleted document must not be served from the semantic cache.
+        try:
+            from src.container import container
+
+            cache_provider = getattr(container.search_service, "cache_provider", None)
+            if cache_provider is not None:
+                await cache_provider.purge_document_cache(tenant_id, document_id)
+        except Exception as exc:
+            logger.warning(
+                "Failed to purge semantic cache for document '%s': %s", document_id, exc
+            )
+        return storage_path
 
     def _chunk_to_domain(self, row: DocumentChunkDb) -> DocumentChunk:
         return DocumentChunk(

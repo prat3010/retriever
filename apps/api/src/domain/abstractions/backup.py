@@ -60,6 +60,7 @@ class RestoreResponse(BaseModel):
     status: RestoreStatus
     tables_restored: list[str]
     total_rows_restored: int
+    rows_skipped: int = 0
     duration_seconds: float
     message: str
 

@@ -37,8 +37,12 @@ class CloudRestoreAdapter(RestoreAdapterInterface):
             master_key
             or os.environ.get("BACKUP_ENCRYPTION_KEY")
             or os.environ.get("KEY_ENCRYPTION_KEY")
-            or "retriever-default-backup-vault-key-32-chars!"
         )
+        if not raw_key:
+            raise ValueError(
+                "BACKUP_ENCRYPTION_KEY is required to restore encrypted backups. "
+                "Run scripts/bootstrap_secrets.py or set the env var."
+            )
         digest = hashlib.sha256(raw_key.encode()).digest()
         self._fernet = Fernet(base64.urlsafe_b64encode(digest))
         self._storage = storage
@@ -102,37 +106,33 @@ class CloudRestoreAdapter(RestoreAdapterInterface):
             payload = json.loads(raw_json)
 
             tables_data: dict[str, list[dict[str, Any]]] = payload.get("tables", {})
-            tables_restored: list[str] = []
-            total_rows = 0
 
             # 4. Topological traversal
             ordered_tables = [t for t in TOPOLOGICAL_TABLE_ORDER if t in tables_data]
-
-            for table in ordered_tables:
-                rows = tables_data[table]
-                total_rows += len(rows)
-                tables_restored.append(table)
-
+            total_rows = sum(len(tables_data[t]) for t in ordered_tables)
             duration = round(time.perf_counter() - start_time, 3)
 
             # 5. Handle Dry-Run
             if request.dry_run:
                 msg = (
                     f"DRY RUN PASSED: Verified cryptographic SHA-256 ({computed_hash[:8]}), "
-                    f"decrypted {len(compressed)} bytes, successfully validated {len(tables_restored)} tables "
+                    f"decrypted {len(compressed)} bytes, validated {len(ordered_tables)} tables "
                     f"containing {total_rows} records. Database state untouched."
                 )
                 logger.info(msg)
                 return RestoreResponse(
                     snapshot_id=request.snapshot_id,
                     status=RestoreStatus.DRY_RUN_PASSED,
-                    tables_restored=tables_restored,
+                    tables_restored=ordered_tables,
                     total_rows_restored=total_rows,
+                    rows_skipped=0,
                     duration_seconds=duration,
                     message=msg,
                 )
 
             # 6. Real Transactional Restore (Non-Dry-Run)
+            tables_restored: list[str] = []
+            inserted_rows = 0
             async with tenant_session(bypass_rls=True) as session:
                 for table in ordered_tables:
                     rows = tables_data[table]
@@ -143,23 +143,37 @@ class CloudRestoreAdapter(RestoreAdapterInterface):
                     col_names = ", ".join(f'"{c}"' for c in columns)
                     placeholders = ", ".join(f":{c}" for c in columns)
                     insert_stmt = text(
-                        f'INSERT INTO "{table}" ({col_names}) VALUES ({placeholders}) ON CONFLICT DO NOTHING'
+                        f'INSERT INTO "{table}" ({col_names}) VALUES ({placeholders}) '
+                        "ON CONFLICT DO NOTHING RETURNING 1"
                     )
 
+                    table_inserted = 0
                     for batch_chunk in [
                         rows[i : i + 100] for i in range(0, len(rows), 100)
                     ]:
-                        await session.execute(insert_stmt, batch_chunk)
+                        result = await session.execute(insert_stmt, batch_chunk)
+                        table_inserted += len(result.all())
+
+                    if table_inserted:
+                        tables_restored.append(table)
+                        inserted_rows += table_inserted
 
                 await session.commit()
 
-            msg = f"Disaster recovery successful: Restored {len(tables_restored)} tables and {total_rows} records in {duration}s."
+            skipped_rows = total_rows - inserted_rows
+            duration = round(time.perf_counter() - start_time, 3)
+            msg = (
+                f"Disaster recovery completed: inserted {inserted_rows} of "
+                f"{total_rows} archive rows across {len(tables_restored)} tables "
+                f"({skipped_rows} skipped as duplicates); took {duration}s."
+            )
             logger.info(msg)
             return RestoreResponse(
                 snapshot_id=request.snapshot_id,
                 status=RestoreStatus.SUCCESS,
                 tables_restored=tables_restored,
-                total_rows_restored=total_rows,
+                total_rows_restored=inserted_rows,
+                rows_skipped=skipped_rows,
                 duration_seconds=duration,
                 message=msg,
             )

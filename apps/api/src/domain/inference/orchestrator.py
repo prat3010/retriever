@@ -7,7 +7,7 @@ and telemetry logging. Depends only on domain abstractions.
 
 import time
 from collections import defaultdict
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import date
 from typing import Any
 
@@ -620,6 +620,7 @@ class InferenceOrchestrator:
         system_prompt_name: str = "default",
         experiment_id: str | None = None,
         experiment_variant: str | None = None,
+        output_guardrail: Callable[[str], Awaitable[tuple[bool, str]]] | None = None,
     ) -> AsyncIterator[dict]:
         start = time.monotonic()
 
@@ -684,6 +685,20 @@ class InferenceOrchestrator:
         if invalid:
             yield {"event": "citation_error", "invalid_citations": invalid}
             final_text = self.citation_validator.strip_invalid_citations(final_text)
+
+        # Output guardrails must run before persistence: a blocked answer must
+        # never be written to the session history. The router owns the policy
+        # implementation, so it supplies this callback.
+        if output_guardrail is not None:
+            allowed, guardrail_message = await output_guardrail(final_text)
+            if not allowed:
+                yield {
+                    "event": "guardrail_blocked",
+                    "code": "output_guardrail_blocked",
+                    "message": guardrail_message
+                    or "The answer was blocked by the output guardrail.",
+                }
+                return
 
         self._emit_search_quality_metrics(tenant_id, context_chunks, final_text)
 

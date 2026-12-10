@@ -1,19 +1,26 @@
 """Admin API routes."""
 
+import hashlib
+import json
 import logging
+import os
 from typing import Any
+
+from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
 
 from fastapi import (
     APIRouter,
     Depends,
+    Header,
     HTTPException,
     Query,
     status,
 )
 
 from src.adapters.api.security import verify_admin_key
+from src.config import settings
 from src.container import (
     admin_repository,
     audit_logger,
@@ -62,6 +69,20 @@ async def admin_platform_batteries() -> PlatformBatteriesResponse:
     return battery_service.get_platform_batteries()
 
 
+def _require_cloud_backup() -> Any:
+    if not settings.ENABLE_CLOUD_BACKUP or backup_service is None:
+        raise HTTPException(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            detail=(
+                "Cloud backup is disabled. Use scripts/backup-db.sh (the canonical "
+                "pooler-safe backup) and restore via the procedure in "
+                "docs/infrastructure/DEPLOYMENT.md. Set ENABLE_CLOUD_BACKUP=true "
+                "only after testing the experimental adapter."
+            ),
+        )
+    return backup_service
+
+
 @router.get(
     "/platform/backups",
     status_code=status.HTTP_200_OK,
@@ -69,7 +90,8 @@ async def admin_platform_batteries() -> PlatformBatteriesResponse:
     dependencies=[Depends(verify_admin_key)],
 )
 async def admin_list_backups() -> list[BackupSnapshotMetadata]:
-    return await backup_service.list_snapshots()
+    service = _require_cloud_backup()
+    return await service.list_snapshots()
 
 
 @router.post(
@@ -81,8 +103,9 @@ async def admin_list_backups() -> list[BackupSnapshotMetadata]:
 async def admin_trigger_backup(
     payload: BackupTriggerRequest | None = None,
 ) -> BackupTriggerResponse:
+    service = _require_cloud_backup()
     req = payload or BackupTriggerRequest()
-    return await backup_service.create_snapshot(req)
+    return await service.create_snapshot(req)
 
 
 @router.post(
@@ -94,7 +117,13 @@ async def admin_trigger_backup(
 async def admin_restore_backup(
     payload: RestoreRequest,
 ) -> RestoreResponse:
-    return await backup_service.restore_snapshot(payload)
+    service = _require_cloud_backup()
+    return await service.restore_snapshot(payload)
+
+
+class PlatformResetRequest(BaseModel):
+    confirm: str
+    include_system_tenant: bool = False
 
 
 @router.post(
@@ -102,16 +131,54 @@ async def admin_restore_backup(
     status_code=status.HTTP_200_OK,
     dependencies=[Depends(verify_admin_key)],
 )
-async def admin_platform_reset(include_system_tenant: bool = False) -> dict[str, Any]:
+async def admin_platform_reset(
+    payload: PlatformResetRequest,
+    x_admin_master_key: str | None = Header(None, alias="X-Admin-Master-Key"),
+) -> dict[str, Any]:
+    if payload.confirm != "RESET":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail='Confirmation required: send {"confirm": "RESET"}.',
+        )
+    if settings.ENVIRONMENT == "production" and os.environ.get(
+        "ALLOW_ADMIN_RESET"
+    ) != "true":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Platform reset is disabled. Set ALLOW_ADMIN_RESET=true to enable it.",
+        )
+
+    before = await admin_repository.get_platform_stats()
     deleted = await admin_repository.reset_platform(
-        include_system_tenant=include_system_tenant
+        include_system_tenant=payload.include_system_tenant
     )
+
+    actor_hash = hashlib.sha256((x_admin_master_key or "").encode()).hexdigest()[:16]
+    await audit_logger.write(
+        "00000000-0000-0000-0000-000000000000",
+        "platform.reset",
+        json.dumps(
+            {
+                "actor_key_sha256_prefix": actor_hash,
+                "include_system_tenant": payload.include_system_tenant,
+                "tenants_deleted": deleted,
+                "row_counts_before": before,
+            },
+            sort_keys=True,
+        ),
+    )
+
     msg = (
         "All data cleared including system tenant."
-        if include_system_tenant
+        if payload.include_system_tenant
         else "All non-system tenant data cleared successfully."
     )
-    return {"status": "success", "message": msg, "tenantsDeleted": deleted}
+    return {
+        "status": "success",
+        "message": msg,
+        "tenantsDeleted": deleted,
+        "rowCountsBefore": before,
+    }
 
 
 @router.get(

@@ -19,6 +19,7 @@ async def _enable_rls_on_tables(conn) -> None:
         "audit_logs",
         "documents",
         "document_chunks",
+        "document_chunk_tombstones",
         "vector_records",
         "vector_records_1024",
         "vector_records_1536",

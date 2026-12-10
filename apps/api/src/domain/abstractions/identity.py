@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class UserContext(BaseModel):
@@ -8,7 +8,21 @@ class UserContext(BaseModel):
     tenant_id: str
     roles: list[str]
     scopes: list[str]
+    groups: list[str] = Field(default_factory=list)
     key_id: str | None = None
+
+    @property
+    def role(self) -> str:
+        """Primary role used for ACL decisions.
+
+        API keys carry no per-user identity, so they act as a service
+        principal. Admin is only ever derived from the verified token.
+        """
+        if "admin" in self.roles:
+            return "admin"
+        if not self.user_id:
+            return "service"
+        return self.roles[0] if self.roles else "client"
 
 
 class ApiKeyMetadata(BaseModel):

@@ -20,11 +20,13 @@ class HardPurgeService:
         graph_repository: Any = None,
         storage_provider: Any = None,
         certificate_service: Any = None,
+        cache_provider: Any = None,
     ) -> None:
         self.repo = compliance_repo
         self.graph_repo = graph_repository
         self.storage = storage_provider
         self.cert_service = certificate_service
+        self.cache_provider = cache_provider
 
     async def hard_purge_document(
         self, tenant_id: str, document_id: str
@@ -66,6 +68,16 @@ class HardPurgeService:
             except Exception as err:
                 logger.warning(
                     f"Failed to delete graph triples for document '{document_id}' ({err})."
+                )
+
+        if self.cache_provider:
+            try:
+                stats["cache_purged"] = await self.cache_provider.purge_document_cache(
+                    tenant_id, document_id
+                )
+            except Exception as err:
+                logger.warning(
+                    f"Failed to purge cache entries for document '{document_id}' ({err})."
                 )
 
         return stats

@@ -83,10 +83,35 @@ if [ ! -f /etc/retriever-warmup.env ]; then
     echo "⚠️ /etc/retriever-warmup.env is missing; warm-up will fail until it is provisioned."
 fi
 
-# 8. Reload systemd & restart API and Worker services
-echo "⚡ Restarting systemd services..."
+# Resolve the deployment mode once. An explicit env var wins; otherwise read
+# it from the shared .env; otherwise let the app auto-detect.
+DEPLOYMENT_MODE="${DEPLOYMENT_MODE:-}"
+if [ -z "$DEPLOYMENT_MODE" ] && [ -f "$SHARED_ENV" ]; then
+    DEPLOYMENT_MODE="$(grep -E '^DEPLOYMENT_MODE=' "$SHARED_ENV" | tail -n 1 | cut -d= -f2- || true)"
+fi
+DEPLOYMENT_MODE="${DEPLOYMENT_MODE:-auto}"
+
+restart_api() {
+    sudo systemctl restart retriever-api
+}
+
+restart_worker_if_present() {
+    if [ "$DEPLOYMENT_MODE" = "lite" ]; then
+        echo "ℹ️ Lite mode: background worker is intentionally not started."
+        return 0
+    fi
+    if systemctl list-unit-files retriever-worker.service >/dev/null 2>&1; then
+        sudo systemctl restart retriever-worker
+    else
+        echo "ℹ️ retriever-worker.service is not installed; skipping worker restart."
+    fi
+}
+
+# 8. Reload systemd & restart the API and (when enabled) the worker
+echo "⚡ Restarting systemd services (DEPLOYMENT_MODE=$DEPLOYMENT_MODE)..."
 sudo systemctl daemon-reload
-sudo systemctl restart retriever-api retriever-worker
+restart_api
+restart_worker_if_present
 sudo systemctl enable --now retriever-warmup.timer
 
 # 9. Health probe verification gate (up to 120s for cold start)
@@ -113,13 +138,16 @@ if [ "$HEALTHY" = false ]; then
     echo ""
     echo "📋 Last 60 lines of retriever-api systemd journal:"
     sudo journalctl -u retriever-api -n 60 --no-pager || true
-    echo "📋 Last 40 lines of retriever-worker systemd journal:"
-    sudo journalctl -u retriever-worker -n 40 --no-pager || true
+    if [ "$DEPLOYMENT_MODE" != "lite" ] && systemctl list-unit-files retriever-worker.service >/dev/null 2>&1; then
+        echo "📋 Last 40 lines of retriever-worker systemd journal:"
+        sudo journalctl -u retriever-worker -n 40 --no-pager || true
+    fi
 
     if [ -n "$PREVIOUS_RELEASE" ] && [ -d "$PREVIOUS_RELEASE" ]; then
         echo "⏮️ Rolling back symlink to $PREVIOUS_RELEASE"
         ln -sfn "$PREVIOUS_RELEASE" "$CURRENT_LINK"
-        sudo systemctl restart retriever-api retriever-worker
+        restart_api
+        restart_worker_if_present
         echo "✅ Rollback completed. Service restored to previous release."
     else
         echo "⚠️ No previous release directory available for rollback!"

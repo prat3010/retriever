@@ -7,6 +7,13 @@
 
 set -euo pipefail
 
+# Deployment mode drives which optional services this host should run.
+DEPLOYMENT_MODE="${DEPLOYMENT_MODE:-}"
+if [ -z "$DEPLOYMENT_MODE" ] && [ -f /opt/retriever/.env ]; then
+    DEPLOYMENT_MODE="$(grep -E '^DEPLOYMENT_MODE=' /opt/retriever/.env | tail -n 1 | cut -d= -f2- || true)"
+fi
+DEPLOYMENT_MODE="${DEPLOYMENT_MODE:-auto}"
+
 echo "======================================================================"
 echo "⚡ RETRIEVER PRODUCTION VPS GO-LIVE HARDENING"
 echo "======================================================================"
@@ -68,7 +75,9 @@ fi
 
 # 4. Celery / Background Ingestion Worker Status
 echo "▶️ Inspecting Background Ingestion Worker..."
-if systemctl list-unit-files | grep -q "retriever-worker"; then
+if [ "$DEPLOYMENT_MODE" = "lite" ]; then
+    echo "ℹ️ Lite mode: Redis/Celery are intentionally disabled; skipping worker startup."
+elif systemctl list-unit-files | grep -q "retriever-worker"; then
     if systemctl is-active --quiet retriever-worker; then
         echo "✓ retriever-worker.service is active (running)."
     else

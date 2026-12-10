@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlalchemy import delete, select
 
 from src.adapters.database.connection import tenant_session
+from src.adapters.database.edge_tombstones import record_chunk_tombstones
 from src.adapters.database.models import (
     DocumentChunkDb,
     DocumentDb,
@@ -56,6 +57,10 @@ class SqlComplianceRepository:
             chunk_uuids = [r[0] for r in res_chunks.fetchall()]
 
             if chunk_uuids:
+                # Record edge deletions before vectors/chunks disappear.
+                await record_chunk_tombstones(
+                    session, tenant_id=tenant_uuid, document_id=doc_uuid
+                )
                 for vec_model in (
                     VectorRecordDb,
                     VectorRecord1536Db,
@@ -131,6 +136,8 @@ class SqlComplianceRepository:
             )
             stats["graph_triples_purged"] = gt_res.rowcount or 0
 
+            # Whole-tenant purge: record every chunk deletion for edge nodes.
+            await record_chunk_tombstones(session, tenant_id=tenant_uuid)
             c_res = await session.execute(
                 delete(DocumentChunkDb).where(DocumentChunkDb.tenant_id == tenant_uuid)
             )

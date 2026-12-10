@@ -58,8 +58,12 @@ class CloudBackupAdapter(BackupAdapterInterface):
             master_key
             or os.environ.get("BACKUP_ENCRYPTION_KEY")
             or os.environ.get("KEY_ENCRYPTION_KEY")
-            or "retriever-default-backup-vault-key-32-chars!"
         )
+        if not raw_key:
+            raise ValueError(
+                "BACKUP_ENCRYPTION_KEY is required to create encrypted backups. "
+                "Run scripts/bootstrap_secrets.py or set the env var."
+            )
         # Derive deterministic 32-byte url-safe base64 key
         digest = hashlib.sha256(raw_key.encode()).digest()
         self._fernet = Fernet(base64.urlsafe_b64encode(digest))
@@ -70,29 +74,44 @@ class CloudBackupAdapter(BackupAdapterInterface):
         )
         self._local_dir.mkdir(parents=True, exist_ok=True)
 
-    async def _dump_table(self, table_name: str) -> list[dict[str, Any]]:
-        """Safely fetch all records from a table in a single transaction-safe cursor."""
+    async def _existing_tables(self, session: Any) -> set[str]:
+        result = await session.execute(
+            text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
+        )
+        return {row[0] for row in result.fetchall()}
+
+    async def _dump_table(
+        self, table_name: str, session: Any | None = None
+    ) -> list[dict[str, Any]]:
+        """Fetch all records from one table.
+
+        When a session is supplied, the caller owns the surrounding
+        REPEATABLE READ transaction so every table shares one snapshot.
+        """
+        if session is None:
+            async with tenant_session(bypass_rls=True) as own_session:
+                return await self._dump_table(table_name, session=own_session)
+
         try:
-            async with tenant_session(bypass_rls=True) as session:
-                query = text(f'SELECT * FROM "{table_name}"')
-                result = await session.execute(query)
-                columns = list(result.keys())
-                rows: list[dict[str, Any]] = []
-                for row in result.all():
-                    record = {}
-                    for col, val in zip(columns, row, strict=True):
-                        if isinstance(val, datetime):
-                            record[col] = val.isoformat()
-                        elif hasattr(val, "hex"):  # UUID
-                            record[col] = str(val)
-                        elif hasattr(val, "tolist"):  # NumPy/Vector
-                            record[col] = val.tolist()
-                        else:
-                            record[col] = val
-                    rows.append(record)
-                return rows
+            query = text(f'SELECT * FROM "{table_name}"')
+            result = await session.execute(query)
+            columns = list(result.keys())
+            rows: list[dict[str, Any]] = []
+            for row in result.all():
+                record = {}
+                for col, val in zip(columns, row, strict=True):
+                    if isinstance(val, datetime):
+                        record[col] = val.isoformat()
+                    elif hasattr(val, "hex"):  # UUID
+                        record[col] = str(val)
+                    elif hasattr(val, "tolist"):  # NumPy/Vector
+                        record[col] = val.tolist()
+                    else:
+                        record[col] = val
+                rows.append(record)
+            return rows
         except Exception as e:
-            # Table may not exist yet in fresh migration; return empty rather than breaking entire backup
+            # A table can disappear between the existence check and the SELECT.
             logger.warning(
                 "Skipping non-existent or inaccessible table '%s': %s", table_name, e
             )
@@ -118,10 +137,19 @@ class CloudBackupAdapter(BackupAdapterInterface):
         dumped_data: dict[str, list[dict[str, Any]]] = {}
         row_counts: dict[str, int] = {}
 
-        for table in tables_to_dump:
-            rows = await self._dump_table(table)
-            dumped_data[table] = rows
-            row_counts[table] = len(rows)
+        # One REPEATABLE READ snapshot for every table. Dumping table-by-table
+        # in separate transactions produced referentially inconsistent backups.
+        async with tenant_session(bypass_rls=True) as session:
+            await session.execute(
+                text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            )
+            await session.execute(text("SET TRANSACTION READ ONLY"))
+            existing = await self._existing_tables(session)
+            tables_to_dump = [t for t in tables_to_dump if t in existing]
+            for table in tables_to_dump:
+                rows = await self._dump_table(table, session=session)
+                dumped_data[table] = rows
+                row_counts[table] = len(rows)
 
         # 1. Uncompressed JSON serialization
         raw_json = json.dumps(

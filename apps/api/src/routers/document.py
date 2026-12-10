@@ -32,8 +32,8 @@ from src.adapters.cache.config_cache import redis_client
 from src.adapters.telemetry.rate_limiter_dep import rate_limit
 from src.config import settings
 from src.container import (
-    celery_app,
     config_service,
+    dispatcher,
     document_repository,
     inference_orchestrator,
     ingest_file_sync,
@@ -133,6 +133,15 @@ async def upload_document(
 
     storage_path = await local_storage.save_file(tenantId, file.filename, content)
 
+    # Reserve ingestion capacity before the document row exists so a saturated
+    # Lite-mode queue returns 503 without leaving an orphan PENDING document.
+    try:
+        dispatcher.reserve_ingestion_slot()
+    except dispatcher.IngestionSaturatedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+        ) from exc
+
     doc_id = str(uuid.uuid4())
     now = datetime.now(UTC).isoformat()
     doc = Document(
@@ -148,25 +157,26 @@ async def upload_document(
         created_at=now,
         updated_at=now,
     )
-    await document_repository.create_document(tenantId, doc)
+    try:
+        await document_repository.create_document(tenantId, doc)
+    except Exception:
+        dispatcher.release_ingestion_slot()
+        raise
 
-    if celery_app is not None:
-        try:
-            celery_app.send_task(
-                "process_document",
-                args=[
-                    str(doc_id),
-                    tenantId,
-                    storage_path,
-                    str(file.content_type or ""),
-                ],
-                queue="ingestion.parse",
-            )
-        except Exception as exc:
-            logger.error(
-                f"Failed to dispatch Celery ingestion task for document '{doc_id}' on tenant '{tenantId}': {exc}",
-                exc_info=True,
-            )
+    try:
+        await dispatcher.dispatch_ingestion(
+            document_id=doc_id,
+            tenant_id=tenantId,
+            storage_path=storage_path,
+            file_content=content,
+            filename=file.filename,
+            mime_type=file.content_type or "application/octet-stream",
+            file_hash=file_hash,
+        )
+    except dispatcher.IngestionSaturatedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+        ) from exc
 
     response_payload = {
         "documentId": str(doc_id),
@@ -472,23 +482,36 @@ async def ingest_raw_document(
         clean_title += ext
 
     content_bytes = payload.content.encode("utf-8")
+    file_hash = hashlib.sha256(content_bytes).hexdigest()
     tags = list(payload.tags)
     if payload.source_url:
         tags.append(f"url:{payload.source_url}")
 
-    chunk_count = await ingest_file_sync(
+    existing = await document_repository.find_by_hash(tenantId, file_hash)
+    if existing:
+        return RawDocumentResponse(
+            document_id=existing.document_id,
+            filename=existing.filename,
+            chunk_count=0,
+            status="EXISTING",
+            message="Document content already indexed; returning the existing document.",
+        )
+
+    document_id = str(uuid.uuid4())
+    result = await ingest_file_sync(
         tenant_id=tenantId,
+        document_id=document_id,
         filename=clean_title,
         content_bytes=content_bytes,
+        file_hash=file_hash,
         mime_type=payload.mime_type,
         tags=tags,
     )
 
-    doc_id = str(uuid.uuid4())
     return RawDocumentResponse(
-        document_id=doc_id,
+        document_id=result.document_id,
         filename=clean_title,
-        chunk_count=chunk_count,
+        chunk_count=result.chunk_count,
         status="PROCESSED",
-        message=f"Successfully ingested and indexed {chunk_count} vector chunks.",
+        message=f"Successfully ingested and indexed {result.chunk_count} vector chunks.",
     )

@@ -3,14 +3,18 @@ import logging
 import re
 import secrets
 import time
+import uuid
 
 import httpx
 import jwt
 from fastapi import Depends, Header, HTTPException, Request, Security, status
 from fastapi.security import APIKeyHeader, SecurityScopes
 from jwt.exceptions import PyJWTError
+from sqlalchemy import select
 
+from src.adapters.database.connection import tenant_session
 from src.adapters.database.identity_repository import SqlIdentityProvider
+from src.adapters.database.models import UserDb
 from src.config import settings
 from src.domain.abstractions.exceptions import (
     AuthenticationError,
@@ -197,32 +201,40 @@ async def get_current_user(
                         logger.debug(f"Supabase auth user resolution failed: {exc}")
 
                 if payload:
+                    app_metadata = payload.get("app_metadata") or {}
                     tenant_id = (
                         payload.get("tenant_id")
                         or payload.get("custom:tenant_id")
-                        or payload.get("app_metadata", {}).get("tenant_id")
+                        or app_metadata.get("tenant_id")
                     )
                     user_id = payload.get("sub")
                     email = payload.get("email")
-                    roles = payload.get("roles") or payload.get("app_metadata", {}).get(
-                        "roles", ["client"]
+                    roles = (
+                        payload.get("roles")
+                        or app_metadata.get("roles")
+                        or ["client"]
                     )
                     scopes = payload.get(
                         "scopes",
                         ["document:read", "document:write", "chat:read", "chat:write"],
                     )
+                    groups = (
+                        payload.get("groups")
+                        or app_metadata.get("groups")
+                        or (payload.get("user_metadata") or {}).get("groups")
+                        or []
+                    )
+                    if not isinstance(groups, list):
+                        groups = [str(groups)]
 
                     if not tenant_id and (user_id or email):
-                        import uuid
-
+                        # Resolve an existing tenant user. Never create tenants,
+                        # users, or API keys from a login token: provisioning is
+                        # an explicit administrator action (DP-013).
                         from sqlalchemy import select
 
                         from src.adapters.database.connection import tenant_session
-                        from src.adapters.database.models import (
-                            ApiKeyDb,
-                            TenantDb,
-                            UserDb,
-                        )
+                        from src.adapters.database.models import UserDb
 
                         async with tenant_session(bypass_rls=True) as session:
                             stmt = select(UserDb).where(
@@ -230,51 +242,14 @@ async def get_current_user(
                                 | (UserDb.external_id == email)
                             )
                             res = await session.execute(stmt)
-                            user_db = res.scalar_one_or_none()
-                            if user_db:
-                                tenant_id = str(user_db.tenant_id)
-                                user_id = str(user_db.user_id)
-                            else:
-                                tenant_uuid = uuid.uuid4()
-                                user_uuid = uuid.uuid4()
-                                display_name = (
-                                    (email or "User").split("@")[0].capitalize()
-                                )
-                                external_id = user_id or email
-
-                                new_tenant = TenantDb(
-                                    tenant_id=tenant_uuid,
-                                    name=f"{display_name}'s Workspace",
-                                    tier="starter",
-                                    status="active",
-                                )
-                                session.add(new_tenant)
-
-                                new_user = UserDb(
-                                    user_id=user_uuid,
-                                    tenant_id=tenant_uuid,
-                                    external_id=external_id,
-                                    display_name=display_name,
-                                    is_active=True,
-                                )
-                                session.add(new_user)
-
-                                api_key = f"ret_live_{uuid.uuid4().hex}"
-                                key_hash = hashlib.sha256(api_key.encode()).hexdigest()
-                                new_key_db = ApiKeyDb(
-                                    key_id=uuid.uuid4(),
-                                    tenant_id=tenant_uuid,
-                                    name="Default Workspace Key",
-                                    prefix="ret_live_",
-                                    key_hash=key_hash,
-                                    role="client",
-                                    status="active",
-                                )
-                                session.add(new_key_db)
-                                await session.commit()
-
-                                tenant_id = str(tenant_uuid)
-                                user_id = str(user_uuid)
+                            user_db = res.scalars().first()
+                        if user_db is None:
+                            raise HTTPException(
+                                status_code=status.HTTP_403_FORBIDDEN,
+                                detail="tenant_not_provisioned",
+                            )
+                        tenant_id = str(user_db.tenant_id)
+                        user_id = str(user_db.user_id)
 
                     if not tenant_id:
                         raise AuthenticationError(
@@ -282,10 +257,11 @@ async def get_current_user(
                         )
 
                     user_ctx = UserContext(
-                        user_id=user_id or "unknown",
+                        user_id=user_id or "",
                         tenant_id=tenant_id,
                         roles=roles if isinstance(roles, list) else [str(roles)],
                         scopes=scopes if isinstance(scopes, list) else [str(scopes)],
+                        groups=[str(g) for g in groups],
                     )
                     request.state.user_context = user_ctx
                     return user_ctx
@@ -307,27 +283,68 @@ async def get_current_user(
         ) from e
 
 
-async def get_current_user_id(
-    x_user_id: str | None = Header(None, alias="X-User-ID"),
-    user_context: UserContext = Depends(get_current_user),
-) -> str | None:
-    """Extract X-User-ID from request headers.
-
-    Returns None for admin API keys (bypass user scoping).
-    Raises 401 if X-User-ID is missing for client API keys.
-    """
-    is_admin = "admin" in user_context.roles
-    if not is_admin and not x_user_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="X-User-ID header is required for client API keys.",
+async def _user_belongs_to_tenant(user_id: str, tenant_id: str) -> bool:
+    if not _UUID_RE.match(user_id) or not _UUID_RE.match(tenant_id):
+        return False
+    async with tenant_session(bypass_rls=True) as session:
+        stmt = select(UserDb.user_id).where(
+            UserDb.user_id == uuid.UUID(user_id),
+            UserDb.tenant_id == uuid.UUID(tenant_id),
+            UserDb.is_active.is_(True),
         )
-    if x_user_id and not _UUID_RE.match(x_user_id):
+        return (await session.execute(stmt)).first() is not None
+
+
+async def resolve_acl_identity(
+    user_context: UserContext,
+    x_user_id: str | None,
+) -> tuple[str | None, str]:
+    """Resolve the subject and role used for ACL and ownership checks.
+
+    A token-bound user is authoritative; `X-User-ID` is ignored. For service
+    API keys, a supplied delegated user must be an active member of the key's
+    tenant. `X-User-Role` is never read.
+    """
+    if user_context.user_id:
+        return user_context.user_id, user_context.role
+
+    if not x_user_id:
+        return None, user_context.role
+
+    if not _UUID_RE.match(x_user_id):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="X-User-ID must be a valid UUID.",
         )
-    return x_user_id
+
+    # Admin keys scoped to all tenants are explicitly trusted.
+    if user_context.tenant_id == "*" and "admin" in user_context.roles:
+        return x_user_id, user_context.role
+
+    if not await _user_belongs_to_tenant(x_user_id, user_context.tenant_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="X-User-ID does not belong to the authenticated tenant.",
+        )
+    return x_user_id, user_context.role
+
+
+async def get_current_user_id(
+    x_user_id: str | None = Header(None, alias="X-User-ID"),
+    user_context: UserContext = Depends(get_current_user),
+) -> str | None:
+    """Return the authenticated user subject for ownership checks.
+
+    JWT-bound users always map to their token subject. Service API keys may
+    delegate to an active tenant user via X-User-ID. Admin keys may omit it.
+    """
+    subject, _role = await resolve_acl_identity(user_context, x_user_id)
+    if subject is None and "admin" not in user_context.roles:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="X-User-ID header is required for client API keys.",
+        )
+    return subject
 
 
 async def verify_tenant_isolation(

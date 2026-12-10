@@ -274,6 +274,8 @@ async def compute_admin_grounding_diff(
         "entailed_claims": res.entailed_claims,
         "contradicted_claims": res.contradicted_claims,
         "neutral_claims": res.neutral_claims,
+        "evaluation_mode": res.evaluation_mode,
+        "metric_kind": res.metric_kind,
         "faithfulness_score": res.faithfulness_score,
         "hallucination_index": res.hallucination_index,
         "claims": [

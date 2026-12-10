@@ -1,0 +1,40 @@
+name: Diagnose pytest hang
+
+on:
+  workflow_dispatch:
+
+jobs:
+  shard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        file:
+          - tests/test_community_summarizer.py
+          - tests/test_compliance.py
+          - tests/test_compliance_vault.py
+          - tests/test_config_encryption_and_storage.py
+          - tests/test_config_system.py
+          - tests/test_consensus_loop.py
+          - tests/test_context_compression_encryption.py
+          - tests/test_contextual_chunking_and_attribution.py
+          - tests/test_contextual_retrieval.py
+          - tests/test_convex_hybrid_fusion.py
+          - tests/test_corrective_retrieval.py
+          - tests/test_crag_reflection.py
+          - tests/test_dag_workflow.py
+          - tests/test_data_connectors.py
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install dependencies
+        working-directory: apps/api
+        run: uv sync --frozen
+
+      - name: pytest
+        working-directory: apps/api
+        run: uv run python -m pytest "${{ matrix.file }}" -q -o faulthandler_timeout=60

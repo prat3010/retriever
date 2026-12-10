@@ -188,6 +188,15 @@ async def test_worker_ingestion_with_contextual_retrieval(
                     "chunk_size": 200,
                     "chunk_overlap": 20,
                 },
+                # Keep metadata extraction local. An empty list falls back to
+                # the default LLM extractor, which makes a real OpenAI request.
+                "metadata_extractors": [
+                    {
+                        "name": "doc_kind",
+                        "extractor_type": "regex",
+                        "pattern": "(?i)(test)",
+                    }
+                ],
                 "ai_provider": {
                     "api_key": "mock-ai-key",
                     "default_model": "gemini-1.5-flash",

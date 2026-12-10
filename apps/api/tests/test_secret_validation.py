@@ -129,6 +129,44 @@ def test_bootstrap_secrets_writes_private_file_and_never_overwrites(tmp_path):
     assert second.stdout.strip() == str(secrets_file)
 
 
+def test_reconcile_runtime_secrets_fills_only_missing_values(tmp_path):
+    script = REPO_ROOT / "scripts" / "reconcile_runtime_secrets.py"
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "ADMIN_MASTER_KEY=existing-admin-key\n"
+        "BACKUP_ENCRYPTION_KEY=\n"
+        "UNRELATED=keep-me\n",
+        encoding="utf-8",
+    )
+
+    result = subprocess.run(
+        [sys.executable, str(script), str(env_file)],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    content = env_file.read_text(encoding="utf-8")
+    assert "ADMIN_MASTER_KEY=existing-admin-key" in content
+    assert "UNRELATED=keep-me" in content
+    assert content.count("BACKUP_ENCRYPTION_KEY=") == 1
+    for key in (
+        "SECRET_KEY",
+        "KEY_ENCRYPTION_KEY",
+        "STORAGE_HMAC_KEY",
+        "BACKUP_ENCRYPTION_KEY",
+        "ATTESTATION_AUTHORITY_SEED",
+    ):
+        assert re.search(rf"^{key}=\S+", content, re.MULTILINE), key
+
+    assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
+    for line in content.splitlines():
+        if "=" in line and not line.startswith("#"):
+            key, _, value = line.partition("=")
+            if key != "ADMIN_MASTER_KEY":
+                assert value not in result.stdout, key
+
+
 def test_compose_has_no_plaintext_secret_defaults():
     compose = (REPO_ROOT / "docker-compose.yml").read_text()
 

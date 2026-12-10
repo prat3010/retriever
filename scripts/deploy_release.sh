@@ -61,6 +61,11 @@ else
     pip install --no-cache-dir -e apps/api 2>&1 | tail -n 15
 fi
 
+# 5.5 Reconcile secrets introduced after the host's initial bootstrap. Existing
+# values are never overwritten; missing keys are generated with mode 0600.
+echo "🔐 Reconciling runtime secrets..."
+python3 scripts/reconcile_runtime_secrets.py "$SHARED_ENV"
+
 # 6. Execute database migrations
 echo "🗄️ Executing Alembic database migrations..."
 if [ -f "alembic.ini" ]; then

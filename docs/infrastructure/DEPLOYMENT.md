@@ -251,6 +251,8 @@ curl http://localhost:8000/health/readiness
 
 Production deploys are automated: pushing to `main` with changes under `apps/api/`, `packages/`, or `workers/` triggers `.github/workflows/deploy-api.yml`, which SSHes into the Oracle VM (deploy key in GitHub Secrets), pulls, and restarts `retriever-api`.
 
+Before migrations, `scripts/deploy_release.sh` runs `scripts/reconcile_runtime_secrets.py`. It fills only missing or blank required secrets in `/opt/retriever/.env`, never overwrites existing values, and keeps the file at mode `0600`. This is how hosts bootstrapped before DP-007 receive keys such as `BACKUP_ENCRYPTION_KEY`.
+
 Manual update (for emergency local fixes):
 
 ```sh

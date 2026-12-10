@@ -9,6 +9,7 @@ on:
 jobs:
   backend-api:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -31,7 +32,7 @@ jobs:
 
       - name: pytest
         working-directory: apps/api
-        run: uv run python -m pytest tests/ -q -m "not integration"
+        run: uv run python -m pytest tests/ -q -m "not integration" -o faulthandler_timeout=90
 
   background-workers:
     runs-on: ubuntu-latest

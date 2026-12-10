@@ -1,0 +1,2 @@
+# tiktoken verifies the SHA-256 of this cache file; never normalize line endings.
+packages/processing-core/src/processing_core/data/tiktoken/* -text

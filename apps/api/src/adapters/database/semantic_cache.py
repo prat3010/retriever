@@ -184,7 +184,9 @@ class PgSemanticCacheAdapter(SemanticCacheProvider):
                     DELETE FROM semantic_cache
                     WHERE tenant_id = :tenant_id
                     AND search_results @> jsonb_build_array(
-                        jsonb_build_object('document_id', :document_id)
+                        jsonb_build_object(
+                            'document_id', CAST(:document_id AS text)
+                        )
                     )
                     """
                 ),

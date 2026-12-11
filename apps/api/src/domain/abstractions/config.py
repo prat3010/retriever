@@ -12,7 +12,10 @@ class FeatureFlags(BaseModel):
     enable_reranking: bool = True
     enable_sse_streaming: bool = True
     enable_web_search: bool = True
-    enable_self_query: bool = True
+    # Self-query asks an LLM to invent metadata filters from free text. Leave
+    # it opt-in: an unvalidated hallucinated filter makes valid documents
+    # disappear from results.
+    enable_self_query: bool = False
     enable_query_rewriting: bool = False
     enable_corrective_retrieval: bool = False
     enable_query_intent: bool = False

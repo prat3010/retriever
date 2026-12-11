@@ -165,7 +165,13 @@ class HybridSearchService:
 
         # 0. Speculative pre-retrieval execution: fan-out Self-Query, HyDE, and Raw Query Embedding concurrently
         async def _run_self_query() -> list[MetadataFilter]:
-            if query.enable_self_query and self.self_query:
+            # Without a tenant metadata schema there is nothing to filter on,
+            # and an unconstrained LLM invents fields that hide valid results.
+            if (
+                query.enable_self_query
+                and self.self_query
+                and query.allowed_filter_fields
+            ):
                 return await self._parse_self_query(query.query)
             return []
 
@@ -209,6 +215,8 @@ class HybridSearchService:
         )
 
         if parsed_filters:
+            allowed = set(query.allowed_filter_fields)
+            parsed_filters = [f for f in parsed_filters if f.field in allowed]
             query.filters = query.filters + parsed_filters
 
         # Check semantic cache table using raw query embedding

@@ -34,6 +34,9 @@ class SearchQuery(BaseModel):
     top_k: int = 10
     filters: list[MetadataFilter] = Field(default_factory=list)
     tags: list[str] = Field(default_factory=list)
+    # Metadata fields the tenant actually extracts. Self-query filters for any
+    # other field are hallucinations and must never be applied.
+    allowed_filter_fields: list[str] = Field(default_factory=list)
     enable_hybrid: bool = True
     enable_reranking: bool = True
     enable_self_query: bool = False

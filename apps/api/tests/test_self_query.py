@@ -23,6 +23,12 @@ def test_self_query_provider_abstract() -> None:
     assert hasattr(SelfQueryProvider, "parse_query")
 
 
+def test_self_query_is_opt_in_by_default() -> None:
+    from src.domain.abstractions.config import FeatureFlags
+
+    assert FeatureFlags().enable_self_query is False
+
+
 # ── Step 2: LLMSelfQueryAdapter ───────────────────────────────────────
 
 
@@ -117,6 +123,7 @@ async def test_search_injects_parsed_filters_when_enabled() -> None:
         query="invoices from 2025",
         tenant_id="t1",
         enable_self_query=True,
+        allowed_filter_fields=["doc_type"],
     )
     await service.search(query)
 
@@ -124,6 +131,62 @@ async def test_search_injects_parsed_filters_when_enabled() -> None:
     passed_query = service._fan_out_search.call_args[0][0]
     assert len(passed_query.filters) == 1
     assert passed_query.filters[0].field == "doc_type"
+
+
+@pytest.mark.asyncio
+async def test_search_drops_filters_outside_tenant_schema() -> None:
+    mock_self_query = AsyncMock(spec=SelfQueryProvider)
+    mock_self_query.parse_query.return_value = [
+        MetadataFilter(field="doc_type", operator="eq", value="invoice"),
+        MetadataFilter(field="database_type", operator="eq", value="SQLite"),
+    ]
+
+    service = HybridSearchService(
+        vector_search=AsyncMock(),
+        keyword_search=AsyncMock(),
+        embedder=AsyncMock(),
+        reranker=AsyncMock(),
+        self_query=mock_self_query,
+    )
+    service._fan_out_search = AsyncMock(return_value=([], []))  # type: ignore
+    service._fuse_results = MagicMock(return_value=[])
+    service._determine_strategy = MagicMock(return_value="vector_only")
+
+    query = SearchQuery(
+        query="sovereign SQLite offline retrieval",
+        tenant_id="t1",
+        enable_self_query=True,
+        allowed_filter_fields=["doc_type"],
+    )
+    await service.search(query)
+
+    passed_query = service._fan_out_search.call_args[0][0]
+    assert [f.field for f in passed_query.filters] == ["doc_type"]
+
+
+@pytest.mark.asyncio
+async def test_search_skips_self_query_without_metadata_schema() -> None:
+    mock_self_query = AsyncMock(spec=SelfQueryProvider)
+
+    service = HybridSearchService(
+        vector_search=AsyncMock(),
+        keyword_search=AsyncMock(),
+        embedder=AsyncMock(),
+        reranker=AsyncMock(),
+        self_query=mock_self_query,
+    )
+    service._fan_out_search = AsyncMock(return_value=([], []))  # type: ignore
+    service._fuse_results = MagicMock(return_value=[])
+    service._determine_strategy = MagicMock(return_value="vector_only")
+
+    query = SearchQuery(
+        query="sovereign SQLite offline retrieval",
+        tenant_id="t1",
+        enable_self_query=True,
+    )
+    await service.search(query)
+
+    mock_self_query.parse_query.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -163,7 +226,10 @@ async def test_search_skips_when_no_provider() -> None:
     service._determine_strategy = MagicMock(return_value="vector_only")
 
     query = SearchQuery(
-        query="invoices from 2025", tenant_id="t1", enable_self_query=True
+        query="invoices from 2025",
+        tenant_id="t1",
+        enable_self_query=True,
+        allowed_filter_fields=["doc_type"],
     )
     await service.search(query)
 
@@ -192,6 +258,7 @@ async def test_search_merges_parsed_with_existing_filters() -> None:
         query="invoices from 2025",
         tenant_id="t1",
         enable_self_query=True,
+        allowed_filter_fields=["date_reference"],
         filters=[MetadataFilter(field="doc_type", operator="eq", value="invoice")],
     )
     await service.search(query)

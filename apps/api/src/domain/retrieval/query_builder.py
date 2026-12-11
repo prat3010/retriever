@@ -39,6 +39,14 @@ def build_search_query(
     if enable_colbert_rerank is not None:
         resolved_colbert = enable_colbert_rerank
 
+    allowed_filter_fields = sorted(
+        {
+            field
+            for extractor in (getattr(tenant_config, "metadata_extractors", None) or [])
+            for field in (getattr(extractor, "schema_definition", None) or {})
+        }
+    )
+
     return SearchQuery(
         query=payload.query,
         tenant_id=tenantId,
@@ -49,6 +57,7 @@ def build_search_query(
         top_k=top_k if top_k is not None else tenant_config.retrieval_settings.top_k,
         filters=payload.filters,
         tags=payload.tags,
+        allowed_filter_fields=allowed_filter_fields,
         enable_hybrid=tenant_config.feature_flags.enable_hybrid_search,
         enable_reranking=tenant_config.feature_flags.enable_reranking,
         enable_bm25=tenant_config.bm25_settings.enable_bm25,

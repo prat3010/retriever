@@ -95,7 +95,7 @@ TENANT_ID="$(curl -fsS -X POST "$BASE/v1/tenants" \
     -d '{"name":"Smoke Lite"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["tenantId"])')"
 
 echo "▶️ Issuing a tenant API key..."
-API_KEY="$(curl -fsS -X POST "$BASE/v1/tenants/$TENANT_ID/api-keys" \
+API_KEY="$(curl -fsS -X POST "$BASE/v1/admin/tenants/$TENANT_ID/api-keys" \
     -H "X-Admin-Master-Key: $ADMIN_MASTER_KEY" \
     -H 'Content-Type: application/json' \
     -d '{"name":"smoke"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["apiKey"])')"

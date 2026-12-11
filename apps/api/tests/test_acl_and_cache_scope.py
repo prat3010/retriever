@@ -187,6 +187,9 @@ async def test_purge_document_cache_is_tenant_and_document_scoped():
     assert "DELETE FROM semantic_cache" in sql_text
     assert "tenant_id = :tenant_id" in sql_text
     assert "document_id" in sql_text
+    # Postgres cannot infer the type of a bare parameter inside
+    # jsonb_build_object, so the cast is required for the delete to run.
+    assert "CAST(:document_id AS text)" in sql_text
     assert params == {"tenant_id": TENANT, "document_id": "doc-123"}
 
 

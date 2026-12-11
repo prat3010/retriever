@@ -35,6 +35,11 @@ async def record_chunk_tombstones(
         DocumentChunkDb.tenant_id,
         DocumentChunkDb.chunk_id,
         func.nextval("document_chunks_sync_seq").label("sync_seq"),
+        # Client-side column defaults are evaluated once per statement, which
+        # would insert the same primary key for every row. Let Postgres
+        # generate a unique tombstone id and timestamp per selected chunk.
+        func.gen_random_uuid().label("tombstone_id"),
+        func.now().label("deleted_at"),
     ).where(DocumentChunkDb.tenant_id == tenant_uuid)
 
     if document_id is not None:
@@ -48,7 +53,7 @@ async def record_chunk_tombstones(
 
     result = await session.execute(
         insert(DocumentChunkTombstoneDb).from_select(
-            ["tenant_id", "chunk_id", "sync_seq"], stmt
+            ["tenant_id", "chunk_id", "sync_seq", "tombstone_id", "deleted_at"], stmt
         )
     )
     return result.rowcount or 0

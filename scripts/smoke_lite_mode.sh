@@ -13,6 +13,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+# The production systemd unit supplies this PYTHONPATH; a bare shell on the
+# host does not, and uvloop would fail to import processing_core.
+export PYTHONPATH="$ROOT/apps/api:$ROOT/packages/processing-core/src${PYTHONPATH:+:$PYTHONPATH}"
+
 PORT="${SMOKE_PORT:-8099}"
 BASE="http://127.0.0.1:$PORT"
 LOG_FILE="$(mktemp)"

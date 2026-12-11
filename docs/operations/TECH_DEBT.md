@@ -284,6 +284,10 @@ is `None`. No abuse protection on the deployed instance.
 `graph_triples`; subquery policies on `eval_questions`/`eval_run_results`
 through their parent tables.*
 
+*Follow-up (2026-12-11): `graph_triples` existed in the ORM metadata but had no
+Alembic migration, so migrated deployments lacked the table entirely. Migration
+`w1x2y3z4a5b6` creates it with its indexes and the same tenant RLS policy.*
+
 ### ~~Global exception handler leaks full tracebacks to clients~~ (Fixed in v0.36.0)
 **File:** `apps/api/src/main.py:99-103`
 

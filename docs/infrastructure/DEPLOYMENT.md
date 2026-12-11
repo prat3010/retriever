@@ -54,12 +54,17 @@ Check the resolved mode and reasons:
 curl -s http://127.0.0.1:8000/health/capabilities | python3 -m json.tool
 ```
 
-Run the Lite smoke test (starts the API against an unreachable Redis, provisions a tenant, uploads a document, checks search and readiness):
+Run the Lite smoke test (starts the API against an unreachable Redis, provisions a tenant, uploads a document, checks search and readiness). It needs a reachable Postgres:
 
 ```sh
 cd /opt/retriever
-./scripts/smoke_lite_mode.sh
+SMOKE_DATABASE_URL="postgresql+asyncpg://user:pass@host:5432/db" \
+  ./scripts/smoke_lite_mode.sh
 ```
+
+Use a disposable database where possible. The script creates a tenant named
+`Smoke Lite`, uploads and deletes one document, and leaves the tenant behind.
+If you run it against the production database, delete that tenant afterwards.
 
 Secrets are generated once, written with mode `0600`, and never printed or overwritten:
 
@@ -365,7 +370,7 @@ Applied on the live server:
 There is no separate staging server. The recommended process:
 
 1. Run the repo locally (dev machine) with the same `.env` template — this is the fastest feedback loop.
-2. Push to a feature branch; `ci.yml` runs lint + tests (407 tests) on every PR.
+2. Push to a feature branch; `ci.yml` runs lint + tests (987 tests) on every PR.
 3. Merge to `main` → `deploy-api.yml` auto-deploys to Oracle and runs a post-deploy smoke test (liveness + readiness).
 
 If a true isolated staging is ever needed, deploy a second Oracle free-tier VM following this guide and swap `CORS_ORIGINS`/`DATABASE_URL` to point at a separate Supabase project.

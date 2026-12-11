@@ -4,6 +4,13 @@ All notable changes to the Retriever RAG backend platform will be documented in 
 
 ## [Unreleased]
 
+### Fixed
+- **Lite-mode deletion and cache purging**:
+  - `document_chunk_tombstones` now generates a UUID per row, so deleting a multi-chunk document no longer collides on the primary key.
+  - `purge_document_cache` casts its document ID inside `jsonb_build_object`, so Postgres can infer the parameter type.
+- **Schema drift repair** (`apps/api/alembic/versions/w1x2y3z4a5b6_repair_graph_triples_and_semantic_cache.py`): creates `graph_triples` with its indexes and RLS policy, and converts `semantic_cache.embedding` from a float array to `vector(768)`.
+- **Lite smoke script**: uses the admin API-key route and exports the monorepo `PYTHONPATH`, so it runs from a bare host shell.
+
 ### Removed
 - **Nuclear Purge of In-Memory Simulation Subsystems (Authentic Engineering Realignment)**:
   - Permanently removed 8 speculative, in-memory algorithmic simulations that violated our authentic production standards:
@@ -21,6 +28,7 @@ All notable changes to the Retriever RAG backend platform will be documented in 
   - Deleted 9 dead Pytest suites and updated all platform battery tests to assert exactly 33 authentic platform batteries.
 
 ### Changed
+- **Self-query is opt-in and schema-gated**: `enable_self_query` defaults to `False`; it only runs when the tenant declares metadata extractors, and parsed filters outside that schema are dropped. An unconstrained LLM invented fields (`database_type`, `connectivity`) and hid every valid result.
 - **Architectural Grounding & Battery Catalog Realignment**:
   - Realigned the official platform battery catalog to **33 genuine, verified production engines** backed by authentic PostgreSQL 16 + pgvector, Celery, Docling OCR, ONNX ColBERT, and local Ollama embeddings.
   - Rebranded Battery #26 to **"Cryptographic Grounding & Tamper-Proof Audit Chain"** (`zkp_vector_attestation`), grounding its algorithmic foundation in authentic deterministic binary Merkle inclusion proofs and Ed25519-signed Grounding Certificates.

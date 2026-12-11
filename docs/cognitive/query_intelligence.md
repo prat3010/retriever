@@ -74,6 +74,13 @@ Extracts structured filters automatically from natural language:
 }
 ```
 
+> **Implementation note (2026-12-11):** Self-query is opt-in
+> (`enable_self_query=False` by default) and only runs when the tenant declares
+> metadata extractors. Parsed filters for fields outside that schema are
+> discarded. Without that gate, the LLM invents plausible-sounding fields
+> (`database_type`, `connectivity`, `data_sovereignty`) and hides every valid
+> document.
+
 ---
 
 ### 2.3 Corrective RAG (CRAG) External Fallback

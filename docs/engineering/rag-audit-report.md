@@ -5,6 +5,12 @@
 **System:** Retriever (monorepo at `/Users/prateeksharma/Developer/retriever`)  
 **Maturity:** Advanced RAG (Production-Ready, with gaps toward Agentic)
 
+> **Revision (2026-12-11):** R-7 was reversed. Lite-mode smoke testing showed an
+> unconstrained LLM inventing metadata fields (`database_type`, `connectivity`)
+> that hid every valid result. `enable_self_query` now defaults to `False` and
+> only runs when the tenant declares metadata extractors; filters outside that
+> schema are dropped. The remaining findings stand.
+
 ---
 
 ## Table of Contents
@@ -109,7 +115,7 @@
 | R-4 | **No query expansion** | (missing feature) | **Critical** | 🟢 Completed | HyDE implemented: LLM generates hypothetical document, used for embedding. Wire via `QueryRewriterProvider` + `LLMQueryRewriterAdapter`. |
 | R-5 | **No MMR diversity sampling** | `search_service.py:98-99` | **Medium** | 🟢 Completed | TF-IDF cosine MMR between reranker and trim. Configurable lambda, per-tenant flag. |
 | R-6 | **Self-query uses the same LLM as generation** | `self_query_adapter.py:28-29` | **Medium** | 🟢 Completed | Defaults to `meta-llama/llama-3.3-70b-instruct` independently of generation model. |
-| R-7 | **Self-query defaults to disabled** | `config.py:12` | **Low** | 🟢 Completed | Flipped `enable_self_query` to `True` by default. |
+| R-7 | **Self-query defaults to disabled** | `config.py:12` | **Low** | 🔁 Reversed (2026-12-11) | Now opt-in again. Self-query runs only when the tenant declares metadata extractors, and filters outside that schema are discarded so hallucinated fields cannot hide valid documents. |
 | R-8 | **Semantic cache has no invalidation on data update** | `semantic_cache.py` | **High** | 🟢 Completed | Worker `DELETE FROM semantic_cache WHERE tenant_id = :tenant_id` on successful document re-index. |
 | R-9 | **Web search fallback defaults to disabled** | `config.py:11` | **Low** | 🟢 Completed | Flipped `enable_web_search` to `True` by default. |
 
@@ -210,7 +216,7 @@ Items in this section are low effort (minutes to a few hours), high impact, and 
 | Priority | ID | Fix | File(s) | Effort | Impact | Status |
 |----------|----|-----|---------|--------|--------|--------|
 | P0 | G-1 | **Replace `len//4` with actual tiktoken** in `_estimate_tokens` | `prompt_builder.py:18-21` | 10 min | Prevents false-positive compression | 🟢 Completed |
-| P0 | R-7 | **Enable self-query by default** (`enable_self_query: True`) | `config.py:12` | 5 min | Major recall improvement | 🟢 Completed |
+| P0 | R-7 | **Enable self-query by default** (`enable_self_query: True`) | `config.py:12` | 5 min | Major recall improvement | 🔁 Reversed (2026-12-11) — see revision note |
 | P0 | R-9 | **Enable web search by default** (`enable_web_search: True`) | `config.py:11` | 5 min | Zero-effort hallucination guardrail | 🟢 Completed |
 | P1 | R-3 | **Increase candidate pool for reranker** — retrieve `top_k * multiplier`, rerank to `top_k` | `search_service.py`, `config.py`, `retrieval.py` | 30 min | Fixes missed-recall ceiling | 🟢 Completed |
 | P1 | C-1 | **Fix semantic chunker sentence-split regex** | `chunker.py:165` | 30 min | Reduces garbage chunk boundaries | 🟢 Completed |
@@ -393,7 +399,7 @@ These are new findings not present in `TECH_DEBT.md`, `ROADMAP.md`, or `PROJECT_
 | R-4 | No query expansion | This report only | 🟢 Completed |
 | R-5 | No MMR diversity | `TECH_DEBT.md` | 🟢 Completed |
 | R-6 | Self-query same model as generation | `TECH_DEBT.md` | 🟢 Completed |
-| R-7 | Self-query disabled by default | Fix immediately | 🟢 Completed |
+| R-7 | Self-query disabled by default | Fix immediately | 🔁 Reversed (2026-12-11) — opt-in and schema-gated |
 | R-8 | Semantic cache no invalidation | `TECH_DEBT.md` | 🟢 Completed |
 | R-9 | Web search disabled by default | Fix immediately | 🟢 Completed |
 | G-1 | `len//4` token estimation | Fix immediately | 🟢 Completed |

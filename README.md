@@ -95,7 +95,9 @@ curl -s http://localhost:8000/health/readiness
 End-to-end Lite smoke test (provisions a tenant, uploads, indexes, searches):
 
 ```bash
-./scripts/smoke_lite_mode.sh
+# Defaults to postgresql+asyncpg://postgres:postgres@localhost:5432/retriever_test
+SMOKE_DATABASE_URL="postgresql+asyncpg://user:pass@host:5432/db" \
+  ./scripts/smoke_lite_mode.sh
 ```
 
 Full operator details: [`docs/operations/LEAN_MODE.md`](docs/operations/LEAN_MODE.md).

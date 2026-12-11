@@ -24,6 +24,9 @@ The script starts the API with `DEPLOYMENT_MODE=lite` against an intentionally
 unreachable Redis, asserts readiness and `/health/capabilities`, provisions a
 tenant, uploads a document, waits for `INDEXED`, searches it, and deletes it.
 It needs `SMOKE_DATABASE_URL` (or a local `retriever_test` database) and Ollama.
+Use a disposable database where possible. The script creates a `Smoke Lite`
+tenant and deletes only the document, so remove the tenant afterwards if you
+point it at a shared database.
 
 ## Manual quickstart
 

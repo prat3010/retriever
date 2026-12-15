@@ -5,6 +5,8 @@ monthly tokens, daily requests) against tenant quota settings, and raises
 QuotaExceededError (HTTP 402/429) or returns soft limit warnings.
 """
 
+import asyncio
+
 from src.domain.abstractions.config import TenantConfiguration, TenantQuotaSettings
 from src.domain.abstractions.exceptions import QuotaExceededError
 from src.domain.abstractions.quota import QuotaRepository
@@ -88,6 +90,27 @@ class QuotaService:
         Returns soft limit warning string if usage exceeds soft_limit_percentage.
         """
         quotas: TenantQuotaSettings = config.quota_settings
+
+        if quotas.max_daily_requests is not None and quotas.max_monthly_tokens is not None:
+            daily_reqs, monthly_tokens = await asyncio.gather(
+                self.get_daily_request_usage(tenant_id),
+                self.get_monthly_token_usage(tenant_id),
+            )
+            if daily_reqs + 1 > quotas.max_daily_requests:
+                raise QuotaExceededError(
+                    resource_type="daily_requests",
+                    usage=daily_reqs + 1,
+                    limit=quotas.max_daily_requests,
+                    status_code=429,
+                )
+            if monthly_tokens + estimated_tokens > quotas.max_monthly_tokens:
+                raise QuotaExceededError(
+                    resource_type="monthly_tokens",
+                    usage=monthly_tokens + estimated_tokens,
+                    limit=quotas.max_monthly_tokens,
+                    status_code=429,
+                )
+            return None
 
         if quotas.max_daily_requests is not None:
             daily_reqs = await self.get_daily_request_usage(tenant_id)

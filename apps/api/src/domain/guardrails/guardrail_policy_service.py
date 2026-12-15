@@ -6,6 +6,7 @@ Conforms strictly to Hexagonal boundaries.
 """
 
 import logging
+import time
 from datetime import UTC, datetime
 from typing import Any
 
@@ -166,18 +167,29 @@ class GuardrailPolicyService:
         self._adapter = adapter
         self._repository = repository
         self._configs: dict[str, TenantGuardrailsConfig] = {}
+        self._config_cached_at: dict[str, float] = {}
+        self._config_ttl_seconds = 60.0
         self._violations: dict[str, list[GuardrailViolation]] = {}
 
     async def aget_tenant_config(self, tenant_id: str) -> TenantGuardrailsConfig:
         """Fetch tenant guardrail config from persistent repository or initialize defaults."""
+        cached_at = self._config_cached_at.get(tenant_id)
+        if (
+            cached_at is not None
+            and (time.monotonic() - cached_at) < self._config_ttl_seconds
+            and tenant_id in self._configs
+        ):
+            return self._configs[tenant_id]
         if self._repository is not None:
             stored = await self._repository.get_config(tenant_id)
             if stored is not None:
                 self._configs[tenant_id] = stored
+                self._config_cached_at[tenant_id] = time.monotonic()
                 return stored
         cfg = self.get_tenant_config(tenant_id)
         if self._repository is not None:
             await self._repository.save_config(tenant_id, cfg)
+        self._config_cached_at[tenant_id] = time.monotonic()
         return cfg
 
     async def aupdate_tenant_config(
@@ -188,6 +200,7 @@ class GuardrailPolicyService:
         updated = self.update_tenant_config(tenant_id, updates)
         if self._repository is not None:
             await self._repository.save_config(tenant_id, updated)
+        self._config_cached_at[tenant_id] = time.monotonic()
         return updated
 
     async def aget_telemetry(self, tenant_id: str) -> dict[str, Any]:

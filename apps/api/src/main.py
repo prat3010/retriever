@@ -269,5 +269,9 @@ _STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 async def serve_widget() -> FileResponse:
     widget_file = _STATIC_DIR / "widget.js"
     if widget_file.exists():
-        return FileResponse(widget_file, media_type="application/javascript")
+        return FileResponse(
+            widget_file,
+            media_type="application/javascript",
+            headers={"Cache-Control": "no-cache"},
+        )
     raise HTTPException(status_code=404, detail="widget.js not found")

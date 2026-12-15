@@ -30,6 +30,7 @@ class OpenAILLMAdapter(LlmProvider):
         self._api_key = api_key
         self._base_url = base_url
         self._async_client: openai.AsyncOpenAI | None = None
+        self._clients: dict[tuple[str, str], openai.AsyncOpenAI] = {}
 
     @property
     def client(self) -> openai.AsyncOpenAI:
@@ -51,18 +52,26 @@ class OpenAILLMAdapter(LlmProvider):
         url = base_url or self._base_url
         if url and not url.endswith("/"):
             url = f"{url}/"
-        if api_key and api_key != self._api_key:
-            kwargs: dict[str, Any] = {"api_key": api_key}
-            if url:
-                kwargs["base_url"] = url
-            return openai.AsyncOpenAI(**kwargs)
-        if url and url != (
+        effective_key = api_key or self._api_key
+        default_url = (
             self._base_url + "/"
             if self._base_url and not self._base_url.endswith("/")
             else self._base_url
-        ):
-            return openai.AsyncOpenAI(api_key=self._api_key, base_url=url)
-        return self.client
+        )
+        if effective_key == self._api_key and (not url or url == default_url):
+            return self.client
+        cache_key = (effective_key, url or "")
+        cached = self._clients.get(cache_key)
+        if cached is not None:
+            return cached
+        kwargs: dict[str, Any] = {"api_key": effective_key}
+        if url:
+            kwargs["base_url"] = url
+        created = openai.AsyncOpenAI(**kwargs)
+        if len(self._clients) >= 64:
+            self._clients.pop(next(iter(self._clients)))
+        self._clients[cache_key] = created
+        return created
 
     async def generate(
         self, request: InferenceRequest, configuration: dict[str, Any]

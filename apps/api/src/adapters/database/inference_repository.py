@@ -4,6 +4,7 @@ Implements ChatSessionRepository, PromptTemplateRegistry, and
 InferenceLogWriter ports using SQLAlchemy ORM with RLS enforcement.
 """
 
+import time
 import uuid
 from datetime import datetime
 
@@ -32,11 +33,19 @@ from src.domain.abstractions.inference import (
 
 
 class SqlPromptTemplateRegistry(PromptTemplateRegistry):
-    """SQLAlchemy-backed prompt template registry."""
+    """SQLAlchemy-backed prompt template registry with short-TTL caching."""
+
+    def __init__(self, ttl_seconds: float = 60.0) -> None:
+        self._ttl_seconds = ttl_seconds
+        self._cache: dict[tuple[str, str], tuple[float, PromptTemplate | None]] = {}
 
     async def get_template(
         self, tenant_id: str, name: str, bypass_rls: bool = False
     ) -> PromptTemplate | None:
+        cache_key = (tenant_id, name)
+        cached = self._cache.get(cache_key)
+        if cached is not None and (time.monotonic() - cached[0]) < self._ttl_seconds:
+            return cached[1]
         async with tenant_session(
             tenant_id=tenant_id, bypass_rls=bypass_rls
         ) as session:
@@ -46,16 +55,20 @@ class SqlPromptTemplateRegistry(PromptTemplateRegistry):
             )
             result = await session.execute(stmt)
             row = result.scalar_one_or_none()
-            if not row:
-                return None
-            return PromptTemplate(
-                prompt_id=str(row.prompt_id),
-                tenant_id=str(row.tenant_id),
-                name=row.name,
-                content=row.content,
-                is_system_prompt=row.is_system_prompt,
-                is_locked=getattr(row, "is_locked", False),
+            tpl = (
+                PromptTemplate(
+                    prompt_id=str(row.prompt_id),
+                    tenant_id=str(row.tenant_id),
+                    name=row.name,
+                    content=row.content,
+                    is_system_prompt=row.is_system_prompt,
+                    is_locked=getattr(row, "is_locked", False),
+                )
+                if row
+                else None
             )
+            self._cache[cache_key] = (time.monotonic(), tpl)
+            return tpl
 
     async def save_template(
         self, tenant_id: str, template: PromptTemplate, bypass_rls: bool = False
@@ -85,6 +98,7 @@ class SqlPromptTemplateRegistry(PromptTemplateRegistry):
                     )
                 )
             await session.flush()
+            self._cache.pop((tenant_id, template.name), None)
 
     async def list_templates(
         self, tenant_id: str, bypass_rls: bool = False
@@ -128,6 +142,7 @@ class SqlPromptTemplateRegistry(PromptTemplateRegistry):
                 return False
             await session.delete(row)
             await session.flush()
+            self._cache.pop((tenant_id, name), None)
             return True
 
 

@@ -5,6 +5,7 @@ LLM dispatch (with fallback), citation validation, cost calculation,
 and telemetry logging. Depends only on domain abstractions.
 """
 
+import asyncio
 import time
 from collections import defaultdict
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -150,7 +151,31 @@ class InferenceOrchestrator:
         system_prompt_name: str,
     ) -> tuple[list[ChatMessage], TenantConfiguration, dict]:
         model_config = tenant_config.ai_provider
-        history = await self.session_repo.get_messages(tenant_id, session_id)
+        parent_ids = (
+            [
+                c.metadata.get("parent_chunk_id")
+                for c in context_chunks
+                if c.metadata and c.metadata.get("parent_chunk_id")
+            ]
+            if self.doc_repo
+            else []
+        )
+
+        async def _fetch_parents() -> dict[str, str]:
+            if not parent_ids or not self.doc_repo:
+                return {}
+            try:
+                parent_chunks = await self.doc_repo.get_chunks_by_ids(
+                    tenant_id, parent_ids
+                )
+                return {pc.chunk_id: pc.content for pc in parent_chunks}
+            except Exception:
+                return {}
+
+        history, parent_map = await asyncio.gather(
+            self.session_repo.get_messages(tenant_id, session_id),
+            _fetch_parents(),
+        )
 
         summarize_after = tenant_config.retrieval_settings.summarize_after_turns
         if summarize_after > 0 and len(history) > summarize_after * 2:
@@ -159,22 +184,6 @@ class InferenceOrchestrator:
             history = await self._summarize_history(
                 history, summarize_after, config_dict
             )
-
-        parent_map: dict[str, str] = {}
-        if self.doc_repo:
-            parent_ids = [
-                c.metadata.get("parent_chunk_id")
-                for c in context_chunks
-                if c.metadata and c.metadata.get("parent_chunk_id")
-            ]
-            if parent_ids:
-                try:
-                    parent_chunks = await self.doc_repo.get_chunks_by_ids(
-                        tenant_id, parent_ids
-                    )
-                    parent_map = {pc.chunk_id: pc.content for pc in parent_chunks}
-                except Exception:
-                    pass
 
         chunks_dict = []
         for c in context_chunks:
@@ -624,26 +633,7 @@ class InferenceOrchestrator:
     ) -> AsyncIterator[dict]:
         start = time.monotonic()
 
-        prompt_messages, model_config = await self._prepare_inference(
-            tenant_id,
-            session_id,
-            query,
-            context_chunks,
-            tenant_config,
-            system_prompt_name,
-        )
-
-        request = InferenceRequest(
-            messages=prompt_messages,
-            temperature=getattr(model_config, "temperature", 0.7),
-            max_tokens=getattr(model_config, "max_tokens", None) or 2048,
-            json_schema=tenant_config.retrieval_settings.json_schema,
-        )
-
-        full_content: list[str] = []
-        input_tokens = 0
-        output_tokens = 0
-
+        model_config = tenant_config.ai_provider
         config_dict = model_config.model_dump()
         config_dict["model"] = model_config.default_model
 
@@ -659,9 +649,30 @@ class InferenceOrchestrator:
                 tenant_config.gateway_settings.cooldown_seconds
             )
 
-        await self._preflight_budget_check(
-            tenant_id, tenant_config.budget_settings, config_dict
+        (prompt_messages, model_config), _ = await asyncio.gather(
+            self._prepare_inference(
+                tenant_id,
+                session_id,
+                query,
+                context_chunks,
+                tenant_config,
+                system_prompt_name,
+            ),
+            self._preflight_budget_check(
+                tenant_id, tenant_config.budget_settings, config_dict
+            ),
         )
+
+        request = InferenceRequest(
+            messages=prompt_messages,
+            temperature=getattr(model_config, "temperature", 0.7),
+            max_tokens=getattr(model_config, "max_tokens", None) or 2048,
+            json_schema=tenant_config.retrieval_settings.json_schema,
+        )
+
+        full_content: list[str] = []
+        input_tokens = 0
+        output_tokens = 0
 
         async for chunk in self.llm.generate_stream(request, config_dict):
             if chunk.get("event") == "info":
@@ -703,7 +714,6 @@ class InferenceOrchestrator:
         self._emit_search_quality_metrics(tenant_id, context_chunks, final_text)
 
         elapsed = int((time.monotonic() - start) * 1000)
-        await self._persist_messages(tenant_id, session_id, query, final_text, user_id)
 
         model_used = config_dict.get("model") or model_config.default_model
         usage = Usage(
@@ -719,22 +729,27 @@ class InferenceOrchestrator:
             budget_downgraded=bool(config_dict.get("_budget_downgraded")),
         )
 
-        await self._record_metrics(
-            tenant_id, model_used, input_tokens, output_tokens, cost, role
-        )
-        await self._check_budget(tenant_id, cost, tenant_config.budget_settings)
-        await self._log_inference(
-            tenant_id,
-            session_id,
-            user_id,
-            model_used,
-            input_tokens,
-            output_tokens,
-            elapsed,
-            cost,
-            notes,
-            role,
-            key_id,
+        await asyncio.gather(
+            self._persist_messages(
+                tenant_id, session_id, query, final_text, user_id
+            ),
+            self._record_metrics(
+                tenant_id, model_used, input_tokens, output_tokens, cost, role
+            ),
+            self._check_budget(tenant_id, cost, tenant_config.budget_settings),
+            self._log_inference(
+                tenant_id,
+                session_id,
+                user_id,
+                model_used,
+                input_tokens,
+                output_tokens,
+                elapsed,
+                cost,
+                notes,
+                role,
+                key_id,
+            ),
         )
 
         yield {

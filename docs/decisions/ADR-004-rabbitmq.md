@@ -1,7 +1,7 @@
 # ADR-004: Use RabbitMQ as Primary Asynchronous Message Broker
 
 ## Status
-Accepted
+Superseded by [`docs/operations/LEAN_MODE.md`](../operations/LEAN_MODE.md) & [`docs/architecture.md`](../architecture.md) (Operating Modes: `Lite` uses bounded inline execution with no RabbitMQ dependency; `Standard` uses Redis; `Full` optionally enables RabbitMQ).
 
 ## Context
 Document ingestion processes—including layout extraction, OCR parsing, embedding generation, and vector indexing—are computationally heavy operations. Running these tasks synchronously within the API gateway thread pool degrades API search performance. We must offload these workloads to asynchronous worker instances.

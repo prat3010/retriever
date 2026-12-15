@@ -1,5 +1,6 @@
 import hashlib
 import secrets
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -7,12 +8,16 @@ from sqlalchemy import select
 
 from src.adapters.database.connection import tenant_session
 from src.adapters.database.models import ApiKeyDb, TenantDb
+from src.config import settings
 from src.domain.abstractions.exceptions import AuthenticationError
 from src.domain.abstractions.identity import (
     ApiKeyMetadata,
     IdentityProvider,
     UserContext,
 )
+
+_TOKEN_CACHE_TTL_SECONDS = 60.0
+_token_cache: dict[str, tuple[float, datetime | None, UserContext]] = {}
 
 
 class SqlIdentityProvider(IdentityProvider):
@@ -27,6 +32,16 @@ class SqlIdentityProvider(IdentityProvider):
         """
         # Hashing raw key matching SHA-256 standard (ADR-001)
         key_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+        now_mono = time.monotonic()
+        if settings.ENVIRONMENT != "testing" and key_hash in _token_cache:
+            cached_at, cached_expires, cached_ctx = _token_cache[key_hash]
+            if (now_mono - cached_at) < _TOKEN_CACHE_TTL_SECONDS:
+                if cached_expires is None or datetime.now(UTC) <= cached_expires:
+                    return cached_ctx
+                _token_cache.pop(key_hash, None)
+            else:
+                _token_cache.pop(key_hash, None)
 
         # Query requires bypassing RLS since tenant is not yet resolved
         async with tenant_session(bypass_rls=True) as session:
@@ -66,10 +81,10 @@ class SqlIdentityProvider(IdentityProvider):
                 )
 
             # Validate expiration timestamp
-            if db_key.expires_at:
+            expires_at: datetime | None = db_key.expires_at
+            if expires_at:
                 now = datetime.now(UTC)
                 # Convert db_key.expires_at to timezone-aware UTC if it is naive
-                expires_at = db_key.expires_at
                 if expires_at.tzinfo is None:
                     expires_at = expires_at.replace(tzinfo=UTC)
                 if now > expires_at:
@@ -89,13 +104,16 @@ class SqlIdentityProvider(IdentityProvider):
                     "chat:write",
                 ]
 
-            return UserContext(
+            ctx = UserContext(
                 user_id="",
                 tenant_id=str(db_key.tenant_id),
                 roles=roles,
                 scopes=scopes,
                 key_id=str(db_key.key_id),
             )
+            if settings.ENVIRONMENT != "testing":
+                _token_cache[key_hash] = (now_mono, expires_at, ctx)
+            return ctx
 
     async def create_api_key(
         self,
@@ -159,6 +177,8 @@ class SqlIdentityProvider(IdentityProvider):
 
             db_key.status = "inactive"
             await session.flush()
+            if db_key.key_hash:
+                _token_cache.pop(db_key.key_hash, None)
             return True
 
     async def revoke_api_key_by_hash(self, key_hash: str) -> bool:
@@ -171,6 +191,7 @@ class SqlIdentityProvider(IdentityProvider):
                 return False
             db_key.status = "inactive"
             await session.flush()
+            _token_cache.pop(key_hash, None)
             return True
 
     async def list_api_keys(self, tenant_id: str) -> list[ApiKeyMetadata]:

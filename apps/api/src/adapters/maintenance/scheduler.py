@@ -161,26 +161,34 @@ class MaintenanceScheduler:
         results: dict[str, bool] = {}
 
         if reference >= self._next_reconcile:
-            results["reconcile"] = await self._run_locked(
-                RECONCILE_LOCK_KEY, self._reconcile_job
-            )
-            self._next_reconcile = reference + timedelta(minutes=self.reconcile_minutes)
+            try:
+                results["reconcile"] = await self._run_locked(
+                    RECONCILE_LOCK_KEY, self._reconcile_job
+                )
+            finally:
+                self._next_reconcile = reference + timedelta(
+                    minutes=self.reconcile_minutes
+                )
 
         if reference >= self._next_cache:
-            results["cache_cleanup"] = await self._run_locked(
-                CACHE_CLEANUP_LOCK_KEY, self._cache_job
-            )
-            self._next_cache = reference + timedelta(minutes=self.cache_minutes)
+            try:
+                results["cache_cleanup"] = await self._run_locked(
+                    CACHE_CLEANUP_LOCK_KEY, self._cache_job
+                )
+            finally:
+                self._next_cache = reference + timedelta(minutes=self.cache_minutes)
 
         if reference >= self._next_retention:
-            results["retention"] = await self._run_locked(
-                RETENTION_LOCK_KEY, self._retention_job
-            )
-            self._next_retention = next_daily_run(
-                reference + timedelta(minutes=1),
-                self.retention_hour,
-                self.retention_minute,
-            )
+            try:
+                results["retention"] = await self._run_locked(
+                    RETENTION_LOCK_KEY, self._retention_job
+                )
+            finally:
+                self._next_retention = next_daily_run(
+                    reference + timedelta(minutes=1),
+                    self.retention_hour,
+                    self.retention_minute,
+                )
 
         return results
 

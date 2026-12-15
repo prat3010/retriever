@@ -178,5 +178,5 @@ If you add an endpoint to `apps/api/src/main.py` under the admin route prefix, a
 
 - [Admin Dashboard Feature Spec](../features/admin-dashboard.md)
 - [Tenant Onboarding Workflow](ONBOARDING_WORKFLOW.md)
-- [Client SaaS Studio Specification](../../../Prateek_website/docs/CLIENT_DASHBOARD_ROADMAP.md)
+- [Client SaaS Studio Specification](../../../Prateek_website/docs/archive/CLIENT_DASHBOARD_ROADMAP.md)
 - [Backend Engine Roadmap](../../ROADMAP.md)

@@ -1,5 +1,6 @@
 import json
 import logging
+import time
 
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
@@ -7,8 +8,12 @@ from pydantic import BaseModel, Field
 from src.adapters.api.security import verify_admin_key
 from src.adapters.database.connection import tenant_session
 from src.adapters.database.models import ConfigurationDb
+from src.config import settings
 
 logger = logging.getLogger(__name__)
+
+_PRICING_CACHE_TTL_SECONDS = 60.0
+_pricing_cache: tuple[float, dict] | None = None
 
 router = APIRouter(prefix="/v1", tags=["Pricing"])
 
@@ -152,6 +157,15 @@ class UpdatePricingRequest(BaseModel):
 )
 async def get_pricing_config() -> dict:
     """Retrieve public SaaS pricing packages for INR and USD tiers."""
+    global _pricing_cache
+    now = time.monotonic()
+    if (
+        settings.ENVIRONMENT != "testing"
+        and _pricing_cache is not None
+        and (now - _pricing_cache[0]) < _PRICING_CACHE_TTL_SECONDS
+    ):
+        return _pricing_cache[1]
+
     try:
         async with tenant_session(bypass_rls=True) as session:
             from sqlalchemy import select
@@ -163,11 +177,16 @@ async def get_pricing_config() -> dict:
             config_entry = res.scalar_one_or_none()
             if config_entry and config_entry.value:
                 val = config_entry.value
-                return val if isinstance(val, dict) else json.loads(val)
+                parsed = val if isinstance(val, dict) else json.loads(val)
+                if settings.ENVIRONMENT != "testing":
+                    _pricing_cache = (now, parsed)
+                return parsed
     except Exception as exc:
         logger.warning(
             f"Failed to retrieve dynamic pricing config from database, using defaults: {exc}"
         )
+    if settings.ENVIRONMENT != "testing":
+        _pricing_cache = (now, DEFAULT_PRICING)
     return DEFAULT_PRICING
 
 
@@ -198,4 +217,6 @@ async def update_pricing_config(payload: UpdatePricingRequest) -> dict:
             )
             session.add(new_entry)
         await session.commit()
+    global _pricing_cache
+    _pricing_cache = None
     return {"status": "updated", "pricing": payload.pricing}

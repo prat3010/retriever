@@ -283,16 +283,29 @@ async def get_current_user(
         ) from e
 
 
+_ACL_CACHE_TTL_SECONDS = 60.0
+_acl_membership_cache: dict[tuple[str, str], float] = {}
+
+
 async def _user_belongs_to_tenant(user_id: str, tenant_id: str) -> bool:
     if not _UUID_RE.match(user_id) or not _UUID_RE.match(tenant_id):
         return False
+    cache_key = (user_id, tenant_id)
+    now = time.monotonic()
+    if settings.ENVIRONMENT != "testing":
+        cached_at = _acl_membership_cache.get(cache_key)
+        if cached_at is not None and (now - cached_at) < _ACL_CACHE_TTL_SECONDS:
+            return True
     async with tenant_session(bypass_rls=True) as session:
         stmt = select(UserDb.user_id).where(
             UserDb.user_id == uuid.UUID(user_id),
             UserDb.tenant_id == uuid.UUID(tenant_id),
             UserDb.is_active.is_(True),
         )
-        return (await session.execute(stmt)).first() is not None
+        belongs = (await session.execute(stmt)).first() is not None
+        if belongs and settings.ENVIRONMENT != "testing":
+            _acl_membership_cache[cache_key] = now
+        return belongs
 
 
 async def resolve_acl_identity(

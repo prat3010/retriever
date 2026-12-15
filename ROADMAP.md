@@ -172,8 +172,8 @@ Following an architectural and community reality check against viral open-source
 
 ## **Related Architecture & Cross-References**
 
-- [Master Cross-Platform Roadmap (SSoT)](../Prateek_website/docs/UNIFIED_MASTER_ROADMAP.md)
+- [Master Cross-Platform Roadmap (SSoT)](../Prateek_website/docs/archive/UNIFIED_MASTER_ROADMAP.md)
 - [Project Health & Test Status](docs/operations/PROJECT_STATUS.md)
 - [RAG App Studio PRD](../Prateek_website/docs/24_RAG_App_Studio_PRD.md)
-- [Client Dashboard & SaaS Studio Roadmap](../Prateek_website/docs/CLIENT_DASHBOARD_ROADMAP.md)
+- [Client Dashboard & SaaS Studio Roadmap](../Prateek_website/docs/archive/CLIENT_DASHBOARD_ROADMAP.md)
 - [Technical Debt Ledger](docs/operations/TECH_DEBT.md)

@@ -43,5 +43,5 @@ All routes require `X-Admin-Master-Key`.
 
 ## Related Architecture & Cross-References
 
-- [Graph-of-Thoughts & Hierarchical Memory API](got_planning.md)
+- [Cognitive Agent Memory Feature Guide](../features/cognitive-agent-memory.md)
 - [ADR-0027: Cognitive Agent Memory Consolidation](../decisions/0027-cognitive-agent-memory-consolidation.md)

@@ -228,3 +228,39 @@ async def test_cache_cleanup_executes_delete(monkeypatch):
     statement = str(conn.execute.await_args.args[0])
     assert "semantic_cache" in statement
     assert "expires_at" in statement
+
+
+@pytest.mark.asyncio
+async def test_run_due_advances_schedule_even_when_job_fails():
+    engine = _Engine([True] * 4)
+
+    async def failing_reconcile():
+        raise RuntimeError("transient db error")
+
+    start = datetime(2026, 12, 9, 0, 0, tzinfo=UTC)
+    sched = MaintenanceScheduler(
+        engine,
+        reconcile_job=failing_reconcile,
+        clock=lambda: start,
+        reconcile_minutes=15,
+    )
+
+    with pytest.raises(RuntimeError, match="transient db error"):
+        await sched.run_due(start + timedelta(minutes=15))
+
+    assert sched._next_reconcile == start + timedelta(minutes=30)
+
+
+@pytest.mark.asyncio
+async def test_find_stalled_documents_passes_datetime_cutoff():
+    engine = MagicMock()
+    conn = AsyncMock()
+    conn.execute.return_value = _Result(rows=[])
+    engine.connect.return_value.__aenter__.return_value = conn
+
+    rows = await jobs.find_stalled_documents(engine, stale_minutes=15)
+
+    assert rows == []
+    query_call = conn.execute.await_args_list[-1]
+    assert "updated_at < :cutoff" in str(query_call.args[0])
+    assert isinstance(query_call.args[1]["cutoff"], datetime)

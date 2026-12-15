@@ -1229,5 +1229,5 @@ PHASE 5: Operational Hardening
 - [System Architecture Blueprint](../architecture.md)
 - [Engineering Constitution](../constitution/master-vision.md)
 - [Core Platform Features](../features/core-platform.md)
-- [RAG Audit Report](../engineering/rag-audit-report.md)
+- [RAG Audit Report (Archived)](../archive/rag-audit-report.md)
 - [Database Schemas & Partitions](../infrastructure/database_and_schemas.md)

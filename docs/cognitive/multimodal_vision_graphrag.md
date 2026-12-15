@@ -117,4 +117,4 @@ When parsed by the Control Plane (`ChatPanel.tsx`), users can click the badge to
 ## 🔗 Related Architecture & Cross-References
 - [GraphRAG Knowledge Graph](graphrag.md)
 - [Hybrid Search & Fusion](hybrid_search_and_fusion.md)
-- [DSPy Prompt Compilation](dspy_prompt_compilation.md)
+- [Tenant Master Prompt Governance](../features/tenant-master-prompt-governance.md)

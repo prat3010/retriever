@@ -22,7 +22,7 @@ _STALLED_SELECT = """
     SELECT document_id, tenant_id, filename, file_hash, storage_path, mime_type, tags
     FROM documents
     WHERE status IN ('PENDING', 'INDEXING')
-      AND updated_at < NOW() - CAST(:stale_interval AS interval)
+      AND updated_at < :cutoff
       AND is_deleted = false
     ORDER BY updated_at ASC
     LIMIT :limit
@@ -117,11 +117,12 @@ async def find_stalled_documents(
         if stale_minutes is not None
         else settings.INGEST_RECONCILE_AFTER_MINUTES,
     )
+    cutoff = datetime.now(UTC) - timedelta(minutes=minutes)
     async with engine.connect() as conn:
         await conn.execute(text("SET LOCAL app.bypass_rls = 'true'"))
         result = await conn.execute(
             text(_STALLED_SELECT),
-            {"stale_interval": f"{minutes} minutes", "limit": limit},
+            {"cutoff": cutoff, "limit": limit},
         )
         rows = result.fetchall()
         await conn.commit()

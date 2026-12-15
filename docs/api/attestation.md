@@ -41,5 +41,5 @@ security_auth: TENANT_BEARER_AND_PUBLIC_VERIFY
 
 ## Related Architecture & Cross-References
 
-- [Cryptographic Grounding Feature Guide](../features/zkp-vector-attestation.md)
+- [Signed Merkle Attestation Feature Guide](../features/signed-merkle-attestation.md)
 - [Admin Compliance & Grounding](admin.md)

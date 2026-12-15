@@ -1,6 +1,6 @@
 # ADR-028: Multi-Agent Swarm Quorum & Dynamic Debate Consensus Engine
 
-**Status:** Accepted  
+**Status:** Superseded (Purged in Remediation `R2.8`; superseded by `MultiAgentConsensusEngine` M48)  
 **Date:** 2026-09-14  
 **Deciders:** Principal Cognitive Systems Architects, AI Economists, Platform Reliability Engineers  
 **Consulted:** SaaS Studio Team, Enterprise Client Operations  

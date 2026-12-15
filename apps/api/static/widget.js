@@ -431,14 +431,20 @@
               const token = parsed.delta || parsed.token || parsed.content || parsed.text || "";
               if (token) {
                 rawBotText += token;
-                botMsg.textContent = formatBotText(rawBotText);
-                msgList.scrollTop = msgList.scrollHeight;
+                const formatted = formatBotText(rawBotText);
+                if (formatted) {
+                  botMsg.textContent = formatted;
+                  msgList.scrollTop = msgList.scrollHeight;
+                }
               } else if (parsed.event === "done" && !rawBotText) {
                 const doneText = parsed.answer || parsed.response || parsed.content || "";
                 if (doneText) {
                   rawBotText = doneText;
-                  botMsg.textContent = formatBotText(rawBotText);
-                  msgList.scrollTop = msgList.scrollHeight;
+                  const formatted = formatBotText(rawBotText);
+                  if (formatted) {
+                    botMsg.textContent = formatted;
+                    msgList.scrollTop = msgList.scrollHeight;
+                  }
                 }
               }
             }

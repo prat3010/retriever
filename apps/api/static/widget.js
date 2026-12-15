@@ -395,11 +395,12 @@
       }
 
       if (res.body && res.headers.get("content-type")?.includes("text/event-stream")) {
-        botMsg.textContent = "";
+        botMsg.textContent = "...";
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buffer = "";
         let rawBotText = "";
+        let streamError = "";
 
         while (true) {
           const { done, value } = await reader.read();
@@ -413,20 +414,38 @@
             if (trimmed.startsWith("data:")) {
               const dataStr = trimmed.slice(5).trim();
               if (dataStr === "[DONE]") break;
+              let parsed = null;
               try {
-                const parsed = JSON.parse(dataStr);
-                const token = parsed.token || parsed.content || parsed.text || "";
-                rawBotText += token;
-                botMsg.textContent = formatBotText(rawBotText);
-                msgList.scrollTop = msgList.scrollHeight;
+                parsed = JSON.parse(dataStr);
               } catch {
                 if (dataStr && !dataStr.startsWith("{")) {
                   rawBotText += dataStr;
                   botMsg.textContent = formatBotText(rawBotText);
                 }
+                continue;
+              }
+              if (parsed && parsed.event === "error") {
+                streamError = parsed.message || parsed.detail || "Unable to complete response.";
+                continue;
+              }
+              const token = parsed.delta || parsed.token || parsed.content || parsed.text || "";
+              if (token) {
+                rawBotText += token;
+                botMsg.textContent = formatBotText(rawBotText);
+                msgList.scrollTop = msgList.scrollHeight;
+              } else if (parsed.event === "done" && !rawBotText) {
+                const doneText = parsed.answer || parsed.response || parsed.content || "";
+                if (doneText) {
+                  rawBotText = doneText;
+                  botMsg.textContent = formatBotText(rawBotText);
+                  msgList.scrollTop = msgList.scrollHeight;
+                }
               }
             }
           }
+        }
+        if (!rawBotText.trim()) {
+          botMsg.textContent = streamError || "No response received.";
         }
       } else {
         const data = await res.json();

@@ -83,3 +83,9 @@ storage/
 # Custom plugins (Milestone 97 isolated extension directory)
 apps/api/src/plugins/custom/*
 !apps/api/src/plugins/custom/.gitkeep
+
+# Local runtime edge SQLite data
+apps/api/data/
+
+# Local agent config
+.agents/skills.json

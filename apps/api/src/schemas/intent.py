@@ -1,38 +1,55 @@
 """Schemas for Scoping Intent Classification (M85.11)."""
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class ClassifyIntentRequest(BaseModel):
     prompt: str = Field(
         ...,
         min_length=1,
-        max_length=4000,
+        max_length=16000,
         description="Natural language project description or scoping requirement",
     )
     model: str | None = Field(None, description="Optional LLM model override")
+    catalog_context: str | None = Field(
+        default=None,
+        max_length=12000,
+        description="Optional caller-supplied catalog JSON/text used to classify without hardcoded enums",
+    )
 
 
 class ScopingIntentResult(BaseModel):
+    engagement_mode: str = Field(
+        default="full",
+        description="Recommended path ('full' | 'quick' | 'diagnostic')",
+    )
     archetype_id: str = Field(
-        default="saas_app",
+        default="business_multipage",
         description="Recommended archetype identifier",
     )
     base_engine_id: str = Field(
-        default="saas",
-        description="Base architecture engine ('landing' | 'multipage' | 'saas')",
+        default="multipage",
+        description="Base architecture engine from active catalog (e.g. 'landing' | 'multipage' | 'saas' | 'ai_strategy_audit' | 'standalone_embed')",
     )
     feature_ids: list[str] = Field(
         default_factory=list,
         description="Recommended feature IDs from catalog",
     )
+    quick_service_ids: list[str] = Field(
+        default_factory=list,
+        description="Recommended standalone quick-service IDs when engagement_mode='quick'",
+    )
     brand_asset_id: str = Field(
-        default="none",
-        description="Recommended brand asset level ('none' | 'basic' | 'comprehensive')",
+        default="ready",
+        description="Recommended brand asset level ('ready' | 'copy' | 'scratch')",
     )
     maintenance_plan_id: str = Field(
-        default="essential",
-        description="Recommended maintenance tier ('essential' | 'standard' | 'growth' | 'premium')",
+        default="standard",
+        description="Recommended maintenance tier ('basic' | 'standard' | 'premium' | 'self')",
+    )
+    target_audience: str = Field(
+        default="",
+        description="Inferred buyer persona / business industry",
     )
     suggested_timeline: str = Field(
         default="3 to 4 Weeks",
@@ -56,6 +73,15 @@ class ScopingIntentResult(BaseModel):
         default_factory=list,
         description="Any requirements outside standard catalog",
     )
+
+    @field_validator("engagement_mode", mode="before")
+    @classmethod
+    def _normalize_engagement_mode(cls, value: object) -> str:
+        if isinstance(value, str):
+            normalized = value.strip().lower()
+            if normalized in {"full", "quick", "diagnostic"}:
+                return normalized
+        return "full"
 
 
 class ClassifyIntentResponse(BaseModel):

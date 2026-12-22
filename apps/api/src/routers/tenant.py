@@ -517,15 +517,35 @@ async def classify_scoping_intent(
     tenant_config = await config_service.get_tenant_config(tenantId)
 
     json_schema = ScopingIntentResult.model_json_schema()
+    if payload.catalog_context and payload.catalog_context.strip():
+        catalog_block = payload.catalog_context.strip()
+        catalog_instructions = (
+            f"Active Catalog:\n{catalog_block}\n"
+            "Only pick IDs that appear in the Active Catalog above. "
+            "Prefer lean starting paths: use engagement_mode='quick' (with quick_service_ids) "
+            "for standalone add-ons/fixes on an existing site, engagement_mode='diagnostic' "
+            "for unclear operational workflows/audits, and 'landing' or 'multipage' before "
+            "defaulting to 'saas'. Populate target_audience with the inferred business type "
+            "or buyer persona, and put requirements outside the catalog into "
+            "unrecognized_requirements."
+        )
+    else:
+        catalog_instructions = (
+            "Valid feature_ids: 'auth', 'payments', 'cms', 'ai_rag', 'ai_agents', 'admin', 'email', "
+            "'booking', 'commerce', 'lms', 'crm', 'pwa', 'i18n', 'integrations', 'video', 'migration', "
+            "'ai_voice_agent', 'ai_vision_ocr', 'credits_ledger', 'referral_affiliate'. "
+            "Valid base_engine_id: 'landing', 'multipage', 'saas', 'ai_strategy_audit', 'standalone_embed'. "
+            "Valid brand_asset_id: 'ready', 'copy', 'scratch'. "
+            "Valid maintenance_plan_id: 'basic', 'standard', 'premium', 'self'. "
+            "Prefer lean starting paths ('quick', 'diagnostic', 'landing', 'multipage') before 'saas'."
+        )
+
     system_prompt = (
         "You are an expert Solutions Architect and CPQ Intent Classifier. "
         "Analyze the user's project description and map it to software architecture parameters. "
         "Return ONLY a JSON object matching this schema:\n"
         f"{json.dumps(json_schema)}\n"
-        "Valid feature_ids: 'auth', 'payments', 'cms', 'ai_rag', 'ai_agents', 'admin', 'email', "
-        "'booking', 'commerce', 'lms', 'crm', 'pwa', 'i18n', 'integrations', 'video', 'migration', "
-        "'ai_voice_agent', 'ai_vision_ocr'. "
-        "Valid base_engine_id: 'landing' (single-page waitlist/landing), 'multipage' (multi-page/e-commerce), 'saas' (web app/portal/dashboard/RAG). "
+        f"{catalog_instructions}\n"
         "Output pure valid JSON only without markdown formatting."
     )
 
@@ -686,14 +706,15 @@ async def classify_scoping_intent(
             )
         else:
             intent_result = ScopingIntentResult(
-                archetype_id="saas_app",
-                base_engine_id="saas",
-                feature_ids=["auth", "admin", "payments", "email"],
-                brand_asset_id="basic",
+                engagement_mode="full",
+                archetype_id="business_multipage",
+                base_engine_id="multipage",
+                feature_ids=["email", "cms"],
+                brand_asset_id="ready",
                 maintenance_plan_id="standard",
-                suggested_timeline="4 Weeks",
-                confidence_score=0.85,
-                summary_rationale="Configured with full-stack SaaS platform architecture with authentication, billing, and admin center.",
+                suggested_timeline="2 to 3 Weeks",
+                confidence_score=0.55,
+                summary_rationale="Starting with a conservative multi-page website baseline; refine modules based on exact workflow requirements.",
                 retriever_engine_recommended=False,
             )
         provider_name = "fallback"

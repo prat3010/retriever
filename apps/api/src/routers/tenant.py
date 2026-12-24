@@ -169,10 +169,7 @@ async def get_global_config() -> TenantConfiguration:
 @router.put(
     "/tenants/{tenantId}/config",
     status_code=status.HTTP_200_OK,
-    dependencies=[
-        Depends(verify_tenant_isolation),
-        Security(verify_scopes, scopes=["document:write"]),
-    ],
+    dependencies=[Depends(verify_admin_key)],
 )
 async def update_tenant_config(
     tenantId: str,
@@ -200,10 +197,7 @@ async def get_tenant_config(tenantId: str) -> TenantConfiguration:
     "/tenants/{tenantId}/api-keys",
     status_code=status.HTTP_201_CREATED,
     response_model=ApiKeyCreatedResponse,
-    dependencies=[
-        Depends(verify_tenant_isolation),
-        Security(verify_scopes, scopes=["document:write"]),
-    ],
+    dependencies=[Depends(verify_admin_key)],
 )
 async def generate_api_key(
     tenantId: str,

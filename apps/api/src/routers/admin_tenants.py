@@ -167,6 +167,7 @@ async def admin_update_tenant(tenantId: str, payload: TenantUpdateRequest) -> di
     )
     if not updated:
         raise HTTPException(status_code=404, detail="Tenant not found.")
+    await config_service.invalidate_tenant_cache(tenantId)
     await audit_logger.write(
         tenantId,
         "tenant.updated",

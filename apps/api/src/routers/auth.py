@@ -1,6 +1,7 @@
 import hashlib
 import logging
 import uuid
+from datetime import UTC, datetime, timedelta
 
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -8,10 +9,14 @@ from pydantic import BaseModel, Field
 
 from src.adapters.api.security import _fetch_jwks_key, get_current_user
 from src.adapters.database.connection import tenant_session
-from src.adapters.database.models import ApiKeyDb, TenantDb, UserDb
+from src.adapters.database.identity_repository import (
+    default_api_key_expiration_days,
+)
+from src.adapters.database.models import ApiKeyDb, ConfigurationDb, TenantDb, UserDb
 from src.config import settings
 from src.container import audit_logger
 from src.domain.abstractions.identity import UserContext
+from src.domain.quota.tier_quotas import quota_settings_for_tier
 
 logger = logging.getLogger("api")
 
@@ -151,6 +156,8 @@ async def google_auth(payload: GoogleAuthRequest) -> AuthSessionResponse:
                     key_hash=hashlib.sha256(api_key.encode()).hexdigest(),
                     role="client",
                     status="active",
+                    expires_at=datetime.now(UTC)
+                    + timedelta(days=default_api_key_expiration_days()),
                 )
             )
             await session.commit()
@@ -170,6 +177,14 @@ async def google_auth(payload: GoogleAuthRequest) -> AuthSessionResponse:
                 status="active",
             )
             session.add(new_tenant)
+            session.add(
+                ConfigurationDb(
+                    tenant_id=tenant_uuid,
+                    key="config_payload",
+                    value={"quota_settings": quota_settings_for_tier("starter").model_dump()},
+                    version=1,
+                )
+            )
 
             new_user = UserDb(
                 user_id=user_uuid,
@@ -190,6 +205,8 @@ async def google_auth(payload: GoogleAuthRequest) -> AuthSessionResponse:
                 key_hash=key_hash,
                 role="client",
                 status="active",
+                expires_at=datetime.now(UTC)
+                + timedelta(days=default_api_key_expiration_days()),
             )
             session.add(new_key_db)
             await session.commit()

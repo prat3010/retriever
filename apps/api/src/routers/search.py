@@ -9,8 +9,10 @@ from src.adapters.api.security import (
     verify_tenant_isolation,
 )
 from src.adapters.telemetry.rate_limiter_dep import rate_limit
-from src.container import config_service, search_service
+from src.container import config_service, log_writer, quota_service, search_service
 from src.domain.abstractions.identity import UserContext
+from src.domain.abstractions.inference import InferenceLog
+from src.domain.quota.tier_quotas import has_quota_limits
 from src.domain.retrieval.experiment_service import apply_overrides, assign_variant
 from src.domain.retrieval.query_builder import build_search_query
 from src.schemas.search import (
@@ -55,6 +57,38 @@ async def search_documents(
     # ignored, and X-User-ID must resolve inside the authenticated tenant.
     acl_user_id, acl_role = await resolve_acl_identity(user_context, x_user_id)
     tenant_config = await config_service.get_tenant_config(resolved_tenant_id)
+
+    # Meter and enforce tier quotas for search traffic (search has no chat log).
+    if has_quota_limits(tenant_config.quota_settings):
+        await quota_service.check_inference_quota(
+            tenant_id=resolved_tenant_id,
+            estimated_tokens=100,
+            config=tenant_config,
+        )
+        if _UUID_RE.match(resolved_tenant_id):
+            await log_writer.write_log(
+                InferenceLog(
+                    tenant_id=resolved_tenant_id,
+                    user_id=(
+                        acl_user_id
+                        if acl_user_id and _UUID_RE.match(acl_user_id)
+                        else None
+                    ),
+                    key_id=(
+                        user_context.key_id
+                        if user_context.key_id
+                        and _UUID_RE.match(user_context.key_id)
+                        else None
+                    ),
+                    role=acl_role,
+                    model_used="search",
+                    input_tokens=100,
+                    output_tokens=0,
+                    latency_ms=0,
+                    cost_usd=0.0,
+                    notes="search",
+                )
+            )
 
     if tenant_config.experiments:
         for exp in tenant_config.experiments:

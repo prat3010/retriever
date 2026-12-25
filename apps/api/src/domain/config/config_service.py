@@ -69,6 +69,10 @@ class ConfigurationService:
         )
         await self.cache.invalidate_global_config()
 
+    async def invalidate_tenant_cache(self, tenant_id: str) -> None:
+        """Invalidate cached tenant configuration after out-of-band DB updates."""
+        await self.cache.invalidate_config(tenant_id)
+
     async def update_tenant_config(
         self, tenant_id: str, config: TenantConfiguration
     ) -> None:

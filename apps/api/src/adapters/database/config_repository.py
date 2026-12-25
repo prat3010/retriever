@@ -5,15 +5,45 @@ from processing_core import ConfigEncrypter
 from sqlalchemy import select
 
 from src.adapters.database.connection import tenant_session
-from src.adapters.database.models import ConfigurationDb
+from src.adapters.database.models import ConfigurationDb, TenantDb
 from src.config import settings
 from src.domain.abstractions.config import ConfigRegistry
+from src.domain.quota.tier_quotas import quota_settings_for_tier
+
+
+def _has_quota_limits(payload: dict[str, Any]) -> bool:
+    quota = payload.get("quota_settings")
+    if not isinstance(quota, dict):
+        return False
+    return any(
+        quota.get(field) is not None
+        for field in (
+            "max_documents",
+            "max_storage_bytes",
+            "max_monthly_tokens",
+            "max_daily_requests",
+        )
+    )
 
 
 class SqlConfigRegistry(ConfigRegistry):
     def __init__(self, key_encryption_key: str | None = None) -> None:
         kek = key_encryption_key or settings.KEY_ENCRYPTION_KEY
         self.encrypter = ConfigEncrypter(kek)
+
+    async def _tier_quota_fallback(
+        self, tenant_id: str
+    ) -> dict[str, Any] | None:
+        """Resolve tier quota defaults for tenants without stored quota settings."""
+        async with tenant_session(bypass_rls=True) as session:
+            stmt = select(TenantDb.tier).where(
+                TenantDb.tenant_id == uuid.UUID(tenant_id)
+            )
+            result = await session.execute(stmt)
+            tier = result.scalar_one_or_none()
+        if not tier:
+            return None
+        return {"quota_settings": quota_settings_for_tier(tier).model_dump()}
 
     def _encrypt_payload(self, config_data: dict[str, Any]) -> dict[str, Any]:
         copied = dict(config_data)
@@ -86,8 +116,15 @@ class SqlConfigRegistry(ConfigRegistry):
             result = await session.execute(stmt)
             db_config = result.scalar_one_or_none()
             if not db_config:
+                if tenant_id:
+                    return await self._tier_quota_fallback(tenant_id)
                 return None
-            return self._decrypt_payload(db_config.value)
+            payload = self._decrypt_payload(db_config.value)
+            if tenant_id and not _has_quota_limits(payload):
+                fallback = await self._tier_quota_fallback(tenant_id)
+                if fallback:
+                    payload = {**payload, "quota_settings": fallback["quota_settings"]}
+            return payload
 
     async def save_raw_config(
         self, tenant_id: str | None, config_data: dict[str, Any]

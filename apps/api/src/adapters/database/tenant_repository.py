@@ -3,9 +3,39 @@ import uuid
 from sqlalchemy import func, select
 
 from src.adapters.database.connection import tenant_session
-from src.adapters.database.models import TenantConfigDb, TenantDb
+from src.adapters.database.identity_repository import invalidate_tenant_token_cache
+from src.adapters.database.models import ConfigurationDb, TenantConfigDb, TenantDb
 from src.adapters.database.pagination import decode_cursor, encode_cursor
 from src.domain.abstractions.tenant import Tenant, TenantConfig, TenantRegistry
+from src.domain.quota.tier_quotas import quota_settings_for_tier
+
+
+async def _persist_tier_quota_config(session, tenant_id, tier: str) -> None:
+    """Persist tier-derived quota limits into the tenant's config payload."""
+    quota_payload = quota_settings_for_tier(tier).model_dump()
+
+    stmt = select(ConfigurationDb).where(
+        ConfigurationDb.tenant_id == tenant_id,
+        ConfigurationDb.key == "config_payload",
+        ConfigurationDb.is_deleted == False,
+    )
+    result = await session.execute(stmt)
+    db_config = result.scalar_one_or_none()
+
+    if db_config:
+        existing = dict(db_config.value) if isinstance(db_config.value, dict) else {}
+        existing["quota_settings"] = quota_payload
+        db_config.value = existing
+        db_config.version += 1
+    else:
+        session.add(
+            ConfigurationDb(
+                tenant_id=tenant_id,
+                key="config_payload",
+                value={"quota_settings": quota_payload},
+                version=1,
+            )
+        )
 
 
 class SqlTenantRegistry(TenantRegistry):
@@ -33,6 +63,7 @@ class SqlTenantRegistry(TenantRegistry):
                 system_prompt_template="",
             )
             session.add(db_config)
+            await _persist_tier_quota_config(session, tenant_id, tier)
             await session.flush()
 
             return Tenant(
@@ -96,6 +127,7 @@ class SqlTenantRegistry(TenantRegistry):
                 return False
             db_tenant.status = "suspended"
             await session.flush()
+            invalidate_tenant_token_cache(tenant_id)
             return True
 
     async def update_tenant(
@@ -113,8 +145,13 @@ class SqlTenantRegistry(TenantRegistry):
                 return None
             if tier is not None:
                 db_tenant.tier = tier
+                await _persist_tier_quota_config(
+                    session, db_tenant.tenant_id, tier
+                )
             if is_active is not None:
                 db_tenant.status = "active" if is_active else "suspended"
+                if not is_active:
+                    invalidate_tenant_token_cache(tenant_id)
             await session.flush()
             return Tenant(
                 tenant_id=str(db_tenant.tenant_id),

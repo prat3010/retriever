@@ -9,6 +9,7 @@ from sqlalchemy import select
 from src.adapters.database.connection import tenant_session
 from src.adapters.database.models import ApiKeyDb, TenantDb
 from src.config import settings
+from src.domain.abstractions.config import SecuritySettings
 from src.domain.abstractions.exceptions import AuthenticationError
 from src.domain.abstractions.identity import (
     ApiKeyMetadata,
@@ -18,6 +19,22 @@ from src.domain.abstractions.identity import (
 
 _TOKEN_CACHE_TTL_SECONDS = 60.0
 _token_cache: dict[str, tuple[float, datetime | None, UserContext]] = {}
+
+
+def invalidate_tenant_token_cache(tenant_id: str) -> None:
+    """Drop cached token contexts for a tenant (e.g. after suspension)."""
+    stale_hashes = [
+        key_hash
+        for key_hash, (_, _, ctx) in _token_cache.items()
+        if ctx.tenant_id == tenant_id
+    ]
+    for key_hash in stale_hashes:
+        _token_cache.pop(key_hash, None)
+
+
+def default_api_key_expiration_days() -> int:
+    """Return the platform default finite key lifetime in days."""
+    return SecuritySettings().api_key_expiration_days
 
 
 class SqlIdentityProvider(IdentityProvider):
@@ -133,8 +150,13 @@ class SqlIdentityProvider(IdentityProvider):
         key_id = uuid.uuid4()
 
         expires_at: datetime | None = None
-        if expires_in_days:
-            expires_at = datetime.now(UTC) + timedelta(days=expires_in_days)
+        effective_days = (
+            expires_in_days
+            if expires_in_days is not None
+            else default_api_key_expiration_days()
+        )
+        if effective_days and effective_days > 0:
+            expires_at = datetime.now(UTC) + timedelta(days=effective_days)
 
         async with tenant_session(tenant_id=tenant_id) as session:
             db_key = ApiKeyDb(
